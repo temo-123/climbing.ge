@@ -68,6 +68,7 @@
 
 /public/storage
 /storage/*.key
+/storage/keepz/
 /storage/logs/laravel.log
 /vendor
 .env

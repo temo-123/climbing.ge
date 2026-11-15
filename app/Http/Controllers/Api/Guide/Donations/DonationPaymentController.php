@@ -4,24 +4,22 @@ namespace App\Http\Controllers\Api\Guide\Donations;
 
 use App\Http\Controllers\Controller;
 use App\Models\Guide\Donation;
-use App\Services\TbcPaymentService;
+use App\Services\Payment\PaymentGateway;
+use App\Services\Payment\PaymentGateways;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 class DonationPaymentController extends Controller
 {
-    private TbcPaymentService $tbc;
-
-    public function __construct()
-    {
-        $this->tbc = new TbcPaymentService('donation');
-    }
+    private const CHANNEL = 'donation';
 
     // POST /api/set_donation/process
     public function processDonation(Request $request)
     {
-        if (!$this->tbc->isConfigured()) {
+        $gateway = PaymentGateways::active(self::CHANNEL);
+
+        if (!$gateway->isConfigured()) {
             return response()->json(['message' => 'Online donations are currently unavailable.'], 503);
         }
 
@@ -75,7 +73,7 @@ class DonationPaymentController extends Controller
             'user_id'      => $userId,
         ]);
 
-        $checkoutUrl = $this->initiateTbcPayment($donation);
+        $checkoutUrl = $this->initiatePayment($gateway, $donation);
 
         if ($checkoutUrl) {
             return response()->json([
@@ -88,7 +86,7 @@ class DonationPaymentController extends Controller
             ]);
         }
 
-        // TBC didn't give a checkout URL — no payment was started, so don't report success
+        // The gateway gave no checkout URL — no payment was started, so don't report success
         $donation->update(['status' => Donation::STATUS_FAILED]);
 
         return response()->json([
@@ -98,84 +96,67 @@ class DonationPaymentController extends Controller
         ], 502);
     }
 
-    private function initiateTbcPayment(Donation $donation): ?string
+    private function initiatePayment(PaymentGateway $gateway, Donation $donation): ?string
     {
         $siteBase = rtrim(env('APP_SSH', 'http://') . env('SITE_URL', 'climbing.ge'), '/');
 
-        $desc = 'Donation';
-        if ($donation->name) {
-            $desc = 'Donation from ' . $donation->name;
-            if ($donation->surname) $desc .= ' ' . $donation->surname;
-        }
-
         try {
-            $result = $this->tbc->createOrder([
-                'amount'            => ['currency' => 'GEL', 'total' => (float) $donation->amount],
-                // TBC has no cancel URL — the success page polls the status and shows failed/cancelled
-                'returnurl'         => $siteBase . '/donation-success?donation_id=' . $donation->id,
-                'callbackUrl'       => url('/api/set_donation/callback'),
-                'merchantPaymentId' => 'donation_' . $donation->id,
-                'description'       => 'Donation',
-                'language'          => app()->getLocale() === 'ka' ? 'KA' : 'EN',
+            $result = $gateway->createPayment([
+                'amount'       => (float) $donation->amount,
+                'reference'    => 'donation_' . $donation->id,
+                // the return page polls the status and shows paid / failed / cancelled
+                'return_url'   => $siteBase . '/donation-success?donation_id=' . $donation->id,
+                'callback_url' => url('/api/set_donation/callback'),
+                'description'  => 'Donation',
+                'language'     => app()->getLocale() === 'ka' ? 'KA' : 'EN',
             ]);
 
-            $paymentUrl = TbcPaymentService::extractPaymentUrl($result);
-
-            if ($paymentUrl) {
-                $donation->update([
-                    'tbc_pay_id'     => $result['payId'],
-                    'tbc_pay_status' => $result['status'] ?? 'CREATED',
-                ]);
-                return $paymentUrl;
-            }
+            $donation->update([
+                'payment_gateway' => $gateway->name(),
+                'tbc_pay_id'      => $result['pay_id'],
+                'tbc_pay_status'  => $result['status'],
+            ]);
+            return $result['payment_url'];
         } catch (\Exception $e) {
-            Log::error('TBC Pay donation error: ' . $e->getMessage());
+            Log::error('Donation payment error', ['gateway' => $gateway->name(), 'donation_id' => $donation->id, 'error' => $e->getMessage()]);
         }
 
         return null;
     }
 
-    // POST /api/set_donation/callback  (no auth — called by TBC server)
+    // POST /api/set_donation/callback  (no auth — called by the gateway's server)
+    // The body only identifies the payment; the status is re-read from the gateway.
     public function callback(Request $request)
     {
-        $payId             = $request->input('PaymentId') ?? $request->input('payId');
+        $payId             = PaymentGateways::payIdFromCallback($request, self::CHANNEL);
         $merchantPaymentId = $request->input('MerchantPaymentId') ?? $request->input('merchantPaymentId');
 
         $donation = null;
 
         if ($merchantPaymentId && str_starts_with((string) $merchantPaymentId, 'donation_')) {
             $donationId = (int) substr($merchantPaymentId, 9);
-            $donation   = Donation::find($donationId);
+            $donation   = Donation::whereNotNull('tbc_pay_id')->find($donationId);
         }
 
         if (!$donation && $payId) {
             $donation = Donation::where('tbc_pay_id', $payId)->first();
         }
 
-        if (!$donation) {
-            Log::warning('TBC donation callback: donation not found', $request->all());
+        if (!$donation || !$donation->tbc_pay_id) {
+            Log::warning('Donation callback: donation not found', $request->except(['encryptedData', 'encryptedKeys']));
             return response()->json(['error' => 'Donation not found'], 404);
         }
 
+        $gateway = PaymentGateways::forRecord($donation->payment_gateway, self::CHANNEL);
+
         try {
-            $tbcOrder  = $this->tbc->getOrder($donation->tbc_pay_id);
-            $tbcStatus = $tbcOrder['status'] ?? null;
+            $raw = $gateway->getStatus($donation->tbc_pay_id);
         } catch (\Exception $e) {
-            Log::error('TBC donation callback: getOrder failed', ['error' => $e->getMessage()]);
+            Log::error('Donation callback: status check failed', ['gateway' => $gateway->name(), 'error' => $e->getMessage()]);
             return response()->json(['error' => 'Could not verify payment'], 500);
         }
 
-        $update = ['tbc_pay_status' => $tbcStatus];
-
-        if (TbcPaymentService::isSucceeded($tbcStatus)) {
-            $update['status'] = Donation::STATUS_PAID;
-        } elseif (TbcPaymentService::isFailed($tbcStatus)) {
-            $update['status'] = TbcPaymentService::isExpired($tbcStatus)
-                ? Donation::STATUS_EXPIRED
-                : Donation::STATUS_DECLINED;
-        }
-
-        $donation->update($update);
+        $this->applyStatus($donation, $gateway, $raw);
 
         return response()->json(['ok' => true]);
     }
@@ -190,24 +171,12 @@ class DonationPaymentController extends Controller
         }
 
         if ($donation->tbc_pay_id && !$donation->isPaid() && !$donation->isFailed()) {
+            $gateway = PaymentGateways::forRecord($donation->payment_gateway, self::CHANNEL);
             try {
-                $tbcOrder  = $this->tbc->getOrder($donation->tbc_pay_id);
-                $tbcStatus = $tbcOrder['status'] ?? null;
-
-                if ($tbcStatus && $tbcStatus !== $donation->tbc_pay_status) {
-                    $update = ['tbc_pay_status' => $tbcStatus];
-                    if (TbcPaymentService::isSucceeded($tbcStatus)) {
-                        $update['status'] = Donation::STATUS_PAID;
-                    } elseif (TbcPaymentService::isFailed($tbcStatus)) {
-                        $update['status'] = TbcPaymentService::isExpired($tbcStatus)
-                            ? Donation::STATUS_EXPIRED
-                            : Donation::STATUS_DECLINED;
-                    }
-                    $donation->update($update);
-                    $donation->refresh();
-                }
+                $this->applyStatus($donation, $gateway, $gateway->getStatus($donation->tbc_pay_id));
+                $donation->refresh();
             } catch (\Exception $e) {
-                Log::warning('TBC donation status check failed: ' . $e->getMessage());
+                Log::warning('Donation status check failed: ' . $e->getMessage());
             }
         }
 
@@ -217,6 +186,25 @@ class DonationPaymentController extends Controller
             'donator'     => $this->donatorData($donation),
             'donation'    => array_merge($this->donationData($donation), ['is_paid' => $donation->isPaid()]),
         ]);
+    }
+
+    // Stores a fresh raw status; paid / expired / declined are final.
+    private function applyStatus(Donation $donation, PaymentGateway $gateway, ?string $raw): void
+    {
+        if (!$raw || $raw === $donation->tbc_pay_status) return;
+
+        $update = ['tbc_pay_status' => $raw];
+
+        if (!$donation->isPaid()) {
+            $update['status'] = match ($gateway->state($raw)) {
+                PaymentGateway::STATE_PAID    => Donation::STATUS_PAID,
+                PaymentGateway::STATE_EXPIRED => Donation::STATUS_EXPIRED,
+                PaymentGateway::STATE_FAILED  => Donation::STATUS_DECLINED,
+                default                       => $donation->status,
+            };
+        }
+
+        $donation->update($update);
     }
 
     // GET /api/get_donation/tbc_info  (bank transfer details for Georgian users)

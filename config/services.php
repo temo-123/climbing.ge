@@ -99,6 +99,43 @@ return [
         'error'  => env('MIX_ERROR_PAGE_ANALITICS_ID'),
     ],
 
+    // Which gateway takes NEW online payments — `tbc` or `keepz`
+    // (App\Services\Payment\PaymentGateways). Per-channel values override the
+    // shared one. Payments already started keep using the gateway stored on
+    // their row (`payment_gateway`), so switching back and forth is safe.
+    'payment' => [
+        'gateway'          => env('PAYMENT_GATEWAY', 'tbc'),
+        'shop_gateway'     => env('PAYMENT_GATEWAY_SHOP'),
+        'donation_gateway' => env('PAYMENT_GATEWAY_DONATION'),
+    ],
+
+    // Keepz eCommerce API — see docs/KEEPZ_PAYMENT_SETUP.md. Keys are a PEM
+    // string or a file path (relative to the project root).
+    'keepz' => [
+        // test: https://gateway.dev.keepz.me/ecommerce-service
+        // live: https://gateway.keepz.me/ecommerce-service
+        'base_url'             => env('KEEPZ_BASE_URL', 'https://gateway.dev.keepz.me/ecommerce-service'),
+        'integrator_id'        => env('KEEPZ_INTEGRATOR_ID'),
+        'public_key'           => env('KEEPZ_PUBLIC_KEY', 'storage/keepz/keepz_public.pem'),   // Keepz's key — encrypts requests
+        'private_key'          => env('KEEPZ_PRIVATE_KEY', 'storage/keepz/private.pem'),       // our key — decrypts responses
+        'commission_type'      => env('KEEPZ_COMMISSION_TYPE'),      // SENDER | RECEIVER | BOTH (empty = Keepz default)
+        'direct_link_provider' => env('KEEPZ_DIRECT_LINK_PROVIDER'), // empty = Keepz checkout with every method; DEFAULT/BOG/TBC/CREDO = straight to card page
+        'send_urls'            => env('KEEPZ_SEND_URLS', true),      // false when Keepz configured static redirect/callback URLs for you
+        'rsa_mgf1_hash'        => env('KEEPZ_RSA_MGF1_HASH', 'sha256'), // RSA-OAEP MGF1 digest; sha1 only if Keepz says so
+        'shop' => [
+            'receiver_id'   => env('KEEPZ_SHOP_RECEIVER_ID'),
+            'integrator_id' => env('KEEPZ_SHOP_INTEGRATOR_ID'), // optional — overrides KEEPZ_INTEGRATOR_ID
+            'public_key'    => env('KEEPZ_SHOP_PUBLIC_KEY'),    // optional — only with a separate integrator
+            'private_key'   => env('KEEPZ_SHOP_PRIVATE_KEY'),
+        ],
+        'donation' => [
+            'receiver_id'   => env('KEEPZ_DONATION_RECEIVER_ID'),
+            'integrator_id' => env('KEEPZ_DONATION_INTEGRATOR_ID'), // optional — overrides KEEPZ_INTEGRATOR_ID
+            'public_key'    => env('KEEPZ_DONATION_PUBLIC_KEY'),    // optional — only with a separate integrator
+            'private_key'   => env('KEEPZ_DONATION_PRIVATE_KEY'),
+        ],
+    ],
+
     'tbc_pay' => [
         'base_url' => env('TBC_PAY_BASE_URL', 'https://api.tbcbank.ge/v1/tpay'),
         // developer-portal app key (`apikey` header); per-channel keys below override it

@@ -205,5 +205,7 @@ a.co-steps__item:hover .co-steps__label { text-decoration: underline; }
     letter-spacing: 1px;
     vertical-align: middle;
 }
+/* gateway brand colours (third-party marks, not cg tokens) */
+.co-tbc--keepz { background: #6c2bd9; letter-spacing: .5px; }
 .co-block { font-size: .82rem; color: var(--bs-secondary-color); text-align: center; margin: .5rem 0 0; }
 </style>

@@ -60,9 +60,10 @@ export default {
             this.loading = true
             axios.get('payment/shop/status/' + this.orderId)
                 .then(res => {
-                    const s = res.data.tbc_pay_status
-                    this.paid   = s === 'SUCCEEDED'
-                    this.failed = ['FAILED', 'REJECTED', 'EXPIRED', 'CANCELLED'].includes(s)
+                    // payment_state is normalised server-side for every gateway (TBC / Keepz)
+                    const s = res.data.payment_state
+                    this.paid   = s === 'paid'
+                    this.failed = s === 'failed' || s === 'expired'
 
                     // sessionStorage guard — GA4 doesn't dedupe purchase events by
                     // transaction_id, so a page refresh would otherwise double-count revenue.

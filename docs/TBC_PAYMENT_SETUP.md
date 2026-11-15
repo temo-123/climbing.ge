@@ -2,6 +2,8 @@
 
 Step-by-step guide for switching on payments on a fresh install — TBC card payments (TBC Pay / TBC Checkout API) for the shop and donations, plus the manual bank-transfer option for donations. Reference material (endpoints, flow, code) follows the setup steps.
 
+**TBC or Keepz:** TBC is the default gateway. To take payments through Keepz instead — or to switch back — see [KEEPZ_PAYMENT_SETUP.md](KEEPZ_PAYMENT_SETUP.md#switching-gateways) (`PAYMENT_GATEWAY=tbc|keepz`). Keep the TBC values below in `.env` while trying Keepz, so switching back is one line.
+
 Everything is optional: with nothing configured the site still works — the donation button and the shop's online payment are simply hidden (see [Graceful degradation](#graceful-degradation)).
 
 ---
@@ -184,11 +186,17 @@ Read through `config('services.donation_bank.*')`, so they keep working with `co
    php artisan config:cache      # production (re-run after every .env change)
    ```
 
-2. Check the flags:
+2. Check the setup against TBC (`app:payment-check` gets an access token and asks for a dummy payment — charges nothing; add `--create` for a real 1 GEL test payment):
+
+   ```bash
+   php artisan app:payment-check --gateway=tbc
+   ```
+
+   Then check the flags:
 
    ```bash
    curl -s https://climbing.ge/api/payment/status
-   # {"donation_enabled":true,"donation_card_enabled":true,"donation_bank_enabled":true,"shop_enabled":true}
+   # {"donation_enabled":true,"donation_card_enabled":true,"donation_bank_enabled":true,"donation_gateway":"tbc",…,"shop_enabled":true,"shop_gateway":"tbc",…}
    ```
 
 3. **Donation test:** open any page with the "Support" / donation button → card tab → small amount → pay on TBC's page → you should land on `/donation-success` with a success state, and the donation should appear in the admin donations table and in TBC's dashboard.
@@ -217,7 +225,7 @@ tail -f storage/logs/laravel.log | grep "TBC Pay"
 
 ## How It Works in Code
 
-**Service:** `app/Services/TbcPaymentService.php` — instantiated with a channel that selects the credentials:
+**Service:** `app/Services/TbcPaymentService.php`, used by the controllers through `App\Services\Payment\TbcGateway` (the `PaymentGateway` interface shared with Keepz — see [KEEPZ_PAYMENT_SETUP.md](KEEPZ_PAYMENT_SETUP.md#how-it-works-in-code)). Instantiated with a channel that selects the credentials:
 
 ```php
 new TbcPaymentService('shop')      // TBC_PAY_SHOP_* (+ TBC_PAY_SHOP_API_KEY ?: TBC_PAY_API_KEY)

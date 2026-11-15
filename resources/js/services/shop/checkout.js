@@ -20,8 +20,20 @@ export function fetch_quote(cart, { adres = null, sale_code = null, locale = 'en
     }).then(r => r.data)
 }
 
+// Online payment for the shop: is it switched on, and through which gateway
+// (PAYMENT_GATEWAY — TBC or Keepz). The label goes next to "Pay online".
+export function online_payment_info() {
+    return axios.get('payment/status')
+        .then(r => ({
+            enabled: !!r.data.shop_enabled,
+            gateway: r.data.shop_gateway || 'tbc',
+            label: r.data.shop_gateway_label || 'TBC',
+        }))
+        .catch(() => ({ enabled: false, gateway: 'tbc', label: 'TBC' }))
+}
+
 export function online_payment_enabled() {
-    return axios.get('payment/status').then(r => !!r.data.shop_enabled).catch(() => false)
+    return online_payment_info().then(i => i.enabled)
 }
 
 export function quote_locale(i18n) {

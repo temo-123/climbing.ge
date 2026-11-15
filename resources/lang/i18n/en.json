@@ -6239,7 +6239,7 @@
             "region_free_from": "free from {amount} ₾",
             "region_min": "minimum order {amount} ₾",
             "cod_desc": "Pay in cash or by card to the courier. We'll e-mail you a link to confirm the order.",
-            "online_desc": "Pay now by card through TBC's secure page. No e-mail confirmation needed.",
+            "online_desc": "Pay now through {gateway}'s secure page. No e-mail confirmation needed.",
             "code_title": "Discount code",
             "optional": "(optional)",
             "apply": "Apply",
@@ -6270,7 +6270,7 @@
             "pay_btn": "Pay {total}",
             "place_failed": "The order wasn't placed.",
             "after_cod": "Next: we'll e-mail you a link to confirm the order.",
-            "after_online": "You'll be taken to TBC's secure payment page.",
+            "after_online": "You'll be taken to {gateway}'s secure payment page.",
             "sale_savings": "Sale prices — you save"
         },
         "verify_required": {

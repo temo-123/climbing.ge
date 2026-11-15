@@ -159,7 +159,7 @@ orders
 ├── payment, confirm, discount, shiping   # shiping = cost (website) or method (manual) — see FUNCTIONS_DOCS/shop/order_details_invoice.md
 ├── is_custom, delivery_price, payment_amount, warehouse_id
 │   (created only by OrderPlacementService — FUNCTIONS_DOCS/shop/order_placement.md)
-├── tbc_pay_id, tbc_pay_status
+├── payment_gateway, tbc_pay_id, tbc_pay_status   # tbc / keepz + that gateway's pay id / raw status — FUNCTIONS_DOCS/shop/online_payment.md
 └── order_products (pivot)
     ├── product_id, product_option_id, quantity
     ├── item_price, total_price   # price snapshot at placement (sale price: option discount applied)

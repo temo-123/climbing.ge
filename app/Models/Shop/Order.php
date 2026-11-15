@@ -22,6 +22,7 @@ class Order extends Model
         'warehouse_id',
         'status',
         'status_updating_data',
+        'payment_gateway',
         'tbc_pay_id',
         'tbc_pay_status',
         'payment_amount',

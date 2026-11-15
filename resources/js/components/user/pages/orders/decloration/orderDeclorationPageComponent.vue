@@ -42,10 +42,10 @@
                                 <router-link :to="{ name: 'orderPayment' }" class="co-card__edit small">{{ $t('user.co.change') }}</router-link>
                             </header>
                             <div class="fw-semibold">
-                                <template v-if="is_online">{{ $t('user.checkout.pay_online') }} <span class="co-tbc">TBC</span></template>
+                                <template v-if="is_online">{{ $t('user.checkout.pay_online') }} <span class="co-tbc" :class="'co-tbc--' + gateway.gateway">{{ gateway.label }}</span></template>
                                 <template v-else>{{ $t('user.checkout.pay_on_delivery') }}</template>
                             </div>
-                            <div class="small text-muted">{{ is_online ? $t('user.co.online_desc') : $t('user.co.cod_desc') }}</div>
+                            <div class="small text-muted">{{ is_online ? $t('user.co.online_desc', { gateway: gateway.label }) : $t('user.co.cod_desc') }}</div>
                         </section>
                     </div>
                 </div>
@@ -105,7 +105,7 @@
                             ? (is_online ? $t('user.checkout.redirecting_to_payment') : $t('user.checkout.placing_order'))
                             : (is_online ? $t('user.co.pay_btn', { total: quote ? money(quote.total) : '' }) : $t('user.co.place_btn')) }}
                     </button>
-                    <p class="co-block">{{ block_reason || (is_online ? $t('user.co.after_online') : $t('user.co.after_cod')) }}</p>
+                    <p class="co-block">{{ block_reason || (is_online ? $t('user.co.after_online', { gateway: gateway.label }) : $t('user.co.after_cod')) }}</p>
                 </CheckoutSummary>
             </div>
         </div>
@@ -115,7 +115,7 @@
 <script>
 import CheckoutSteps from './items/CheckoutSteps.vue'
 import CheckoutSummary from './items/CheckoutSummary.vue'
-import { load_cart, fetch_quote, online_payment_enabled, quote_locale, full_width_layout } from '../../../../../services/shop/checkout.js'
+import { load_cart, fetch_quote, online_payment_info, quote_locale, full_width_layout } from '../../../../../services/shop/checkout.js'
 import { get_auth_user } from '../../../../../services/authUser.js'
 import { deliveryDays } from '../../../../../services/coefficients.js'
 
@@ -134,6 +134,7 @@ export default {
             payment: 'deliverd payment',
             placing: false,
             order_error: null,
+            gateway: { gateway: 'tbc', label: 'TBC' },
         }
     },
     computed: {
@@ -175,7 +176,10 @@ export default {
             return
         }
         if (this.$route.params.payment) this.payment = this.$route.params.payment
-        online_payment_enabled().then(on => { if (!on && this.is_online) this.payment = 'deliverd payment' })
+        online_payment_info().then(info => {
+            this.gateway = info
+            if (!info.enabled && this.is_online) this.payment = 'deliverd payment'
+        })
         get_auth_user().then(r => { this.user = r.data }).catch(() => {})
         axios.get('get_activ_adres/' + this.address_id).then(r => { this.address = r.data }).catch(() => {})
         this.reload()

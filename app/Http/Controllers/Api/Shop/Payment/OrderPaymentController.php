@@ -6,25 +6,27 @@ use App\Http\Controllers\Controller;
 use App\Models\Shop\Order;
 use App\Models\Shop\Order_products;
 use App\Models\Shop\Product_option;
-use App\Services\TbcPaymentService;
+use App\Services\Payment\PaymentGateway;
+use App\Services\Payment\PaymentGateways;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * Online payment of shop orders through the configured gateway (TBC / Keepz —
+ * PaymentGateways). tbc_pay_id / tbc_pay_status hold the id / raw status of
+ * whichever gateway is stored in orders.payment_gateway.
+ */
 class OrderPaymentController extends Controller
 {
-    private TbcPaymentService $tbc;
-
-    public function __construct()
-    {
-        $this->tbc = new TbcPaymentService('shop');
-    }
+    private const CHANNEL = 'shop';
 
     // POST /api/payment/shop/initiate/{order_id}
     public function initiate(int $order_id)
     {
-        if (!$this->tbc->isConfigured()) {
+        $gateway = PaymentGateways::active(self::CHANNEL);
+
+        if (!$gateway->isConfigured()) {
             return response()->json(['error' => 'Online payment is currently unavailable.'], 503);
         }
 
@@ -42,65 +44,117 @@ class OrderPaymentController extends Controller
 
         $userBase = rtrim(env('APP_SSH', 'http://') . env('USER_PAGE_URL', 'user.climbing.ge'), '/');
 
-        $result = $this->tbc->createOrder([
-            'amount'            => ['currency' => 'GEL', 'total' => $amount],
-            'returnurl'         => $userBase . '/payment/success?order_id=' . $order_id,
-            'callbackUrl'       => url('/api/payment/shop/callback'),
-            'merchantPaymentId' => (string) $order_id,
-            'language'          => 'KA',
-        ]);
-
-        $paymentUrl = TbcPaymentService::extractPaymentUrl($result);
-        if (!$paymentUrl) {
-            return response()->json(['error' => 'No payment URL in TBC response'], 500);
+        try {
+            $result = $gateway->createPayment([
+                'amount'       => $amount,
+                'reference'    => (string) $order_id,
+                'return_url'   => $userBase . '/payment/success?order_id=' . $order_id,
+                'callback_url' => url('/api/payment/shop/callback'),
+                'language'     => 'KA',
+            ]);
+        } catch (\RuntimeException $e) {
+            Log::error('Shop payment initiate failed', ['gateway' => $gateway->name(), 'order_id' => $order_id, 'error' => $e->getMessage()]);
+            return response()->json(['error' => 'Could not start the payment. Please try again later.'], 502);
         }
 
-        $order->tbc_pay_id     = $result['payId'];
-        $order->tbc_pay_status = $result['status'] ?? 'CREATED';
-        $order->payment_amount = $amount;
+        $order->payment_gateway = $gateway->name();
+        $order->tbc_pay_id      = $result['pay_id'];
+        $order->tbc_pay_status  = $result['status'];
+        $order->payment_amount  = $amount;
         $order->save();
 
         return response()->json([
-            'payment_url' => $paymentUrl,
-            'pay_id'      => $result['payId'],
+            'payment_url' => $result['payment_url'],
+            'pay_id'      => $result['pay_id'],
+            'gateway'     => $gateway->name(),
         ]);
     }
 
-    // POST /api/payment/shop/callback  (no auth — called by TBC server)
+    // POST /api/payment/shop/callback  (no auth — called by the gateway's server)
+    // The body only tells us WHICH payment changed; the status is always
+    // re-read from the gateway, so a forged callback can't mark anything paid.
     public function callback(Request $request)
     {
-        $payId             = $request->input('PaymentId') ?? $request->input('payId');
+        $payId             = PaymentGateways::payIdFromCallback($request, self::CHANNEL);
         $merchantPaymentId = $request->input('MerchantPaymentId') ?? $request->input('merchantPaymentId');
 
         $order = null;
-        if ($merchantPaymentId) {
-            $order = Order::find((int) $merchantPaymentId);
+        if ($merchantPaymentId && ctype_digit((string) $merchantPaymentId)) {
+            $order = Order::whereNotNull('tbc_pay_id')->find((int) $merchantPaymentId);
         }
         if (!$order && $payId) {
             $order = Order::where('tbc_pay_id', $payId)->first();
         }
 
-        if (!$order) {
-            Log::warning('TBC shop callback: order not found', $request->all());
+        if (!$order || !$order->tbc_pay_id) {
+            Log::warning('Shop payment callback: order not found', $request->except(['encryptedData', 'encryptedKeys']));
             return response()->json(['error' => 'Order not found'], 404);
         }
 
+        $gateway = PaymentGateways::forRecord($order->payment_gateway, self::CHANNEL);
+
         try {
-            $tbcOrder  = $this->tbc->getOrder($order->tbc_pay_id);
-            $tbcStatus = $tbcOrder['status'] ?? null;
+            $raw = $gateway->getStatus($order->tbc_pay_id);
         } catch (\Exception $e) {
-            Log::error('TBC shop callback: getOrder failed', ['error' => $e->getMessage()]);
+            Log::error('Shop payment callback: status check failed', ['gateway' => $gateway->name(), 'error' => $e->getMessage()]);
             return response()->json(['error' => 'Could not verify payment'], 500);
         }
 
-        $order->tbc_pay_status = $tbcStatus;
-        $was_confirmed = $order->confirm == 1;
+        $this->applyStatus($order, $gateway, $raw, 'callback');
 
-        if (TbcPaymentService::isSucceeded($tbcStatus)) {
+        return response()->json(['ok' => true]);
+    }
+
+    // GET /api/payment/shop/status/{order_id}  (auth:sanctum)
+    public function status(int $order_id)
+    {
+        $user = Auth::user();
+        if (!$user) return response()->json(['error' => 'Unauthenticated'], 401);
+
+        $order = Order::where('id', $order_id)->where('user_id', $user->id)->first();
+        if (!$order) return response()->json(['error' => 'Order not found'], 404);
+
+        if (!$order->tbc_pay_id) {
+            return response()->json(['tbc_pay_status' => null, 'payment_state' => null, 'status' => $order->status]);
+        }
+
+        $gateway = PaymentGateways::forRecord($order->payment_gateway, self::CHANNEL);
+
+        try {
+            $raw = $gateway->getStatus($order->tbc_pay_id) ?? $order->tbc_pay_status;
+            $this->applyStatus($order, $gateway, $raw, 'status');
+        } catch (\Exception $e) {
+            // Gateway unreachable — answer with what we already know
+        }
+
+        return response()->json([
+            'tbc_pay_status' => $order->tbc_pay_status,
+            'payment_state'  => $gateway->state($order->tbc_pay_status),
+            'gateway'        => $gateway->name(),
+            'status'         => $order->status,
+            'total'          => $this->calculateOrderTotal($order),
+        ]);
+    }
+
+    /**
+     * Stores a fresh raw status and moves the order on: paid → confirmed (+ the
+     * seller is notified the first time), failed / expired → stock given back
+     * once. Shared by callback() and status(), which can both see a result first.
+     */
+    private function applyStatus(Order $order, PaymentGateway $gateway, ?string $raw, string $source): void
+    {
+        if ($raw === null || $raw === $order->tbc_pay_status) return;
+
+        $order->tbc_pay_status = $raw;
+        $was_confirmed = $order->confirm == 1;
+        $state = $gateway->state($raw);
+
+        if ($state === PaymentGateway::STATE_PAID) {
             $order->status               = 'paid';
             $order->confirm              = 1;
             $order->status_updating_data = now();
-        } elseif (TbcPaymentService::isFailed($tbcStatus) && $order->status !== 'payment_failed') {
+        } elseif (in_array($state, [PaymentGateway::STATE_FAILED, PaymentGateway::STATE_EXPIRED], true)
+            && $order->status !== 'payment_failed' && $order->status !== 'paid') {
             $order->status               = 'payment_failed';
             $order->status_updating_data = now();
             $this->restockOrder($order);
@@ -116,65 +170,9 @@ class OrderPaymentController extends Controller
             try {
                 (new \App\Http\Controllers\Api\User\Admin\Shop\OrderController)->send_order_mail_ot_admin($order->user);
             } catch (\Exception $e) {
-                Log::error('TBC shop callback: seller notification failed', ['error' => $e->getMessage()]);
+                Log::error("Shop payment {$source}: seller notification failed", ['error' => $e->getMessage()]);
             }
         }
-
-        return response()->json(['ok' => true]);
-    }
-
-    // GET /api/payment/shop/status/{order_id}  (auth:sanctum)
-    public function status(int $order_id)
-    {
-        $user = Auth::user();
-        if (!$user) return response()->json(['error' => 'Unauthenticated'], 401);
-
-        $order = Order::where('id', $order_id)->where('user_id', $user->id)->first();
-        if (!$order) return response()->json(['error' => 'Order not found'], 404);
-
-        if (!$order->tbc_pay_id) {
-            return response()->json(['tbc_pay_status' => null, 'status' => $order->status]);
-        }
-
-        try {
-            $tbcOrder  = $this->tbc->getOrder($order->tbc_pay_id);
-            $tbcStatus = $tbcOrder['status'] ?? $order->tbc_pay_status;
-        } catch (\Exception $e) {
-            return response()->json(['tbc_pay_status' => $order->tbc_pay_status, 'status' => $order->status]);
-        }
-
-        if ($tbcStatus !== $order->tbc_pay_status) {
-            $order->tbc_pay_status = $tbcStatus;
-            $was_confirmed = $order->confirm == 1;
-
-            if (TbcPaymentService::isSucceeded($tbcStatus)) {
-                $order->status               = 'paid';
-                $order->confirm              = 1;
-                $order->status_updating_data = now();
-            } elseif (TbcPaymentService::isFailed($tbcStatus) && $order->status !== 'payment_failed') {
-                $order->status               = 'payment_failed';
-                $order->status_updating_data = now();
-                $this->restockOrder($order);
-            }
-            $order->save();
-
-            // Same first-confirmation notification as callback() — this poll
-            // endpoint can be the first place a success is ever observed if
-            // TBC's server-to-server callback is delayed or missed.
-            if (!$was_confirmed && $order->confirm == 1) {
-                try {
-                    (new \App\Http\Controllers\Api\User\Admin\Shop\OrderController)->send_order_mail_ot_admin($order->user);
-                } catch (\Exception $e) {
-                    Log::error('TBC shop status: seller notification failed', ['error' => $e->getMessage()]);
-                }
-            }
-        }
-
-        return response()->json([
-            'tbc_pay_status' => $order->tbc_pay_status,
-            'status'         => $order->status,
-            'total'          => $this->calculateOrderTotal($order),
-        ]);
     }
 
     private function calculateOrderTotal(Order $order): float

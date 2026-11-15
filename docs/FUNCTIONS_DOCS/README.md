@@ -27,6 +27,8 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Order complete mail + order review page (delivery review for admins, product reviews) | [shop/order_review.md](shop/order_review.md) |
 | Admin orders: buyer info in list & details modal | [shop/admin_order_buyer_info.md](shop/admin_order_buyer_info.md) |
 | Order details: price breakdown, delivery card, invoice PDF | [shop/order_details_invoice.md](shop/order_details_invoice.md) |
+| Shop online payment: TBC / Keepz gateway switch, checkout payment step, callback & status, stock on failure | [shop/online_payment.md](shop/online_payment.md) |
+| Donations: online payment (TBC / Keepz), bank-transfer tab, guest donations, admin list | [global/donations.md](global/donations.md) |
 | Order placement: one service for checkout / manual / legacy orders, stock, buyer linking, test suite | [shop/order_placement.md](shop/order_placement.md) |
 | Shop dashboard order & revenue charts | [shop/order_statistics.md](shop/order_statistics.md) |
 | Gear rental (admin): rental warehouses, gear with prices per period and stock, rentals with renter + ID card photo (upload / camera, private), user link, return / overdue, price list on linked shop services | [shop/gear_rental.md](shop/gear_rental.md) |

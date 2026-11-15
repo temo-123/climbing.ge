@@ -139,8 +139,8 @@
                             <span class="co-option__radio" aria-hidden="true"></span>
                             <i class="fa fa-credit-card co-option__icon" aria-hidden="true"></i>
                             <span class="co-option__body">
-                                <span class="co-option__title">{{ $t('user.checkout.pay_online') }} <span class="co-tbc">TBC</span></span>
-                                <span class="co-option__text text-muted">{{ $t('user.co.online_desc') }}</span>
+                                <span class="co-option__title">{{ $t('user.checkout.pay_online') }} <span class="co-tbc" :class="'co-tbc--' + gateway.gateway">{{ gateway.label }}</span></span>
+                                <span class="co-option__text text-muted">{{ $t('user.co.online_desc', { gateway: gateway.label }) }}</span>
                             </span>
                         </label>
                     </div>
@@ -182,7 +182,7 @@
 <script>
 import CheckoutSteps from './items/CheckoutSteps.vue'
 import CheckoutSummary from './items/CheckoutSummary.vue'
-import { load_cart, fetch_quote, online_payment_enabled, quote_locale, full_width_layout } from '../../../../../services/shop/checkout.js'
+import { load_cart, fetch_quote, online_payment_info, quote_locale, full_width_layout } from '../../../../../services/shop/checkout.js'
 import { deliveryDays } from '../../../../../services/coefficients.js'
 
 const EMPTY_FORM = () => ({
@@ -206,6 +206,7 @@ export default {
             errors: {},
             payment: 'deliverd payment',
             online_enabled: false,
+            gateway: { gateway: 'tbc', label: 'TBC' },
             code_input: '',
             applied_code: '',
             quote: null,
@@ -241,9 +242,10 @@ export default {
     },
     mounted() {
         full_width_layout()
-        online_payment_enabled().then(on => {
-            this.online_enabled = on
-            if (!on && this.payment === 'online payment') this.payment = 'deliverd payment'
+        online_payment_info().then(info => {
+            this.online_enabled = info.enabled
+            this.gateway = info
+            if (!info.enabled && this.payment === 'online payment') this.payment = 'deliverd payment'
         })
         axios.get('get_shiped_region/get_all_shiped_regions').then(r => { this.regions = r.data || [] }).catch(() => {})
         this.load()

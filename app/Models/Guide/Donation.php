@@ -21,6 +21,7 @@ class Donation extends Model
         'response_url',
         'server_callback_url',
         'user_id',
+        'payment_gateway',
         'tbc_pay_id',
         'tbc_pay_status',
     ];
