@@ -7,9 +7,15 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class BuyerCastamProdactionNotification extends Notification
+class BuyerCastamProdactionNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    // Sent by the supervisor queue worker, not inside the web request.
+    public function viaQueues(): array
+    {
+        return ['mail' => 'emails'];
+    }
 
     /**
      * Create a new notification instance.

@@ -3,6 +3,7 @@
 namespace App\Notifications\tour;
 
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -11,9 +12,15 @@ use Illuminate\Notifications\Notification;
  * after the reserver confirmed: full contact, trip, price, message, link to the panel.
  * Data: TourReservationService::mail_data().
  */
-class ReservationCreatingGuideNotification extends Notification
+class ReservationCreatingGuideNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    // Sent by the supervisor queue worker, not inside the web request.
+    public function viaQueues(): array
+    {
+        return ['mail' => 'emails'];
+    }
 
     protected $reservation;
     protected $action_url;

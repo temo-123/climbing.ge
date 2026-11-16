@@ -41,5 +41,6 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Tour price calculator: price rules per duration × group size, live calculator in the form, price saved with the reservation | [shop/tour_price_calculator.md](shop/tour_price_calculator.md) |
 | SEO dashboard: Search Console data + content quality list | [user/seo_dashboard.md](user/seo_dashboard.md) |
 | Turn off all notification emails: one switch + one-click unsubscribe link in every notification mail, enforced at send time | [user/notification_mute.md](user/notification_mute.md) |
+| Send mail notification (admin, Users → Notifications tab): category → item → new/update → recipient preview → send; separate "important announcement" mode to all users | [user/send_mail_notification.md](user/send_mail_notification.md) |
 | Seasonal campaigns: content picked for the time of year (ice in winter, shady sectors in summer, win-back), daily job, admin dashboard with year timeline | [user/seasonal_campaigns.md](user/seasonal_campaigns.md) |
 | SEO: URLs, 404s, canonicals, renamed slugs (301) | [global/seo_crawler_html.md](global/seo_crawler_html.md) |

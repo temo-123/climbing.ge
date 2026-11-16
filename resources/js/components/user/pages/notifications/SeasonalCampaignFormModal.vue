@@ -39,6 +39,13 @@
                         </select>
                     </div>
                 </div>
+                <div class="sc-form__items">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" @click="show_items = !show_items" :aria-expanded="show_items">
+                        <i class="fa" :class="show_items ? 'fa-chevron-up' : 'fa-th'" aria-hidden="true"></i>
+                        {{ show_items ? $t('admin.seasonal.candidates_hide') : $t('admin.seasonal.candidates_show') }}
+                    </button>
+                    <seasonal-candidates v-if="show_items" class="mt-2" compact :settings="data" />
+                </div>
             </fieldset>
 
             <fieldset class="mb-3">
@@ -147,11 +154,14 @@
     const DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
     const pad = n => String(n).padStart(2, '0')
 
+    import SeasonalCandidates from './SeasonalCandidatesList.vue'
+
     export default {
+        components: { 'seasonal-candidates': SeasonalCandidates },
         props: { options: { type: Object, default: () => ({}) } },
         emits: ['saved'],
         data() {
-            return { show: false, data: { ...EMPTY }, start: { m: 6, d: 1 }, end: { m: 8, d: 31 }, errors: [] }
+            return { show: false, show_items: false, data: { ...EMPTY }, start: { m: 6, d: 1 }, end: { m: 8, d: 31 }, errors: [] }
         },
         computed: {
             months() {
@@ -168,6 +178,7 @@
                 this.start = { m: sm, d: sd }
                 this.end = { m: em, d: ed }
                 this.errors = []
+                this.show_items = false
                 this.show = true
             },
             days_in(m) { return DAYS[(m || 1) - 1] },
@@ -198,4 +209,5 @@
 
 <style scoped>
     .sc-form__legend { font-size: .8rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--cg-muted); margin-bottom: .4rem; }
+    .sc-form__items { margin-top: .75rem; }
 </style>

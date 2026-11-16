@@ -3,6 +3,7 @@
 namespace App\Notifications\tour;
 
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -11,9 +12,15 @@ use Illuminate\Notifications\Notification;
  * /confirm_reservation/{id}/{token} (TourReservationService::confirm_url), where the
  * reserver presses "Confirm reservation".
  */
-class ReservationVerifyEmail extends Notification
+class ReservationVerifyEmail extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    // Sent by the supervisor queue worker, not inside the web request.
+    public function viaQueues(): array
+    {
+        return ['mail' => 'emails'];
+    }
 
     protected $action_url;
     protected $reservation;

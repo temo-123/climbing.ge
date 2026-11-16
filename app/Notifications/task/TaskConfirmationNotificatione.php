@@ -7,9 +7,15 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class TaskConfirmationNotificatione extends Notification
+class TaskConfirmationNotificatione extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    // Sent by the supervisor queue worker, not inside the web request.
+    public function viaQueues(): array
+    {
+        return ['mail' => 'emails'];
+    }
 
     /**
      * Create a new notification instance.
@@ -42,7 +48,7 @@ class TaskConfirmationNotificatione extends Notification
     {
         return (new MailMessage)
                     ->markdown('emails.task.task', [
-                        'action_url'=> url(env('APP_SSH').env('USER_PAGE_URL').'/task_panel'),
+                        'action_url'=> url(config('app.app_ssh').config('app.user_page_url').'/task_panel'),
                         'title'=> 'Your task is done',
                         'text'=> 'Your task was confirmed as completed — thank you! Take a look at the task panel for anything else waiting for you.',
                     ])

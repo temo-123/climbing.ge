@@ -3,6 +3,7 @@
 namespace App\Notifications\order;
 
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -11,9 +12,15 @@ use Illuminate\Notifications\Notification;
  * thanks + the ordered products + one button to the review page (order + product reviews).
  * Docs: docs/FUNCTIONS_DOCS/shop/order_review.md
  */
-class OrderCompletedNotification extends Notification
+class OrderCompletedNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    // Sent by the supervisor queue worker, not inside the web request.
+    public function viaQueues(): array
+    {
+        return ['mail' => 'emails'];
+    }
 
     public function __construct(
         public int $order_id,

@@ -7,9 +7,20 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class AdminOrderDeclorationNotification extends Notification
+class AdminOrderDeclorationNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    // declared so they survive queue serialization (SerializesModels skips dynamic properties)
+    public $name;
+    public $surname;
+    public $user_id;
+
+    // Sent by the supervisor queue worker, not inside the web request.
+    public function viaQueues(): array
+    {
+        return ['mail' => 'emails'];
+    }
 
     /**
      * Create a new notification instance.
@@ -51,7 +62,7 @@ class AdminOrderDeclorationNotification extends Notification
                     'surname'=>$this->surname,
                     'user_id'=>$this->user_id,
 
-                    'action_url'=>env('APP_SSH').env('USER_PAGE_URL').'/order/all_orders',
+                    'action_url'=>config('app.app_ssh').config('app.user_page_url').'/order/all_orders',
 
                     // 'adres'=>$this->adres,
                     // 'products'=>$this->products,

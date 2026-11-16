@@ -21,7 +21,10 @@ class UserNotifications implements ShouldQueue
     protected $subject;
     protected $email;
 
-    public $tries = 2; // limit to call this event   
+    // 3 attempts, spaced out — SMTP providers (Mailtrap sandbox especially) answer
+    // "550 Too many emails per second" on bursts; an immediate retry hits the same limit.
+    public $tries = 3;
+    public $backoff = [30, 120];
 
     /**
      * Create a new job instance.

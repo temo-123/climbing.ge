@@ -7,9 +7,15 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class AdminComplaintNotification extends Notification
+class AdminComplaintNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    // Sent by the supervisor queue worker, not inside the web request.
+    public function viaQueues(): array
+    {
+        return ['mail' => 'emails'];
+    }
 
     /**
      * Create a new notification instance.
@@ -45,7 +51,7 @@ class AdminComplaintNotification extends Notification
         return (new MailMessage)
             ->markdown('emails.comment.admin_complaint_notification', 
                 [
-                    'admin_panel_url'=>env('APP_SSH').env('USER_PAGE_URL').'/admin_page',
+                    'admin_panel_url'=>config('app.app_ssh').config('app.user_page_url').'/admin_page',
                 ]
             )
             ->subject('🚩 A comment was reported')

@@ -3,6 +3,7 @@
 namespace App\Notifications\tour;
 
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
@@ -11,9 +12,15 @@ use Illuminate\Notifications\Notification;
  * like AdminOrderDeclorationNotification for orders. Sent when the reservation is made,
  * so it also says whether the reserver still has to confirm the email.
  */
-class AdminNewReservationNotification extends Notification
+class AdminNewReservationNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    // Sent by the supervisor queue worker, not inside the web request.
+    public function viaQueues(): array
+    {
+        return ['mail' => 'emails'];
+    }
 
     protected $reservation;
     protected $action_url;

@@ -7,9 +7,22 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class OrderConfirm extends Notification
+class OrderConfirm extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    // declared so they survive queue serialization (SerializesModels skips dynamic properties)
+    public $name;
+    public $surname;
+    public $user_id;
+    public $order_id;
+    public $token;
+
+    // Sent by the supervisor queue worker, not inside the web request.
+    public function viaQueues(): array
+    {
+        return ['mail' => 'emails'];
+    }
 
     /**
      * Create a new notification instance.
@@ -46,7 +59,7 @@ class OrderConfirm extends Notification
     public function toMail($notifiable)
     {
 
-        // dd(env('USER_PAGE_URL').'/confir_ordr/order_id/for_user/user_id');
+        // dd(config('app.user_page_url').'/confir_ordr/order_id/for_user/user_id');
         // $url = 'test';
         return (new MailMessage)
             // ->markdown('emails.order.order_confirm', 
@@ -66,10 +79,10 @@ class OrderConfirm extends Notification
             // ->line('Best regards!')
             ->markdown('emails.order.order_confirm', 
                 [
-                    'action_url'=>env('APP_SSH').env('USER_PAGE_URL').'/order/confirm_order/'. strval($this->order_id) .'/user/' . strval($this->user_id) . '/token/' . $this->token,
+                    'action_url'=>config('app.app_ssh').config('app.user_page_url').'/order/confirm_order/'. strval($this->order_id) .'/user/' . strval($this->user_id) . '/token/' . $this->token,
                 ]
             )
-            // ->action('url', url(env('USER_PAGE_URL').'/confir_ordr/order_id/for_user/user_id'))
+            // ->action('url', url(config('app.user_page_url').'/confir_ordr/order_id/for_user/user_id'))
         ;
     }
 

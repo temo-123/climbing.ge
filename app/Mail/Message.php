@@ -7,9 +7,18 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
 use Illuminate\Queue\SerializesModels;
 
-class Message extends Mailable
+class Message extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
+
+    // declared so they survive queue serialization (SerializesModels skips dynamic properties)
+    public $name;
+    public $surname;
+    public $email;
+    public $num;
+    public $country;
+    public $msg;
+    public $from_site;
 
     /**
      * Create a new message instance.
@@ -18,6 +27,7 @@ class Message extends Mailable
      */
     public function __construct($EmailArray)
     {
+        $this->onQueue('emails');   // sent by the supervisor queue worker
         $this->name = $EmailArray['name'];
         $this->surname = $EmailArray['surname'];
         $this->email = $EmailArray['email'];

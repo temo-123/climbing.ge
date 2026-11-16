@@ -7,9 +7,20 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class OrderStatusNotification extends Notification
+class OrderStatusNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    // declared so they survive queue serialization (SerializesModels skips dynamic properties)
+    public $status;
+    public $data_time;
+    public $order_id;
+
+    // Sent by the supervisor queue worker, not inside the web request.
+    public function viaQueues(): array
+    {
+        return ['mail' => 'emails'];
+    }
 
     /**
      * Create a new notification instance.
@@ -51,7 +62,7 @@ class OrderStatusNotification extends Notification
                     'data_time'=>$this->data_time,
                     'order_id'=>$this->order_id,
 
-                    'action_url'=>env('APP_SSH').env('USER_PAGE_URL').'/order/userOrders',
+                    'action_url'=>config('app.app_ssh').config('app.user_page_url').'/order/userOrders',
                 ]
             )
             ->subject('Your order #' . $this->order_id . ' has an update 📦');

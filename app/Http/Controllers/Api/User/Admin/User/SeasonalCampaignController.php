@@ -95,6 +95,60 @@ class SeasonalCampaignController extends Controller
         ]);
     }
 
+    /**
+     * Everything the campaign can pick from, with photos — the "N items available"
+     * gallery on a campaign card (?id=) and the live list in the form
+     * (?content_type=&category=&sun_filter=, unsaved settings).
+     * With an id, each item also carries how many times this campaign sent it.
+     */
+    public function candidates(Request $request)
+    {
+        if ($auth = PermissionService::authorize('seasonal_campaign', 'show')) return $auth;
+
+        if ($request->filled('id')) {
+            $c = SeasonalCampaign::findOrFail((int) $request->id);
+        } else {
+            $request->validate([
+                'content_type' => ['required', Rule::in(SeasonalCampaignService::CONTENT_TYPES)],
+                'category'     => ['required', Rule::in(SeasonalCampaignService::CATEGORIES)],
+                'sun_filter'   => ['nullable', Rule::in(SeasonalCampaignService::SUN_FILTERS)],
+            ]);
+            $c = new SeasonalCampaign([
+                'content_type' => $request->content_type,
+                'category'     => $request->category,
+                'sun_filter'   => $request->sun_filter ?: 'any',
+            ]);
+        }
+
+        $sent = [];
+        if ($c->exists) {
+            $sent = \Illuminate\Support\Facades\DB::table('content_notification_logs')
+                ->where('notification_key', 'seasonal_' . $c->id)
+                ->selectRaw('notifiable_type, notifiable_id, count(*) c')
+                ->groupBy('notifiable_type', 'notifiable_id')
+                ->get()
+                ->mapWithKeys(fn ($r) => [$r->notifiable_type . ':' . $r->notifiable_id => (int) $r->c])
+                ->all();
+        }
+
+        $items = SeasonalCampaignService::candidates($c)
+            ->sortByDesc('popularity')
+            ->values()
+            ->map(fn ($i) => [
+                'id'         => $i['id'],
+                'type'       => $i['type'] === \App\Models\Guide\Sector::class ? 'sector' : 'article',
+                'title'      => $i['title']['us'] ?: $i['title']['ka'],
+                'text'       => $i['text']['us'] ?: $i['text']['ka'],
+                'url'        => $i['url'],
+                'image'      => $i['image'],
+                'popularity' => $i['popularity'],
+                'routes'     => $i['routes'] ?? null,
+                'sent'       => $sent[$i['type'] . ':' . $i['id']] ?? 0,
+            ]);
+
+        return response()->json(['items' => $items, 'total' => $items->count()]);
+    }
+
     /** queue the preview mail to the admin themself — not logged, so it doesn't count or block */
     public function send_test(Request $request, int $id)
     {

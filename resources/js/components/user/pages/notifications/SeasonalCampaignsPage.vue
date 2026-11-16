@@ -94,7 +94,9 @@
                                     <dt>{{ $t('admin.seasonal.f_content') }}</dt>
                                     <dd>
                                         {{ $t('admin.seasonal.category.' + c.category) }} · {{ $t('admin.seasonal.type.' + c.content_type) }}<template v-if="c.content_type === 'sector' && c.sun_filter !== 'any'"> · {{ $t('admin.seasonal.sun.' + c.sun_filter) }}</template>
-                                        <span class="sc-muted" :class="{ 'text-danger': !c.content_count }">({{ $t('admin.seasonal.items_available', { n: c.content_count }) }})</span>
+                                        <button type="button" class="sc-items-link" :class="{ 'text-danger': !c.content_count }" @click="candidates_for = c">
+                                            <i class="fa fa-th" aria-hidden="true"></i> {{ $t('admin.seasonal.items_available', { n: c.content_count }) }}
+                                        </button>
                                     </dd>
                                 </div>
                                 <div>
@@ -154,13 +156,24 @@
                 <p v-if="!preview_data.due" class="small text-muted mb-2">{{ $t('admin.seasonal.preview_not_due') }}</p>
                 <div v-if="!preview_data.items.length" class="text-muted">{{ $t('admin.seasonal.preview_empty') }}</div>
                 <div v-for="item in preview_data.items" :key="item.type + item.id" class="sc-preview">
-                    <img v-if="item.image" :src="item.image" alt="" class="sc-preview__img" loading="lazy">
+                    <div class="sc-preview__img cg-wm">
+                        <img v-if="item.image && !broken_img[item.type + item.id]" :src="item.image" alt="" loading="lazy" @error="broken_img = { ...broken_img, [item.type + item.id]: true }">
+                        <i v-else class="fa fa-picture-o" aria-hidden="true"></i>
+                    </div>
                     <div>
                         <a :href="item.url" target="_blank" rel="noopener"><strong>{{ item.title }}</strong></a>
                         <p class="small text-muted mb-0">{{ item.text }}</p>
                     </div>
                 </div>
             </template>
+        </StackModal>
+
+        <!-- everything the campaign can pick from, with photos -->
+        <StackModal :show="!!candidates_for" size="xl"
+            :title="candidates_for ? $t('admin.seasonal.candidates_title', { name: candidates_for.name }) : ''"
+            :saveButton="{ visible: false }" :cancelButton="{ visible: true, title: $t('common.close'), btnClass: { 'btn btn-secondary': true } }"
+            @close="candidates_for = null">
+            <seasonal-candidates v-if="candidates_for" :campaign-id="candidates_for.id" />
         </StackModal>
 
         <seasonal-campaign-form ref="form" :options="options" @saved="load" />
@@ -170,11 +183,12 @@
 <script>
     import breadcrumb from '../../items/BreadcrumbComponent.vue'
     import SeasonalCampaignForm from './SeasonalCampaignFormModal.vue'
+    import SeasonalCandidates from './SeasonalCandidatesList.vue'
 
     const MONTH_STARTS = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]   // day-of-year, non-leap
 
     export default {
-        components: { breadcrumb, 'seasonal-campaign-form': SeasonalCampaignForm },
+        components: { breadcrumb, 'seasonal-campaign-form': SeasonalCampaignForm, 'seasonal-candidates': SeasonalCandidates },
         data() {
             return {
                 loading: false,
@@ -185,6 +199,8 @@
                 today: null,
                 busy: {},
                 preview_data: null,
+                candidates_for: null,
+                broken_img: {},
             }
         },
         computed: {
@@ -342,7 +358,10 @@
     .sc-actions { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; margin-top: auto; }
     .sc-rules { font-size: .85rem; color: var(--cg-muted); margin-top: 1rem; }
     .sc-preview { display: flex; gap: .75rem; padding: .6rem 0; border-top: 1px solid var(--cg-line); }
-    .sc-preview__img { width: 96px; height: 64px; object-fit: cover; border-radius: 6px; flex: 0 0 auto; }
+    .sc-preview__img { width: 112px; height: 72px; border-radius: 6px; flex: 0 0 auto; overflow: hidden; background: var(--cg-chalk); display: flex; align-items: center; justify-content: center; color: var(--cg-line); font-size: 1.4rem; }
+    .sc-preview__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .sc-items-link { display: inline-flex; align-items: center; gap: .3rem; padding: 0; margin-left: .25rem; border: 0; background: none; font-size: .85rem; color: var(--cg-accent); text-decoration: underline; text-underline-offset: 2px; }
+    .sc-items-link:hover { color: var(--cg-accent-dark); }
 
     @media (max-width: 767px) {
         .sc-dash { --sc-label: 110px; }

@@ -162,7 +162,7 @@
 
         <SubscriberDetailModal ref="subscriber_detail_modal" @refreshed="fetchRegisteredSubscribers" />
         <GuestFollowerDetailModal ref="guest_follower_detail_modal" />
-        <user_notifications_modal ref="user_notifications" />
+        <user_notifications_modal ref="user_notifications" @sent="fetchStatistics" />
     </div>
 </template>
 

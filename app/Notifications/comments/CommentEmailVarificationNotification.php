@@ -7,9 +7,21 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class CommentEmailVarificationNotification extends Notification
+class CommentEmailVarificationNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    // declared so they survive queue serialization (SerializesModels skips dynamic properties)
+    public $host;
+    public $id;
+    public $user_email;
+    public $token;
+
+    // Sent by the supervisor queue worker, not inside the web request.
+    public function viaQueues(): array
+    {
+        return ['mail' => 'emails'];
+    }
 
     /**
      * Create a new notification instance.
@@ -45,7 +57,7 @@ class CommentEmailVarificationNotification extends Notification
     {
         return (new MailMessage)
         ->markdown('emails.comment.comment_email_varification', [
-            'action_url'=> url(env('APP_SSH').$this->host.'/confirm_comment_email/'.$this->id.'/'.$this->user_email.'/'.$this->token),
+            'action_url'=> url(config('app.app_ssh').$this->host.'/confirm_comment_email/'.$this->id.'/'.$this->user_email.'/'.$this->token),
             // 'title'=> 'Confirmation completion of your task.',
             // 'text'=> 'Thank you for execution task. Pleas visit your task panel for check other tasks',
         ])

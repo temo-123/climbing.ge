@@ -8,7 +8,7 @@ Background and history: [QUEUE_WORKER.md](../QUEUE_WORKER.md) (worker), [CRON_SE
 - [How it fits together](#how-it-fits-together)
 - [Step 1 — Check the .env](#step-1--check-the-env)
 - [Step 2 — Queue worker with Supervisor](#step-2--queue-worker-with-supervisor)
-- [Step 3 — Scheduler with cron](#step-3--scheduler-with-cron)
+- [Step 3 — Scheduler with Supervisor](#step-3--scheduler-with-supervisor)
 - [Step 4 — After every deploy](#step-4--after-every-deploy)
 - [Step 5 — Check it works](#step-5--check-it-works)
 - [Troubleshooting](#troubleshooting)
@@ -19,8 +19,7 @@ Background and history: [QUEUE_WORKER.md](../QUEUE_WORKER.md) (worker), [CRON_SE
 ## How it fits together
 
 ```
-cron (every minute)
-  └─ php artisan schedule:run          ← decides what is due (app/Console/Kernel.php)
+supervisor → php artisan schedule:work ← runs what is due every minute (app/Console/Kernel.php)
        ├─ send_event_notificatione:users   daily     ─┐
        ├─ app:send-back-in-stock           hourly    ─┤ dispatch UserNotifications jobs
        ├─ app:send-seasonal-campaigns      10:30      │ (+ SeasonalCampaignMessage,
@@ -34,14 +33,19 @@ web requests (new sector / product / follow / …) ─────┘
 supervisor  →  php artisan queue:work --queue=emails,default   ← sends the mail (SMTP)
 ```
 
-Two separate things must be running, and **either one missing fails silently**:
+Both pieces are **Supervisor programs** in one file, so Supervisor is the only thing to set up (no cron). Either one missing fails silently:
 
-| Piece | Runs | If it's missing |
+| Program | Runs | If it's missing |
 |---|---|---|
-| **Cron → scheduler** | `schedule:run` every minute | Event reminders, back-in-stock mails, sitemap / feed refresh never happen |
-| **Supervisor → worker** | `queue:work`, always on | Jobs pile up in the `jobs` table; no e-mail is sent, nothing lands in `failed_jobs` |
+| **`laravel-scheduler`** | `schedule:work`, always on | Event reminders, back-in-stock mails, seasonal campaigns, sitemap / feed refresh never happen |
+| **`laravel-worker`** | `queue:work`, always on | Jobs pile up in the `jobs` table; no e-mail is sent, nothing lands in `failed_jobs` |
 
-All notification mail is queued on the **`emails`** queue: `App\Jobs\UserNotifications` (content alerts), `SeasonalCampaignMessage` (seasonal campaigns) and `WelcomeEmailNotification`. The worker must listen on `emails` — a plain `queue:work` only listens on `default` and would never send them.
+**Every mail is queued** on the **`emails`** queue. That covers all `app/Notifications/**` classes (`ShouldQueue` + `viaQueues()` → `emails`), the `app/Mail` mailables (`Message`, `SeasonalCampaignMessage`, `FollowingNotification`), and `App\Jobs\UserNotifications` (content alerts). The only exception is `UserNotificationMessage`, which is sent from *inside* that job. No web request talks to SMTP. The worker must listen on `emails`; a plain `queue:work` only listens on `default` and would never send them.
+
+**Rules for a new mail class:**
+- implement `ShouldQueue` and add `viaQueues()` (notifications) or `$this->onQueue('emails')` (mailables);
+- **declare every property** (`public $name;`). `SerializesModels` only serializes *declared* properties, so `$this->name = …` on an undeclared property arrives empty in the worker (`Undefined property` → job fails);
+- build URLs with `config('app.*')`, never `env()`: `env()` returns null once the config is cached.
 
 ---
 
@@ -72,7 +76,7 @@ sudo apt install -y supervisor
 sudo systemctl enable --now supervisor
 ```
 
-**2.2 Create the program** — `sudo nano /etc/supervisor/conf.d/laravel-worker.conf`:
+**2.2 Create the programs**: `sudo nano /etc/supervisor/conf.d/laravel-worker.conf`:
 
 ```ini
 [program:laravel-worker]
@@ -87,8 +91,27 @@ user=www-data
 numprocs=1
 redirect_stderr=true
 stdout_logfile=/var/www/html/storage/logs/worker.log
+stdout_logfile_maxbytes=10MB
+stdout_logfile_backups=5
 stopwaitsecs=120
+
+[program:laravel-scheduler]
+command=/usr/bin/php /var/www/html/artisan schedule:work
+directory=/var/www/html
+autostart=true
+autorestart=true
+stopasgroup=true
+killasgroup=true
+user=www-data
+numprocs=1
+redirect_stderr=true
+stdout_logfile=/var/www/html/storage/logs/scheduler.log
+stdout_logfile_maxbytes=10MB
+stdout_logfile_backups=5
+stopwaitsecs=60
 ```
+
+Each `[program:…]` header must appear **once**. When commenting out an old block, comment its header too.
 
 What the options do:
 
@@ -120,30 +143,23 @@ sudo supervisorctl status          # laravel-worker:laravel-worker_00   RUNNING 
 
 ---
 
-## Step 3 — Scheduler with cron
+## Step 3 — Scheduler with Supervisor
 
-Laravel's scheduler needs **one** cron line that calls it every minute. Put it in the crontab of the same user as the worker:
+The `laravel-scheduler` program from step 2.2 runs `php artisan schedule:work`, which checks `app/Console/Kernel.php` every minute. **No cron line is needed. Remove any old one**, or every scheduled command runs twice (users get duplicate reminders and campaign mails):
 
 ```bash
-sudo crontab -u www-data -e
-```
-
-Add:
-
-```cron
-* * * * * cd /var/www/html && /usr/bin/php artisan schedule:run >> /dev/null 2>&1
+crontab -l | grep -v "artisan schedule:run" | crontab -                                         # your user
+sudo crontab -u www-data -l | grep -v "artisan schedule:run" | sudo crontab -u www-data -        # www-data
+sudo crontab -u root -l 2>/dev/null | grep "schedule:run"                                       # should print nothing
 ```
 
 Check:
 
 ```bash
-sudo crontab -u www-data -l
-php artisan schedule:list           # every scheduled command + "Next Due"
+sudo supervisorctl status                   # laravel-scheduler RUNNING, laravel-worker_00 RUNNING
+php artisan schedule:list                   # every scheduled command + "Next Due"
+tail -f storage/logs/scheduler.log          # "Running [...]" lines when something is due
 ```
-
-> If the existing server already has this line in another user's crontab (e.g. the deploy user's `crontab -e`), keep **only one** — two lines mean every command runs twice and users get duplicate reminders.
-
-To log what the scheduler runs, add `->appendOutputTo(storage_path('logs/schedule.log'))` to a command in `app/Console/Kernel.php`.
 
 ---
 
@@ -159,7 +175,7 @@ php artisan route:cache
 php artisan queue:restart           # workers finish their current job, exit, Supervisor starts fresh ones
 ```
 
-`queue:restart` is graceful — no mail is lost. The cron line needs nothing; it picks up new code on the next minute.
+`queue:restart` is graceful, so no mail is lost. `laravel-scheduler` needs nothing: `schedule:work` starts a fresh `schedule:run` process every minute, so new code (including `app/Console/Kernel.php`) is picked up on the next minute.
 
 If you changed `laravel-worker.conf` itself: `sudo supervisorctl reread && sudo supervisorctl update`.
 
@@ -171,7 +187,7 @@ If you changed `laravel-worker.conf` itself: `sudo supervisorctl reread && sudo 
 sudo systemctl status supervisor                 # active (running)
 sudo supervisorctl status                        # laravel-worker … RUNNING
 php artisan schedule:list                        # commands listed with Next Due
-grep CRON /var/log/syslog | tail -3              # cron is calling schedule:run every minute
+tail -5 storage/logs/scheduler.log              # scheduler is alive
 php artisan tinker --execute="echo DB::table('jobs')->count(), ' waiting, ', DB::table('failed_jobs')->count(), ' failed';"
 ```
 
@@ -195,8 +211,12 @@ tail -f storage/logs/worker.log                  # … App\Jobs\UserNotification
 | `systemctl status supervisor` → `activating (auto-restart)` | Supervisor itself can't start — a bad path in **any** `.conf` (e.g. a log path whose folder doesn't exist) |
 | Mail sends only after a deploy / restart | Worker running old code or stuck; `php artisan queue:restart` |
 | Jobs in `failed_jobs` | `php artisan queue:failed` shows the error (usually SMTP login / host). Fix, then `php artisan queue:retry all` |
-| Event reminders never arrive but other mail does | Cron line missing / wrong user: `sudo crontab -u www-data -l`, `grep CRON /var/log/syslog` |
-| Every reminder arrives twice | `schedule:run` is in two crontabs — keep one |
+| Event reminders never arrive but other mail does | `laravel-scheduler` not running: `sudo supervisorctl status`, `storage/logs/scheduler.log` |
+| Every reminder arrives twice | An old `schedule:run` cron line is still there next to `laravel-scheduler`: remove it (step 3) |
+| Job fails with `Undefined property: …Notification::$x` | The class sets an undeclared property; declare it (`public $x;`). See the rules above |
+| Mail links without a domain (`/order/...`) | `env()` used in a mail class while the config is cached; use `config('app.*')` |
+| `php artisan test` fails in bulk (500s, mails really sent) | The config is cached, so `phpunit.xml` (`QUEUE_CONNECTION=sync`, `MAIL_MAILER=array`) is ignored. Run `php artisan config:clear` first, or `APP_CONFIG_CACHE=/tmp/none.php php artisan test` |
+| Burst of `550 Too many emails per second` | SMTP rate limit (Mailtrap free plan). Jobs retry 3× with 30 s / 120 s back-off (`UserNotifications::$backoff`) |
 | "Permission denied" on `storage/logs/laravel.log` | A process ran as root and created root-owned files. Repeat step 2.3 |
 | Mail sent but never received | Mail-side problem (SMTP / SPF / DKIM), not the queue — see NOTIFICATIONS.md#server-requirements |
 

@@ -10,7 +10,7 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class FollowingNotification extends Mailable
+class FollowingNotification extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
@@ -26,6 +26,7 @@ class FollowingNotification extends Mailable
      */
     public function __construct($EmailArray)
     {
+        $this->onQueue('emails');   // sent by the supervisor queue worker
         $this->email = $EmailArray['email'];
         $this->msg = $EmailArray['message'];
         $this->unfollow_url = $EmailArray['unfollow_url'];

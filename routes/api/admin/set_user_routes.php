@@ -62,7 +62,9 @@ Route::group(['namespace'=>'Api\User\Admin\User', 'middleware'=>['auth:sanctum',
         Route::post('/bulk_delete', 'bulk_delete');
 
         Route::controller(UserNotificationsController::class)->prefix('set_notifications')->group( function() {
-            Route::post('/send_user_favorites_notification/{action}', 'send_user_favorites_notification');
+            Route::get('/get_notification_items/{category}', 'get_notification_items');
+            Route::get('/get_notification_preview/{category}', 'get_notification_preview');
+            Route::post('/send_user_favorites_notification/{category}', 'send_user_favorites_notification')->middleware('throttle:10,1');
         });
     });
 
@@ -84,6 +86,7 @@ Route::group(['namespace'=>'Api\User\Admin\User', 'middleware'=>['auth:sanctum',
         Route::post('/toggle/{id}', 'toggle');
         Route::delete('/delete/{id}', 'destroy');
         Route::get('/preview/{id}', 'preview');
+        Route::get('/candidates', 'candidates');
         Route::post('/send_test/{id}', 'send_test')->middleware('throttle:10,1');
         Route::post('/run/{id}', 'run')->middleware('throttle:10,1');
     });

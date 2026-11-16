@@ -7,9 +7,18 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-class ChangePermissionNotification extends Notification
+class ChangePermissionNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    // declared so they survive queue serialization (SerializesModels skips dynamic properties)
+    public $message;
+
+    // Sent by the supervisor queue worker, not inside the web request.
+    public function viaQueues(): array
+    {
+        return ['mail' => 'emails'];
+    }
 
     /**
      * Create a new notification instance.

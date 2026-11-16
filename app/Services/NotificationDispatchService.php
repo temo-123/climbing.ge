@@ -254,6 +254,88 @@ class NotificationDispatchService
         }
     }
 
+    /**
+     * Manual admin send (Notifications tab → "Send mail notification" modal,
+     * docs/FUNCTIONS_DOCS/user/send_mail_notification.md).
+     * Same audience as the automatic triggers — users with the category preference
+     * plus users who favorited the item — but each user gets ONE mail (a favoriter
+     * gets the personal "your favorite" text). Muted users are left out of the list.
+     *
+     * $mode: 'new' (announce as new content) | 'update' (announce an update).
+     * Returns null when the model / resolver / preference doesn't exist.
+     */
+    public static function manualPlan(string $modelClass, int $id, string $mode): ?array
+    {
+        $resolver = self::resolverFor($modelClass);
+        $model = $resolver ? $modelClass::find($id) : null;
+        if (!$model) {
+            return null;
+        }
+
+        $isUpdate = $mode === 'update';
+        $preferenceKey = $isUpdate ? $resolver->updatePreferenceKey($model) : $resolver->preferenceKey($model);
+
+        $mutedIds = self::mutedUserIds();
+        $recipients = [];   // user_id => ['user' => User, 'favorite' => bool]
+
+        if ($preferenceKey !== null) {
+            foreach (self::usersWithPreference($preferenceKey) as $user) {
+                $recipients[$user->id] = ['user' => $user, 'favorite' => false];
+            }
+        }
+
+        if ($resolver->favoriteModelClass()) {
+            $favoriteUserIds = $resolver->favoriteModelClass()::where($resolver->favoriteForeignKey(), $id)->pluck('user_id');
+            foreach (User::whereIn('id', $favoriteUserIds)->get() as $user) {
+                $recipients[$user->id] = ['user' => $user, 'favorite' => true];
+            }
+        }
+
+        $recipients = array_diff_key($recipients, array_flip($mutedIds));
+
+        return [
+            'model' => $model,
+            'resolver' => $resolver,
+            'is_update' => $isUpdate,
+            'title' => $resolver->title($model, 'us') ?: ($model->url_title ?? $model->name ?? ('#' . $model->id)),
+            'url' => $resolver->url($model),
+            'recipients' => $recipients,
+        ];
+    }
+
+    /** Sends a manualPlan(); returns the number of mails queued. */
+    public static function sendManualPlan(array $plan): int
+    {
+        $sent = 0;
+        foreach ($plan['recipients'] as $row) {
+            $user = $row['user'];
+            $locale = $user->lang === 'ka' ? 'ka' : 'us';
+            $title = $plan['resolver']->title($plan['model'], $locale) ?: $plan['title'];
+
+            if ($row['favorite']) {
+                $key = $plan['is_update'] ? 'favorite_updated' : 'favorite_publish';
+                $text = $plan['is_update'] ? self::buildFavoriteUpdatedText($title, $locale) : self::buildFavoriteText($title, $locale);
+            } else {
+                $key = $plan['is_update'] ? 'content_updated' : 'new_content';
+                $text = $plan['is_update'] ? self::buildUpdatedContentText($title, $locale) : self::buildNewContentText($title, $locale);
+            }
+
+            if (self::sendOnce($user, $plan['model'], $key, $plan['url'], $title, $text, true)) {
+                $sent++;
+            }
+        }
+        return $sent;
+    }
+
+    /** ids of users who turned off all notification mail */
+    public static function mutedUserIds(): array
+    {
+        return \Illuminate\Support\Facades\DB::table('user_notifications')
+            ->where('notification_type->' . NotificationPreferenceService::KEY, true)
+            ->pluck('user_id')
+            ->all();
+    }
+
     private static function buildNewContentText(string $title, string $locale): string
     {
         if ($locale === 'ka') {

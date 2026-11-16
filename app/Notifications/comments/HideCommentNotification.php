@@ -9,9 +9,21 @@ use Illuminate\Notifications\Notification;
 
 use Auth;
 
-class HideCommentNotification extends Notification
+class HideCommentNotification extends Notification implements ShouldQueue
 {
     use Queueable;
+
+    // declared so they survive queue serialization (SerializesModels skips dynamic properties)
+    public $cause;
+    public $data_time;
+    public $comented_title;
+    public $violation_count;
+
+    // Sent by the supervisor queue worker, not inside the web request.
+    public function viaQueues(): array
+    {
+        return ['mail' => 'emails'];
+    }
 
     /**
      * Create a new notification instance.

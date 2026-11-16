@@ -53,11 +53,13 @@ Links carry `utm_source=climbing_email&utm_medium=email&utm_campaign=seasonal_<i
 
 - **Tiles:** campaigns running now · mails in the last 30 days (and all time) · next campaign to start.
 - **Year at a glance:** one bar per campaign across Jan–Dec (striped = off, light = on but out of season, solid = running), a dashed line for today. Click a row to edit.
-- **Campaign cards:** status, season with "ends in / starts in N days", content (and how many items there are to pick from; red at 0), audience (with today's size), cadence, sent stats (30 days · all time · people), last run, and these actions:
+- **Campaign cards:** status, season with "ends in / starts in N days", content (and how many items there are to pick from, red at 0; click it to open the **items gallery**), audience (with today's size), cadence, sent stats (30 days · all time · people), last run, and these actions:
   - **Preview**: what *you* would get today (ignores season, shows whether you're due).
   - **Send test to me**: queues that mail to you. It isn't logged, so it doesn't count and doesn't block you.
   - **Run now**: counts first (`dry`), asks "This will email N people now", then runs with the same rules as the daily job. Only in season.
   - Edit / Delete. Deleting keeps the log rows, so analytics history stays.
+- **Items gallery** (`SeasonalCandidatesList.vue`): every article or sector the campaign can pick, as photo cards (area photo, title, short text, popularity or route count). Cards are sorted by popularity, searchable, and each one links to the page. A ✈ N badge shows how many times this campaign already sent the item. It opens from the card ("N to pick from"), and the create/edit form has a compact version ("Show the items this campaign can send") that updates live while you change type, category or sun filter.
+- **Preview** shows each item's photo, with a placeholder when there is no photo.
 
 ## API (`routes/api/admin/set_user_routes.php`, `SeasonalCampaignController`, all under `auth:sanctum`)
 
@@ -69,6 +71,7 @@ Links carry `utm_source=climbing_email&utm_medium=email&utm_campaign=seasonal_<i
 | POST | `set_seasonal_campaign/toggle/{id}` | edit |
 | DELETE | `set_seasonal_campaign/delete/{id}` | del |
 | GET | `set_seasonal_campaign/preview/{id}` | show |
+| GET | `set_seasonal_campaign/candidates?id=` or `?content_type=&category=&sun_filter=` | show: `{ items: [{ id, type, title, text, url, image, popularity, routes, sent }], total }` |
 | POST | `set_seasonal_campaign/send_test/{id}` | edit, `throttle:10,1` |
 | POST | `set_seasonal_campaign/run/{id}` (`dry=1` to count) | edit, `throttle:10,1` |
 
