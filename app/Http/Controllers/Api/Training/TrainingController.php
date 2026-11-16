@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Training;
 
 use App\Http\Controllers\Controller;
 use App\Models\Training\Training;
+use App\Services\Training\TrainingEntitlementService;
 use Illuminate\Http\Request;
 
 class TrainingController extends Controller
@@ -20,7 +21,10 @@ class TrainingController extends Controller
             $query->where('product_id', $request->product_id);
         }
 
-        return $query->get()->map(fn($training) => self::format($training))->values();
+        // Dual-flow: guests see paid trainings locked; auth('sanctum') because this route has no auth middleware
+        $entitled = TrainingEntitlementService::groupIds(auth('sanctum')->user());
+
+        return $query->get()->map(fn($training) => self::format($training, $entitled))->values();
     }
 
     function get_training_data($id)
@@ -34,11 +38,26 @@ class TrainingController extends Controller
             return response()->json(['error' => 'Not found'], 404);
         }
 
-        return self::format($training);
+        $entitled = TrainingEntitlementService::groupIds(auth('sanctum')->user());
+        // the full training (steps) only for callers who can open it — lists / plans show it locked instead
+        if (!TrainingEntitlementService::canOpen($training->category_group_id, $entitled)) {
+            return response()->json(['message' => 'subscription_required', 'categoryGroupId' => $training->category_group_id], 403);
+        }
+
+        return self::format($training, $entitled);
     }
 
-    public static function format(Training $training): array
+    /**
+     * Public Workout object. Paid trainings (category_group_id set) the caller isn't
+     * entitled to come back with isLocked: true and no steps —
+     * docs/FUNCTIONS_DOCS/training/paid_categories.md
+     *
+     * @param int[] $entitledGroupIds TrainingEntitlementService::groupIds() of the caller
+     */
+    public static function format(Training $training, array $entitledGroupIds = []): array
     {
+        $locked = !TrainingEntitlementService::canOpen($training->category_group_id, $entitledGroupIds);
+
         return [
             'id' => $training->slug,
             'name' => $training->name,
@@ -55,7 +74,9 @@ class TrainingController extends Controller
             'reps' => $training->reps,
             'sets' => $training->sets,
             'recoverTime' => $training->recover_time,
-            'steps' => $training->steps->map(fn($step) => [
+            'categoryGroupId' => $training->category_group_id,
+            'isLocked' => $locked,
+            'steps' => $locked ? [] : $training->steps->map(fn($step) => [
                 'order' => $step->step_order,
                 'phase' => $step->phase,
                 'label' => $step->label,

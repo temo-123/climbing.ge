@@ -12,6 +12,97 @@ use Illuminate\Support\Str;
 
 class TrainingController extends Controller
 {
+    // Planner metadata + paid category (docs/FUNCTIONS_DOCS/training/adaptive_planner.md, paid_categories.md).
+    // All optional: empty = the planner's default for the training's type / free.
+    const PLANNER_RULES = [
+        'intensity' => 'nullable|integer|min:1|max:5',
+        'stress_areas' => 'nullable|array',
+        'stress_areas.*' => 'in:fingers,wrist,elbow,shoulder,back,skin',
+        'min_rest_hours' => 'nullable|integer|min:0|max:720',
+        'min_experience_years' => 'nullable|numeric|min:0|max:50',
+        'progression' => 'nullable|array',
+        'progression.maxHangTime' => 'nullable|integer|min:1|max:600',
+        'progression.maxReps' => 'nullable|integer|min:1|max:100',
+        'progression.maxSets' => 'nullable|integer|min:1|max:50',
+        'progression.minRestTime' => 'nullable|integer|min:0|max:600',
+        'category_group_id' => 'nullable|integer|exists:training_category_groups,id',
+    ];
+
+    /** Only the planner keys the request actually sent, so older clients can't wipe them. */
+    private static function plannerAttributes(Request $request, array $data): array
+    {
+        $out = [];
+        foreach (['intensity', 'min_rest_hours', 'min_experience_years', 'category_group_id'] as $k) {
+            if ($request->exists($k)) $out[$k] = $data[$k] ?? null;
+        }
+        if ($request->exists('stress_areas')) {
+            $areas = array_values(array_unique($data['stress_areas'] ?? []));
+            $out['stress_areas'] = $areas ?: null;
+        }
+        if ($request->exists('progression')) {
+            $caps = array_map('intval', array_filter($data['progression'] ?? [], fn($v) => $v !== null && $v !== ''));
+            $out['progression'] = $caps ?: null;
+        }
+        return $out;
+    }
+
+    // GET set_training/get_category_groups — paid categories for the training form's select
+    function get_category_groups()
+    {
+        $auth = PermissionService::authorize('training', 'show');
+        if ($auth) return $auth;
+
+        return \App\Models\Training\TrainingCategoryGroup::orderBy('sort_order')->orderBy('id')
+            ->get(['id', 'slug', 'us_name', 'ka_name', 'tier', 'is_published']);
+    }
+
+    // GET set_training/get_training_feedback/{id} — read-only feedback stats for the Feedback tab
+    function get_training_feedback($id)
+    {
+        $auth = PermissionService::authorize('training', 'show');
+        if ($auth) return $auth;
+
+        $training = Training::where('id', strip_tags($id))->first();
+        if (!$training) {
+            return response()->json(['error' => 'Not found'], 404);
+        }
+
+        $q = DB::table('training_feedback')->where('training_id', $training->slug);
+        $total = (clone $q)->count();
+        $pct = fn($n) => $total ? round(100 * $n / $total, 1) : 0;
+        $byDifficulty = (clone $q)->groupBy('difficulty')->selectRaw('difficulty, COUNT(*) c')->pluck('c', 'difficulty');
+        $byPain = (clone $q)->groupBy('pain_level')->selectRaw('pain_level, COUNT(*) c')->pluck('c', 'pain_level');
+
+        $areas = [];
+        (clone $q)->where('pain_level', '!=', 'none')->pluck('pain_areas')->each(function ($json) use (&$areas) {
+            foreach ((array) json_decode((string) $json, true) as $a) $areas[$a] = ($areas[$a] ?? 0) + 1;
+        });
+        arsort($areas);
+
+        return response()->json([
+            'total' => $total,
+            'last_30_days' => (clone $q)->where('completed_at', '>=', now()->subDays(30))->count(),
+            'users' => (clone $q)->distinct()->count('user_id'),
+            'avg_rpe' => $total ? round((float) (clone $q)->avg('rpe'), 1) : null,
+            'avg_enjoyment' => ($e = (clone $q)->whereNotNull('enjoyment')->avg('enjoyment')) !== null ? round((float) $e, 1) : null,
+            'too_hard_pct' => $pct($byDifficulty['too_hard'] ?? 0),
+            'just_right_pct' => $pct($byDifficulty['just_right'] ?? 0),
+            'too_easy_pct' => $pct($byDifficulty['too_easy'] ?? 0),
+            'stopped' => (clone $q)->where('status', 'stopped')->count(),
+            'pain_mild' => (int) ($byPain['mild'] ?? 0),
+            'pain_sharp' => (int) ($byPain['sharp'] ?? 0),
+            'pain_areas' => $areas,
+            // no user identity — only what helps tune the training
+            'recent_pain' => (clone $q)->where('pain_level', '!=', 'none')->orderByDesc('completed_at')->limit(10)
+                ->get(['completed_at', 'pain_level', 'pain_areas', 'rpe', 'difficulty', 'note'])
+                ->map(fn($r) => [
+                    'date' => substr((string) $r->completed_at, 0, 10), 'pain_level' => $r->pain_level,
+                    'pain_areas' => json_decode((string) $r->pain_areas, true) ?: [], 'rpe' => $r->rpe,
+                    'difficulty' => $r->difficulty, 'note' => $r->note,
+                ])->values(),
+        ]);
+    }
+
     function get_all_trainings()
     {
         $auth = PermissionService::authorize('training', 'show');
@@ -89,7 +180,7 @@ class TrainingController extends Controller
             'translations' => 'nullable|array',
             'product_ids' => 'nullable|array',
             'product_ids.*' => 'integer|exists:products,id',
-        ]);
+        ] + self::PLANNER_RULES);
 
         $image_url = $data['image_url'] ?? null;
         if ($request->hasFile('image')) {
@@ -116,7 +207,7 @@ class TrainingController extends Controller
                 'sets' => $data['sets'] ?? 4,
                 'recover_time' => $data['recover_time'] ?? 180,
                 'is_published' => $data['is_published'] ?? 1,
-            ]);
+            ] + self::plannerAttributes($request, $data));
 
             $this->syncSteps($training, $data['steps'] ?? [], $request);
             $this->syncTranslations($training, $data['translations'] ?? []);
@@ -160,7 +251,7 @@ class TrainingController extends Controller
             'translations' => 'nullable|array',
             'product_ids' => 'nullable|array',
             'product_ids.*' => 'integer|exists:products,id',
-        ]);
+        ] + self::PLANNER_RULES);
 
         $image_url = $data['image_url'] ?? null;
         if ($request->hasFile('image')) {
@@ -186,7 +277,7 @@ class TrainingController extends Controller
                 'sets' => $data['sets'] ?? 4,
                 'recover_time' => $data['recover_time'] ?? 180,
                 'is_published' => $data['is_published'] ?? $training->is_published,
-            ]);
+            ] + self::plannerAttributes($request, $data));
 
             $this->syncSteps($training, $data['steps'] ?? [], $request);
             $this->syncTranslations($training, $data['translations'] ?? []);

@@ -110,6 +110,23 @@ Route::group(['namespace'=>'Api\User', 'middleware'=>['auth:sanctum', 'banned']]
         Route::get('/summary', 'summary');
     });
 
+    // Training app: feedback → adaptive next session (docs/FUNCTIONS_DOCS/training/adaptive_planner.md)
+    Route::controller(\App\Http\Controllers\Api\User\Training\TrainingFeedbackController::class)->prefix('user_training')->group(function () {
+        Route::post('/feedback', 'store');
+        Route::get('/feedback', 'index');
+        Route::get('/next_recommendation', 'next');
+        Route::post('/recommendations/{id}/status', 'status')->whereNumber('id');
+    });
+
+    // Training app: paid categories (docs/FUNCTIONS_DOCS/training/paid_categories.md)
+    Route::controller(\App\Http\Controllers\Api\User\Training\TrainingSubscriptionController::class)->prefix('user_training')->group(function () {
+        Route::get('/entitlements', 'entitlements');
+        Route::post('/payments/checkout', 'checkout');
+        Route::post('/payments/trial', 'trial');
+        Route::post('/payments/google_play/verify', 'google_play_verify');
+        Route::get('/payments/{id}/status', 'status')->whereNumber('id');
+    });
+
     Route::controller(\App\Http\Controllers\Api\User\PartnerOrganizationController::class)->prefix('partner_organization')->group(function () {
         Route::get('/my_status', 'my_status');
     });

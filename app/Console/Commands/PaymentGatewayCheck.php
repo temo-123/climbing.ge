@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
 class PaymentGatewayCheck extends Command
 {
     protected $signature = 'app:payment-check
-        {channel? : shop or donation (default: both)}
+        {channel? : shop, donation or training (default: all three)}
         {--gateway= : tbc or keepz (default: the configured one)}
         {--create : Create a real 1 GEL test payment and print its checkout URL}
         {--status= : Print the live status of this pay id}';
@@ -31,12 +31,12 @@ class PaymentGatewayCheck extends Command
 
     public function handle(): int
     {
-        $channels = $this->argument('channel') ? [$this->argument('channel')] : ['shop', 'donation'];
+        $channels = $this->argument('channel') ? [$this->argument('channel')] : ['shop', 'donation', 'training'];
         $ok = true;
 
         foreach ($channels as $channel) {
-            if (!in_array($channel, ['shop', 'donation'], true)) {
-                $this->error("Unknown channel '{$channel}' (shop | donation)");
+            if (!in_array($channel, ['shop', 'donation', 'training'], true)) {
+                $this->error("Unknown channel '{$channel}' (shop | donation | training)");
                 return self::FAILURE;
             }
             $ok = $this->checkChannel($channel) && $ok;
@@ -121,7 +121,7 @@ class PaymentGatewayCheck extends Command
                     'amount'       => 1,
                     'reference'    => 'test_' . Str::random(8),
                     'return_url'   => rtrim(env('APP_SSH', 'http://') . env('SITE_URL', 'climbing.ge'), '/'),
-                    'callback_url' => url($channel === 'shop' ? '/api/payment/shop/callback' : '/api/set_donation/callback'),
+                    'callback_url' => url(['shop' => '/api/payment/shop/callback', 'donation' => '/api/set_donation/callback', 'training' => '/api/user_training/payments/callback'][$channel]),
                     'language'     => 'EN',
                     'description'  => 'Test payment',
                 ]);

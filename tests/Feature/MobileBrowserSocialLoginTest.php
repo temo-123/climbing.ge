@@ -160,4 +160,52 @@ class MobileBrowserSocialLoginTest extends TestCase
         $this->mock_socialite(null);
         $this->assertSame(['error' => 'provider_failed'], $this->hit_callback($state));
     }
+
+    // ───────── second app (Climbing Trainer): ?app_scheme= allow-list ─────────
+
+    private function deep_link(string $state, array $extra = ['code' => 'google-code']): string
+    {
+        $res = $this->get('api/login/google/mobile_callback?' . http_build_query(['state' => $state] + $extra));
+        $res->assertStatus(302);
+        return $res->headers->get('Location');
+    }
+
+    public function test_trainer_app_scheme_comes_back_to_the_trainer_app(): void
+    {
+        config(['services.mobile_app.schemes' => ['climbinggeorgia', 'climbingtrainer']]);
+        $url = $this->getJson('api/login/google?mobile=1&app_scheme=climbingtrainer&nonce=' . self::NONCE, self::AJAX)->assertOk()->json('url');
+        parse_str(parse_url($url, PHP_URL_QUERY), $q);
+        $this->mock_socialite($this->google_user('trainer-' . uniqid() . '@example.test'));
+
+        // a scheme slipped into the callback query is ignored — only the stored one counts
+        $location = $this->deep_link($q['state'], ['code' => 'google-code', 'app_scheme' => 'climbinggeorgia']);
+        $this->assertStringStartsWith('climbingtrainer://oauth-callback?', $location);
+        parse_str(parse_url($location, PHP_URL_QUERY), $link);
+        $this->assertSame('google', $link['provider']);
+
+        // the exchange still needs the matching nonce
+        $this->postJson('api/login/mobile/exchange', ['code' => $link['code'], 'nonce' => 'someone-elses-nonce-000000'], self::AJAX)->assertStatus(403);
+    }
+
+    public function test_trainer_app_errors_go_to_the_trainer_app(): void
+    {
+        config(['services.mobile_app.schemes' => ['climbinggeorgia', 'climbingtrainer']]);
+        $url = $this->getJson('api/login/google?mobile=1&app_scheme=climbingtrainer&nonce=' . self::NONCE, self::AJAX)->json('url');
+        parse_str(parse_url($url, PHP_URL_QUERY), $q);
+        $this->assertStringStartsWith('climbingtrainer://oauth-callback?error=cancelled', $this->deep_link($q['state'], ['error' => 'access_denied']));
+    }
+
+    public function test_no_app_scheme_keeps_the_default_app(): void
+    {
+        config(['services.mobile_app.schemes' => ['climbinggeorgia', 'climbingtrainer']]);
+        $state = $this->start();
+        $this->mock_socialite($this->google_user('default-' . uniqid() . '@example.test'));
+        $this->assertStringStartsWith('climbinggeorgia://oauth-callback?code=', $this->deep_link($state));
+    }
+
+    public function test_unknown_app_scheme_is_422(): void
+    {
+        config(['services.mobile_app.schemes' => ['climbinggeorgia', 'climbingtrainer']]);
+        $this->getJson('api/login/google?mobile=1&app_scheme=evil&nonce=' . self::NONCE, self::AJAX)->assertStatus(422);
+    }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Training;
 
 use App\Http\Controllers\Controller;
 use App\Models\Training\TrainingPlan;
+use App\Services\Training\TrainingEntitlementService;
 
 class TrainingPlanController extends Controller
 {
@@ -13,7 +14,9 @@ class TrainingPlanController extends Controller
             ->where('is_published', 1)
             ->get();
 
-        return $plans->map(fn($plan) => self::format($plan))->values();
+        $entitled = TrainingEntitlementService::groupIds(auth('sanctum')->user());
+
+        return $plans->map(fn($plan) => self::format($plan, $entitled))->values();
     }
 
     function get_plan_data($id)
@@ -27,10 +30,10 @@ class TrainingPlanController extends Controller
             return response()->json(['error' => 'Not found'], 404);
         }
 
-        return self::format($plan);
+        return self::format($plan, TrainingEntitlementService::groupIds(auth('sanctum')->user()));
     }
 
-    public static function format(TrainingPlan $plan): array
+    public static function format(TrainingPlan $plan, array $entitledGroupIds = []): array
     {
         return [
             'id' => $plan->slug,
@@ -47,7 +50,7 @@ class TrainingPlanController extends Controller
                 'dayIndex' => $session->day_index,
                 'dayLabel' => $session->day_label,
                 'workouts' => $session->planSessionTrainings->map(
-                    fn($pst) => TrainingController::format($pst->training)
+                    fn($pst) => TrainingController::format($pst->training, $entitledGroupIds)
                 )->values(),
             ])->values(),
             'translations' => $plan->translations->mapWithKeys(fn($t) => [

@@ -48,6 +48,14 @@
                         <input type="radio" id="tab4" :value="4" v-model="tab_num">
                         <label for="tab4">{{ $t('admin.training.tab_products') }}</label>
                     </div>
+                    <div class="col">
+                        <input type="radio" id="tab5" :value="5" v-model="tab_num">
+                        <label for="tab5">{{ $t('admin.training.tab_planner') }}</label>
+                    </div>
+                    <div class="col">
+                        <input type="radio" id="tab6" :value="6" v-model="tab_num">
+                        <label for="tab6">{{ $t('admin.training.tab_feedback') }}</label>
+                    </div>
                 </div>
             </div>
 
@@ -268,6 +276,16 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Tab 5: Planner & access (adaptive planner metadata, paid category) -->
+            <div class="col-md-12" v-show="tab_num == 5">
+                <training_planner_tab :form="form" />
+            </div>
+
+            <!-- Tab 6: Feedback from the training app (read-only) -->
+            <div class="col-md-12" v-if="tab_num == 6">
+                <training_feedback_tab :training-id="$route.params.id" />
+            </div>
         </div>
 
     </div>
@@ -275,11 +293,15 @@
 
 <script>
 import single_image_edit from '../../items/single_image/singleImageEditComponent.vue'
+import training_planner_tab, { planner_form_from, empty_planner_form, append_planner_fields } from './items/TrainingPlannerTab.vue'
+import training_feedback_tab from './items/TrainingFeedbackTab.vue'
 
 export default {
     name: 'TrainingEditComponent',
     components: {
         single_image_edit,
+        training_planner_tab,
+        training_feedback_tab,
     },
     data() {
         return {
@@ -314,6 +336,7 @@ export default {
                 sets: 4,
                 recover_time: 180,
                 is_published: 1,
+                ...empty_planner_form(),
                 steps: [],
                 translations: {
                     ka: { name: '', description: '', coach_tip: '', target_muscle: '' },
@@ -347,6 +370,7 @@ export default {
                 this.form.sets = data.sets;
                 this.form.recover_time = data.recover_time;
                 this.form.is_published = data.is_published ? 1 : 0;
+                Object.assign(this.form, planner_form_from(data));
                 this.form.product_id = data.product_id || null;
                 this.form.steps = (data.steps || []).map(step => ({
                     phase: step.phase,
@@ -534,6 +558,7 @@ export default {
             formData.append('sets', this.form.sets);
             formData.append('recover_time', this.form.recover_time);
             formData.append('is_published', this.form.is_published);
+            append_planner_fields(formData, this.form);
             Object.keys(this.form.translations.ka).forEach(k => {
                 if (this.form.translations.ka[k]) formData.append(`translations[ka][${k}]`, this.form.translations.ka[k]);
             });

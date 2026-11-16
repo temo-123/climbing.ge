@@ -43,7 +43,9 @@ return [
     ],
     // deep link the mobile OAuth callback sends the app back to: <scheme>://oauth-callback?code=…
     'mobile_app' => [
-        'scheme' => env('MOBILE_APP_SCHEME', 'climbinggeorgia'),
+        'scheme' => env('MOBILE_APP_SCHEME', 'climbinggeorgia'),   // default when the app sends no app_scheme
+        // allow-list for ?app_scheme= (Climbing In Georgia + Climbing Trainer); the default is always allowed
+        'schemes' => array_values(array_filter(array_map('trim', explode(',', (string) env('MOBILE_APP_SCHEMES', 'climbinggeorgia,climbingtrainer'))))),
     ],
     // Strava (import an activity as a summit ascent's GPS track) — App\Services\StravaService
     'strava' => [
@@ -107,6 +109,7 @@ return [
         'gateway'          => env('PAYMENT_GATEWAY', 'tbc'),
         'shop_gateway'     => env('PAYMENT_GATEWAY_SHOP'),
         'donation_gateway' => env('PAYMENT_GATEWAY_DONATION'),
+        'training_gateway' => env('PAYMENT_GATEWAY_TRAINING'),   // training-app subscriptions
     ],
 
     // Keepz eCommerce API — see docs/KEEPZ_PAYMENT_SETUP.md. Keys are a PEM
@@ -134,6 +137,13 @@ return [
             'public_key'    => env('KEEPZ_DONATION_PUBLIC_KEY'),    // optional — only with a separate integrator
             'private_key'   => env('KEEPZ_DONATION_PRIVATE_KEY'),
         ],
+        // training-app subscriptions — the shop's receiver unless set
+        'training' => [
+            'receiver_id'   => env('KEEPZ_TRAINING_RECEIVER_ID', env('KEEPZ_SHOP_RECEIVER_ID')),
+            'integrator_id' => env('KEEPZ_TRAINING_INTEGRATOR_ID'),
+            'public_key'    => env('KEEPZ_TRAINING_PUBLIC_KEY'),
+            'private_key'   => env('KEEPZ_TRAINING_PRIVATE_KEY'),
+        ],
     ],
 
     'tbc_pay' => [
@@ -150,6 +160,12 @@ return [
             'client_id'     => env('TBC_PAY_DONATION_CLIENT_ID'),
             'client_secret' => env('TBC_PAY_DONATION_CLIENT_SECRET'),
         ],
+        // training-app subscriptions — the shop merchant unless set
+        'training' => [
+            'api_key'       => env('TBC_PAY_TRAINING_API_KEY', env('TBC_PAY_SHOP_API_KEY')),
+            'client_id'     => env('TBC_PAY_TRAINING_CLIENT_ID', env('TBC_PAY_SHOP_CLIENT_ID')),
+            'client_secret' => env('TBC_PAY_TRAINING_CLIENT_SECRET', env('TBC_PAY_SHOP_CLIENT_SECRET')),
+        ],
     ],
 
     // Bank transfer donation details (display only) — read via config so they survive config:cache
@@ -158,5 +174,24 @@ return [
         'account_name' => env('DONATION_TBC_ACCOUNT_NAME', ''),
         'bank_code'    => env('DONATION_TBC_BANK_CODE', 'TBCBGE22'),
         'bank_name'    => env('DONATION_TBC_BANK_NAME', 'TBC Bank'),
+    ],
+
+    // Training mobile app — paid categories (docs/FUNCTIONS_DOCS/training/paid_categories.md)
+    'training_app' => [
+        // returnUrl schemes the app may pass to checkout (deep link back into the app)
+        'return_schemes' => array_filter(explode(',', (string) env('TRAINING_APP_RETURN_SCHEMES', 'climbingtrainer'))),
+        // deep link the payment return page offers when the app sent no returnUrl (empty = text only)
+        'deep_link'      => env('TRAINING_APP_DEEP_LINK'),
+    ],
+
+    // Google Play Developer API — verifies in-app subscription purchases (empty = endpoint answers 501)
+    'google_play' => [
+        'package_name'    => env('GOOGLE_PLAY_PACKAGE_NAME'),
+        'service_account' => env('GOOGLE_PLAY_SERVICE_ACCOUNT', 'storage/google_play/service_account.json'), // JSON key file path or the JSON itself
+        // Real-time Developer Notifications (Pub/Sub push → /api/user_training/payments/google_play/rtdn).
+        // At least one must be set, every one set must pass:
+        'rtdn_audience'        => env('GOOGLE_PLAY_RTDN_AUDIENCE'),        // push subscription's OIDC audience (recommended)
+        'rtdn_service_account' => env('GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT'), // the OIDC token's service-account e-mail
+        'rtdn_token'           => env('GOOGLE_PLAY_RTDN_TOKEN'),           // shared secret: …/rtdn?token=<this>
     ],
 ];

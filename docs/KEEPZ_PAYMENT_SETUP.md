@@ -50,7 +50,10 @@ PAYMENT_GATEWAY=keepz
 # Optional — per channel, overrides PAYMENT_GATEWAY
 # PAYMENT_GATEWAY_SHOP=keepz
 # PAYMENT_GATEWAY_DONATION=tbc
+# PAYMENT_GATEWAY_TRAINING=keepz   # training-app subscriptions (docs/FUNCTIONS_DOCS/training/paid_categories.md)
 ```
+
+The **training** channel (paid training categories) uses the shop's credentials unless `KEEPZ_TRAINING_RECEIVER_ID` / `TBC_PAY_TRAINING_*` are set; its callback is `https://<api-host>/api/user_training/payments/callback`. Check it with `php artisan app:payment-check training --gateway=keepz`.
 
 Then `php artisan config:clear` (dev) or `php artisan config:cache` (production).
 

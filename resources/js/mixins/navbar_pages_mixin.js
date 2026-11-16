@@ -366,6 +366,20 @@ export default {
                                 ['show', 'training_plan'],
                             ]
                         },
+                        {
+                            name: this.$t('user.nav.training_categories'),
+                            route: "/training_categories",
+                            permissions: [
+                                ['show', 'training_category'],
+                            ]
+                        },
+                        {
+                            name: this.$t('user.nav.training_payments'),
+                            route: "/training_payments",
+                            permissions: [
+                                ['show', 'training_payment'],
+                            ]
+                        },
                     ]
                 },
                 {

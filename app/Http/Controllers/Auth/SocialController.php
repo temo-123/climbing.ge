@@ -108,10 +108,21 @@ class SocialController extends Controller
             return response()->json(['message' => 'Invalid nonce.'], 422);
         }
 
+        // Which app to send back to (several apps share this flow). Kept server-side
+        // with the state — the callback never trusts a scheme from its own query.
+        $scheme = self::default_scheme();
+        if ($request->filled('app_scheme')) {
+            $scheme = (string) $request->query('app_scheme');
+            if (!in_array($scheme, self::allowed_schemes(), true)) {
+                return response()->json(['message' => 'Unknown app scheme.'], 422);
+            }
+        }
+
         $state = Str::random(40);
         Cache::put('social_m_state:' . hash('sha256', $state), [
             'provider' => $provider,
             'nonce'    => hash('sha256', $nonce),
+            'scheme'   => $scheme,
         ], now()->addMinutes(15));
 
         try {
@@ -133,10 +144,11 @@ class SocialController extends Controller
         $pending = $state !== '' ? Cache::pull('social_m_state:' . hash('sha256', $state)) : null;
 
         if (!$pending || ($pending['provider'] ?? null) !== $provider) {
-            return self::app_redirect(['error' => 'invalid_state']);
+            return self::app_redirect(['error' => 'invalid_state']);   // unknown state → can't know the app: default scheme
         }
+        $scheme = $pending['scheme'] ?? null;
         if ($request->filled('error') || !$request->filled('code')) {
-            return self::app_redirect(['error' => 'cancelled']);   // user closed / denied the consent screen
+            return self::app_redirect(['error' => 'cancelled'], $scheme);   // user closed / denied the consent screen
         }
 
         try {
@@ -145,11 +157,11 @@ class SocialController extends Controller
                 ->user();
         } catch (\Throwable $e) {
             report($e);
-            return self::app_redirect(['error' => 'provider_failed']);
+            return self::app_redirect(['error' => 'provider_failed'], $scheme);
         }
 
         if (!$social_user->getEmail()) {
-            return self::app_redirect(['error' => 'no_email']);
+            return self::app_redirect(['error' => 'no_email'], $scheme);
         }
 
         $code = Str::random(48);
@@ -164,7 +176,7 @@ class SocialController extends Controller
             ],
         ], now()->addMinutes(5));
 
-        return self::app_redirect(['code' => $code, 'provider' => $provider]);
+        return self::app_redirect(['code' => $code, 'provider' => $provider], $scheme);
     }
 
     /** App → here with the one-time code from the deep link + its own nonce. */
@@ -205,10 +217,22 @@ class SocialController extends Controller
         return $base . '/api/login/' . $provider . '/mobile_callback';
     }
 
-    private static function app_redirect(array $params)
+    /** Deep link back to the app; $scheme comes from the server-side state (allow-listed when stored). */
+    private static function app_redirect(array $params, ?string $scheme = null)
     {
-        $scheme = (string) config('services.mobile_app.scheme', 'climbinggeorgia');
+        if (!$scheme || !in_array($scheme, self::allowed_schemes(), true)) $scheme = self::default_scheme();
         return redirect()->away($scheme . '://oauth-callback?' . http_build_query($params));
+    }
+
+    private static function default_scheme(): string
+    {
+        return (string) config('services.mobile_app.scheme', 'climbinggeorgia');
+    }
+
+    /** MOBILE_APP_SCHEMES + the default scheme */
+    private static function allowed_schemes(): array
+    {
+        return array_values(array_unique(array_merge([self::default_scheme()], (array) config('services.mobile_app.schemes', []))));
     }
 
     /**

@@ -48,6 +48,10 @@
                         <input type="radio" id="tab4" :value="4" v-model="tab_num">
                         <label for="tab4">{{ $t('admin.training.tab_products') }}</label>
                     </div>
+                    <div class="col">
+                        <input type="radio" id="tab5" :value="5" v-model="tab_num">
+                        <label for="tab5">{{ $t('admin.training.tab_planner') }}</label>
+                    </div>
                 </div>
             </div>
 
@@ -266,6 +270,11 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Tab 5: Planner & access (adaptive planner metadata, paid category) -->
+            <div class="col-md-12" v-show="tab_num == 5">
+                <training_planner_tab :form="form" />
+            </div>
         </div>
 
     </div>
@@ -273,11 +282,13 @@
 
 <script>
 import single_image_add from '../../items/single_image/singleImageAddComponent.vue'
+import training_planner_tab, { planner_form_from, empty_planner_form, append_planner_fields } from './items/TrainingPlannerTab.vue'
 
 export default {
     name: 'TrainingAddComponent',
     components: {
         single_image_add,
+        training_planner_tab,
     },
     data() {
         return {
@@ -311,6 +322,7 @@ export default {
                 sets: 4,
                 recover_time: 180,
                 is_published: 1,
+                ...empty_planner_form(),
                 steps: [],
                 translations: {
                     ka: { name: '', description: '', coach_tip: '', target_muscle: '' },
@@ -459,6 +471,7 @@ export default {
             formData.append('sets', this.form.sets);
             formData.append('recover_time', this.form.recover_time);
             formData.append('is_published', this.form.is_published);
+            append_planner_fields(formData, this.form);
             Object.keys(this.form.translations.ka).forEach(k => {
                 if (this.form.translations.ka[k]) formData.append(`translations[ka][${k}]`, this.form.translations.ka[k]);
             });

@@ -27,6 +27,8 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Order complete mail + order review page (delivery review for admins, product reviews) | [shop/order_review.md](shop/order_review.md) |
 | Admin orders: buyer info in list & details modal | [shop/admin_order_buyer_info.md](shop/admin_order_buyer_info.md) |
 | Order details: price breakdown, delivery card, invoice PDF | [shop/order_details_invoice.md](shop/order_details_invoice.md) |
+| Training app: post-session feedback → deterministic adaptive next session (readiness, progression, pain safety, plan days), admin Planner & Feedback tabs | [training/adaptive_planner.md](training/adaptive_planner.md) |
+| Training app: paid categories (Pro / Elite) — locked trainings, entitlements & tiers, free trial, web checkout (TBC / Keepz), Google Play verify + RTDN webhook (renewals), admin price categories & payments | [training/paid_categories.md](training/paid_categories.md) |
 | Shop online payment: TBC / Keepz gateway switch, checkout payment step, callback & status, stock on failure | [shop/online_payment.md](shop/online_payment.md) |
 | Donations: online payment (TBC / Keepz), bank-transfer tab, guest donations, admin list | [global/donations.md](global/donations.md) |
 | Order placement: one service for checkout / manual / legacy orders, stock, buyer linking, test suite | [shop/order_placement.md](shop/order_placement.md) |

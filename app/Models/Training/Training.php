@@ -10,6 +10,18 @@ class Training extends Model
 
     protected $table = 'trainings';
 
+    protected $casts = [
+        'stress_areas' => 'array',
+        'progression' => 'array',
+        'min_experience_years' => 'float',
+    ];
+
+    // Paid category (NULL = free) — docs/FUNCTIONS_DOCS/training/paid_categories.md
+    public function categoryGroup()
+    {
+        return $this->belongsTo(TrainingCategoryGroup::class, 'category_group_id');
+    }
+
     public function steps()
     {
         return $this->hasMany(TrainingStep::class, 'training_id')->orderBy('step_order');

@@ -28,6 +28,8 @@ There is no dedicated subdomain for this feature — it's authored entirely from
 **Admin controllers:** `app/Http/Controllers/Api/User/Admin/Training/`
 **Admin Vue pages:** `resources/js/components/user/pages/trainings/`
 
+**Training app functions:** post-session feedback + deterministic adaptive next-session planner → [FUNCTIONS_DOCS/training/adaptive_planner.md](FUNCTIONS_DOCS/training/adaptive_planner.md); paid categories (Pro / Elite, locked trainings, trial, checkout, Google Play) → [FUNCTIONS_DOCS/training/paid_categories.md](FUNCTIONS_DOCS/training/paid_categories.md).
+
 ### Two content types
 
 - **Training** — a single exercise/workout (e.g. "20s Dead Hang"). Belongs to one `type` (fingerboard/campus/flexibility/strength/endurance), optionally broken into ordered `steps` for a step-by-step timer.
@@ -55,6 +57,8 @@ There is no dedicated subdomain for this feature — it's authored entirely from
 | `hang_time`, `rest_time`, `reps`, `sets`, `recover_time` | int | Legacy formula fields — **always required as a fallback** even when `steps` exist, since the app's History/Analytics and completion screen read `reps`/`sets` directly. For a step-based training, set `reps` = number of work steps and `sets` = 1 so those summaries still read sensibly. |
 | `product_id` | `bigint unsigned`\|null FK | → `products.id`, `ON DELETE SET NULL` — the single "primary suggested" shop product for this training (e.g. the flagship hangboard for a fingerboard training). Nullable: most trainings (campus, strength, endurance, flexibility) need no specific product. |
 | `is_published` | boolean | Public API only returns `is_published = 1` rows |
+| `category_group_id` | `bigint unsigned`\|null FK | → `training_category_groups.id`, `ON DELETE RESTRICT`. NULL = free; set = paid ([paid_categories.md](FUNCTIONS_DOCS/training/paid_categories.md)) |
+| `intensity`, `stress_areas`, `min_rest_hours`, `progression`, `min_experience_years` | nullable | Planner metadata — NULL = default for the type ([adaptive_planner.md](FUNCTIONS_DOCS/training/adaptive_planner.md#rules)) |
 
 **Relationships:** `steps()` `HasMany(TrainingStep)` ordered by `step_order`, `translations()` `HasMany(TrainingTranslation)`, `product()` `BelongsTo(Product)` via `product_id`, `products()` `BelongsToMany(Product)` via `training_products` (see below)
 
@@ -144,6 +148,7 @@ Join table: which trainings run on a given session day, and in what order.
 | GET | `/api/get_training/get_training_data/{id}` | Single published training incl. `steps` + `translations` |
 | GET | `/api/get_training_plan/get_all_plans` | All published plans |
 | GET | `/api/get_training_plan/get_plan_data/{id}` | Single published plan incl. `sessions` (each with nested training objects) + `translations` |
+| GET | `/api/get_training/get_category_groups` | Paid category price list — see [paid_categories.md](FUNCTIONS_DOCS/training/paid_categories.md) |
 
 ### Response shape: `GET /api/get_training/get_training_data/{id}`
 
@@ -166,6 +171,8 @@ Field names are camelCase to match the mobile app's TypeScript models directly:
   "reps": 6,
   "sets": 4,
   "recoverTime": 180,
+  "categoryGroupId": null,
+  "isLocked": false,
   "steps": [
     { "order": 1, "phase": "hang", "label": "Hang", "durationSeconds": 20, "imageUrl": null, "instructions": "..." }
   ],
@@ -174,6 +181,8 @@ Field names are camelCase to match the mobile app's TypeScript models directly:
   }
 }
 ```
+
+`categoryGroupId` / `isLocked`: paid trainings the caller can't open (guest, or no entitlement — read with `auth('sanctum')` on these public routes) come back with `isLocked: true` and `steps: []`; plans nest the same objects.
 
 `productId` is the single "primary suggested" product (`trainings.product_id`); `productIds` is the full list of compatible products from the `training_products` pivot, including the primary one.
 
@@ -219,6 +228,8 @@ Note: `isActive`, `startDate`, `notificationsEnabled` and similar per-device sta
 |---|---|---|---|
 | GET | `/api/set_training/get_all_trainings` | `training:show` | All trainings incl. unpublished, for the admin list |
 | GET | `/api/set_training/get_training_data/{id}` | `training:show` | Single training incl. steps + translations (raw snake_case model, for editing) |
+| GET | `/api/set_training/get_category_groups` | `training:show` | Paid categories for the form's Access select |
+| GET | `/api/set_training/get_training_feedback/{id}` | `training:show` | Feedback stats for the Edit form's Feedback tab |
 | GET | `/api/set_training/search_products` | `training:show` | Shop-product search for the Products tab's category→subcategory→product picker (see [Admin Panel](#admin-panel)) |
 | POST | `/api/set_training/create_training` | `training:add` | Create — `multipart/form-data` when a cover image file is included |
 | POST | `/api/set_training/update_training/{id}` | `training:edit` | Update |
@@ -295,6 +306,8 @@ Two permission subjects, each with the standard four actions:
 |---|---|
 | `training` | `show`, `add`, `edit`, `del` |
 | `training_plan` | `show`, `add`, `edit`, `del` |
+| `training_category` | `show`, `add`, `edit`, `del` — admin only (`2026_11_16_100000_sync_training_category_payment_permissions_with_admin_role.php`) |
+| `training_payment` | `show`, `add` (manual grant), `edit` (refund / cancel) — admin only |
 
 Seeded by `database/migrations/2026_08_09_120700_sync_training_permissions_with_admin_role.php`, which also grants the full set to the `admin` role — following the same additive, idempotent pattern as every other `sync_*_permission_with_admin_role.php` migration in this repo (safe to re-run, `down()` only removes what it added).
 
@@ -314,12 +327,16 @@ A dedicated **`training_creator`** role (`database/migrations/2026_08_09_120800_
 | `TrainingPlansListComponent.vue` | `/training_plans` | List, same bulk actions |
 | `TrainingPlanAddComponent.vue` | `/training_plan/add` | Create form |
 | `TrainingPlanEditComponent.vue` | `/training_plan/edit/:id` | Edit form |
+| `TrainingCategoryGroupsListComponent.vue` | `/training_categories` | Paid price categories (Pro / Elite…) — [paid_categories.md#admin](FUNCTIONS_DOCS/training/paid_categories.md#admin) |
+| `TrainingCategoryGroupFormComponent.vue` | `/training_category/add`, `/training_category/edit/:id` | Category form: prices, trial, store SKUs |
+| `TrainingPaymentsListComponent.vue` | `/training_payments` | Subscriptions list, manual grant, refund / cancel |
 
 List pages use the standard admin `tabsComponent` pattern (same shared component as every other admin list — search, sort, pagination, and bulk actions come from it for free).
 
 Add/Edit pages are tabbed:
 
-- **Training form (4 tabs):** Global Info (name, type, difficulty, target muscle, coach tip, image URL **or** cover-image upload via a `single_image_add` widget, hang/rest/reps/sets/recover formula, publish toggle) / Steps (repeatable phase + duration + instructions list) / Georgian translation (optional overrides) / **Products** — a shop-product picker with a custom-vs-shop_product mode toggle, cascading category → subcategory → product selects (backed by `GET /api/set_training/search_products`), and a multi-select "compatible products" search box wired to `product_ids[]`.
+- **Planner & access tab** (5th, Add + Edit — `trainings/items/TrainingPlannerTab.vue`) and **Feedback tab** (6th, Edit only — `TrainingFeedbackTab.vue`): see [adaptive_planner.md#admin](FUNCTIONS_DOCS/training/adaptive_planner.md#admin).
+- **Training form (4 original tabs):** Global Info (name, type, difficulty, target muscle, coach tip, image URL **or** cover-image upload via a `single_image_add` widget, hang/rest/reps/sets/recover formula, publish toggle) / Steps (repeatable phase + duration + instructions list) / Georgian translation (optional overrides) / **Products** — a shop-product picker with a custom-vs-shop_product mode toggle, cascading category → subcategory → product selects (backed by `GET /api/set_training/search_products`), and a multi-select "compatible products" search box wired to `product_ids[]`.
 - **Plan form (3 tabs):** Global Info (name, emoji, level, tagline, description, coach note, days/week, weeks, publish toggle) / Sessions (repeatable day with a multi-select of published trainings for that day) / Georgian translation.
 
 Left-menu entry ("Training" → "Workouts" / "Training Plans" in `resources/js/mixins/navbar_pages_mixin.js`) is permission-gated on `[['show', 'training']]` / `[['show', 'training_plan']]` like every other admin section, but the individual **route guards** in `resources/js/routes/UserRoutes.js` are more granular than that single check: the List routes use `show`, the Add routes use `add`, and the Edit routes use `edit` (and the `_plan` equivalents) — so e.g. a `training_creator` with `show`/`add`/`edit` but no `del` can still reach every page, while a hypothetical role with only `show` could see the lists but not open the Add/Edit forms.

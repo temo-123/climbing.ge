@@ -206,6 +206,9 @@ class UserTrainingSyncController extends Controller
                 'sets_completed' => $row['setsCompleted'] ?? 0,
                 'status' => $row['status'] ?? 'success',
                 'plan_id' => $row['planId'] ?? null,
+                // links the entry to training_feedback.client_id / training_id
+                'session_id' => isset($row['sessionId']) ? mb_substr((string) $row['sessionId'], 0, 64) : null,
+                'training_id' => isset($row['trainingId']) ? mb_substr((string) $row['trainingId'], 0, 191) : null,
                 'updated_at' => $row['updatedAt'] ?? null,
             ]
         );
@@ -270,6 +273,8 @@ class UserTrainingSyncController extends Controller
             'setsCompleted' => $h->sets_completed,
             'status' => $h->status,
             'planId' => $h->plan_id,
+            'sessionId' => $h->session_id,
+            'trainingId' => $h->training_id,
             'updatedAt' => $h->updated_at,
         ];
     }

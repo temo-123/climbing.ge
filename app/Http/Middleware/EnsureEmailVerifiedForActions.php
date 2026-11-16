@@ -90,8 +90,14 @@ class EnsureEmailVerifiedForActions
         'api/set_user_reservation/verify_reservation/*',
         'api/set_user_reservation/reservation_status/*',
 
-        // training mobile app — blocking would lose workouts logged offline
+        // training mobile app — blocking would lose workouts / feedback logged offline
         'api/user_training/sync',
+        'api/user_training/feedback',
+        'api/user_training/recommendations/*',
+        // a Google Play purchase is already charged by the store — always record it
+        'api/user_training/payments/google_play/verify',
+        'api/user_training/payments/callback',
+        'api/user_training/payments/google_play/rtdn',
     ];
 
     // matched by ALWAYS_OPEN wildcards above, but they create content

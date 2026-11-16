@@ -195,6 +195,11 @@ const routes = [
             { path: 'training_plan/add', name: 'trainingPlanAdd', component: load('trainings/TrainingPlanAddComponent'), meta: {title: 'Add Training Plan', permissions: [['add', 'training_plan']]}},
             { path: 'training_plan/edit/:id', name: 'trainingPlanEdit', component: load('trainings/TrainingPlanEditComponent'), meta: {title: 'Edit Training Plan', permissions: [['edit', 'training_plan']]}},
 
+            { path: 'training_categories', name: 'trainingCategoriesList', component: load('trainings/TrainingCategoryGroupsListComponent'), meta: {title: 'Training Price Categories', permissions: [['show', 'training_category']]}},
+            { path: 'training_category/add', name: 'trainingCategoryAdd', component: load('trainings/TrainingCategoryGroupFormComponent'), meta: {title: 'Add Price Category', permissions: [['add', 'training_category']]}},
+            { path: 'training_category/edit/:id', name: 'trainingCategoryEdit', component: load('trainings/TrainingCategoryGroupFormComponent'), meta: {title: 'Edit Price Category', permissions: [['edit', 'training_category']]}},
+            { path: 'training_payments', name: 'trainingPaymentsList', component: load('trainings/TrainingPaymentsListComponent'), meta: {title: 'Training Payments', permissions: [['show', 'training_payment']]}},
+
             { path: 'partner_organizations', name: 'partnerOrganizationList', component: load('partner_organizations/partnerOrganizationListComponent'), meta: {title: 'Partner Organizations', permissions: [['show', 'partner_organization']]}},
             { path: 'partner_organization/add', name: 'partnerOrganizationAdd', component: load('partner_organizations/organizationAddComponent'), meta: {title: 'Add Partner Organization', permissions: [['add', 'partner_organization']]}},
             { path: 'partner_organization/edit/:id', name: 'partnerOrganizationEdit', component: load('partner_organizations/organizationEditComponent'), meta: {title: 'Edit Partner Organization', permissions: [['edit', 'partner_organization']]}},

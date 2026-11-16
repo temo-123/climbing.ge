@@ -1,0 +1,15 @@
+{
+    "pain_sharp": "You reported sharp pain. Rest for a few days and get it checked before training that area again.",
+    "pain_mild": "You felt some discomfort, so the next session is lighter and avoids that area.",
+    "too_hard": "That session was very hard. We reduced the load a little so you can complete it well.",
+    "too_easy": "It felt easy — the next session adds a little load.",
+    "repeat_consolidate": "Solid session. Repeat it to lock in the gains.",
+    "progress_streak": "Two good sessions in a row — time to level up.",
+    "low_readiness": "You've trained a lot recently. A lighter session protects your fingers.",
+    "load_spike": "Your training load jumped this week. Easing off lowers injury risk.",
+    "very_low_readiness": "Your body needs recovery. Rest or do easy mobility today.",
+    "recovery_window": "Your fingers need {{hours}} h between hard sessions — here's something different.",
+    "plan_next": "Next session from your plan, tuned to your last feedback.",
+    "cold_start": "Not enough sessions yet — starting conservatively.",
+    "variety": "A different session this time keeps your training balanced."
+}
