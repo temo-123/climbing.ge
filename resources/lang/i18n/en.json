@@ -852,7 +852,7 @@
             "col_reset": "Reset",
             "col_points": "Points",
             "col_last_seen": "Last Seen",
-            "col_offline_data": "Offline data (app)",
+            "col_offline_data": "Offline",
             "filter_by_activity": "Filter by activity",
             "activity_online": "Online now",
             "activity_recent": "Active this week",
@@ -6597,6 +6597,15 @@
             "turn_on": "Turn animations on",
             "on_toast": "Animations are on",
             "off_toast": "Animations are off"
+        },
+        "seasonal": {
+            "test_title": "Holiday animation test",
+            "new_year": "New Year",
+            "halloween": "Halloween",
+            "easter": "Easter",
+            "none": "no holiday",
+            "replay": "Play again",
+            "exit": "Exit testing mode"
         },
         "watermark": {
             "download": "Download image",

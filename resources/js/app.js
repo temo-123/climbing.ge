@@ -7,7 +7,9 @@ import { install_motion } from "./services/motion.js";
 import { installImageFallback } from "./services/fun/imageFallback.js";
 import { installImageAttrs } from "./services/fun/imageAttrs.js";
 import { install_watermark } from "./services/fun/watermark.js";
+import { install_seasonal } from "./services/fun/seasonal.js";
 install_motion();
+install_seasonal();   // before the router reads the URL (strips ?cg_season=)
 installChalkBurst();
 installImageFallback();
 installImageAttrs();
@@ -23,7 +25,9 @@ import GlobalImageViewer from "./components/global_components/GlobalImageViewerC
 // + the "verify your e-mail" bar / modal for logged-in unverified users (docs/AUTH.md#email-verification)
 import EmailVerifyNotice from "./components/global_components/EmailVerifyNoticeComponent.vue";
 import AgeRestrictionNotice from "./components/global_components/AgeRestrictionNoticeComponent.vue";
-const app = createApp({ render: () => (rootComponent ? [h(rootComponent), h(GlobalImageViewer), h(EmailVerifyNotice), h(AgeRestrictionNotice)] : null) });
+// + holiday animations (New Year / Halloween / Easter) by date, with a testing mode (docs/FUNCTIONS_DOCS/global/seasonal_animations.md)
+import SeasonalAnimation from "./components/global_components/SeasonalAnimationComponent.vue";
+const app = createApp({ render: () => (rootComponent ? [h(rootComponent), h(GlobalImageViewer), h(EmailVerifyNotice), h(AgeRestrictionNotice), h(SeasonalAnimation)] : null) });
 const head = createHead();
 app.use(head);
 

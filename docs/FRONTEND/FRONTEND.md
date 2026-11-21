@@ -153,6 +153,8 @@ All of these respect `prefers-reduced-motion`.
 | Chalk-dust puff on click of `.btn-primary`, `.btn-hold`, `.btn-success`, dashboard/discipline tiles | `services/fun/chalkBurst.js` |
 | "Off route!" 404: a calm, realistic lead climb on a simple flat rock face. The bolts follow the rock a little but stay nearly in a straight line (`ROUTE_X(y)`), so the rope runs straight up through long quickdraws. The holds are just right of the bolt line, so each draw hangs by the climber's left side, never hidden behind the body, and is clipped with the left hand (the carabiner pops, scaling up with a white ring, as the rope goes in). The first bolt is ~3m up; there are four draws, then only the lowering anchor; a lowering anchor (two bolts, chains, ring) tops the route. The weight shifts before each foot move; then feet up, stand up, reach, with short rests. The pace is quick on the easy start and slower and more deliberate toward the crux. The climber clips the four quickdraws the way lead climbers do: as soon as the bolt is within reach in front of the chest or face, they pull rope up from the tie-in and clip it, never reaching down to a draw below the harness. Then they run it out about 1m above the last one, pull up rope to clip into the anchor and slip mid-clip. That's a real lead fall (~5m): twice the distance above the bolt plus the clip slack, at real gravity for the scene's scale (≈400px/s², climber ≈1.7m). Arms go up, the body tips back slightly, and the feet come to the wall at the catch. A soft dynamic rope gives one small bounce. The belayer stands right of the route and is a spring-mass pulled along the rope toward the first bolt: lifted (~0.7m) and pulled a step or two in toward the wall only once the rope tension beats their weight, then dropped back to the ground (no flailing, no speech bubble); then the climber hangs, is lowered off, and the loop repeats (~32s from the ground; the fall comes at ~22s). The rope runs behind the climber, who is seen from behind, to a tie-in knot at the harness. Simulated once at 60fps (IK limbs) and played back with rAF; reduced motion shows a still frame hanging on the rope. Lazy-loaded, so it's only downloaded when a 404 is shown | `errors/404Component.vue` → `defineAsyncComponent(OffRouteSceneComponent.vue)` + `services/fun/leadClimbScene.js` |
 
+| Holiday scenes: snow + rope garland (New Year), bats, leaves + helmeted spider rappelling (Halloween), petals + red eggs (Orthodox Easter). On by date, once per session, 16 s, then unmounted; follows the animation switch; not on the user panel. Testing mode: `?cg_season=halloween` / `?cg_season=2027-04-30` (details: `docs/FUNCTIONS_DOCS/global/seasonal_animations.md`) | `services/fun/seasonal.js`, `SeasonalAnimationComponent.vue` (rendered by `app.js`) → lazy `SeasonalSceneComponent.vue` |
+
 **Adding a new touch:** keep it to one small, recognisable climbing moment. Draw it as inline SVG/CSS, give it a reduced-motion fallback, and make sure it never covers content or catches clicks (`pointer-events:none` on overlays). It also has to meet the performance rules below.
 
 ### Admin forms & tables (user subdomain)
@@ -465,7 +467,7 @@ Everywhere:
 
 Per subdomain (registered in the host branch of `app.js`): the root component (`index-component`, `main-wrapper-component`, `summit-component`, `studia-component`, `blog-component`, `home-component`), `<site-img>` / `<shop-img>` (one component for all sites: `guide/items/ImageComponent.vue` — lazy, async decode, watermark box), and on the user panel `<left-menu>`, `<validator_alerts_component>`, `<GlobalInfoFormBlock>`.
 
-Rendered next to the root component by `app.js` (not a tag): `GlobalImageViewerComponent` — the image viewer for images in editor texts.
+Rendered next to the root component by `app.js` (not a tag): `GlobalImageViewerComponent` — the image viewer for images in editor texts. Also `SeasonalAnimationComponent` — holiday animations + their testing panel (`docs/FUNCTIONS_DOCS/global/seasonal_animations.md`).
 
 ### `StackModal`
 
@@ -539,6 +541,7 @@ Plain ES modules — import what you need; each file starts with a comment expla
 | `authUser.js` | `get_auth_user({ force })` — one shared `/auth_user` request (3 s reuse per token) |
 | `idle.js` | `when_idle(fn)` — run non-urgent work after load, when the browser is idle |
 | `motion.js` | Article-animation switch (per device, `cg_motion`), `window.cgReducedMotion()` |
+| `fun/seasonal.js` | Holiday animations: date windows, Orthodox Easter, testing mode (`?cg_season=`, `cgSeason()`) |
 | `preferences.js` | Account defaults (grade, mountaineering grade, animations) |
 | `ability/ability.js`, `ability/canOpen.js` | CASL ability; `can_open_route(router, ability, to)` — would this route let the user in? |
 | `fun/watermark.js` | Image watermark: small-box detection, editor-image wrapping, download menu, watermarked downloads (see Image watermark) |

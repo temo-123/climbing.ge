@@ -12,6 +12,7 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Welcome email: one mail when the address is confirmed (e-mail verify link, or a new Google / Facebook account), three first steps, queued | [global/welcome_email.md](global/welcome_email.md) |
 | Mail design: site-like theme (full-width header, mountain footer), embedded images, no mail to banned users, friendly tone, every mail and subject | [global/mail_design.md](global/mail_design.md) |
 | SEO: crawler HTML, breadcrumbs, search box, page locale | [global/seo_crawler_html.md](global/seo_crawler_html.md) |
+| Holiday animations: New Year / Halloween / Orthodox Easter scenes switched on by date (once per session, follows the animation switch), testing mode `?cg_season=` | [global/seasonal_animations.md](global/seasonal_animations.md) |
 | Indoor gym opening hours (every day / per weekday / status) | [guide/indoor_gym_hours.md](guide/indoor_gym_hours.md) |
 | Climber points & active-climbers list | [guide/climber_points.md](guide/climber_points.md) |
 | Mountaineering route page: mountain massif card | [guide/mount_massif_card.md](guide/mount_massif_card.md) |
