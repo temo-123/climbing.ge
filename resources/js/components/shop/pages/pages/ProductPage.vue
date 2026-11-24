@@ -43,6 +43,7 @@
                             <div class="product-header">
                                 <div class="product-title-section">
                                     <breadcrumb />
+                                    <span v-if="isDonation" class="cg-donate-badge mb-2"><cg-bolt-icon /> {{ $t('shop.donation.badge') }}</span>
                                     <h1 class="product-page-title">{{ product.locale_product.title }}</h1>
                                 </div>
                                 <div class="action-icons">
@@ -84,6 +85,21 @@
                                 </template>
                             </div>
 
+                            <!-- donation product: the bolter drilling a new route = what the money does
+                                 (public/images/scenes/bolter.svg, components/_donation.scss) -->
+                            <section v-if="isDonation" class="cg-donate-panel pd-donate" :aria-label="$t('shop.donation.panel_title')">
+                                <div class="pd-donate__scene"><cg-scene name="bolter" wide /></div>
+                                <div class="pd-donate__text">
+                                    <h2 class="pd-donate__title"><cg-bolt-icon class="cg-donate-ink" /> {{ $t('shop.donation.panel_title') }}</h2>
+                                    <p class="mb-2">{{ $t('shop.donation.panel_text') }}</p>
+                                    <ul class="pd-donate__list">
+                                        <li><i class="fa fa-check" aria-hidden="true"></i> {{ $t('shop.donation.point_bolts') }}</li>
+                                        <li><i class="fa fa-check" aria-hidden="true"></i> {{ $t('shop.donation.point_made') }}</li>
+                                        <li><i class="fa fa-check" aria-hidden="true"></i> {{ $t('shop.donation.point_details') }}</li>
+                                    </ul>
+                                </div>
+                            </section>
+
                             <!-- Delivery badge -->
                             <div class="delivery-badge" v-if="isOnlineOrderCartFlow && !isMadeToOrderPending">
                                 <i class="fa fa-truck" aria-hidden="true"></i> {{ $t('shop.product.delivery_online_order', { days: deliveryDays(false) }) }}
@@ -106,7 +122,7 @@
                                     {{ $t('shop.product.out_of_stock') }}
                                 </div>
                                 <BackInStockButton
-                                    v-if="isOutOfStock"
+                                    v-if="isOutOfStock && !isCombinationSelected"
                                     :product_id="product.global_product.id"
                                     :option_id="product_modification_for_cart != 'All' ? product_modification_for_cart : null"
                                 />
@@ -168,7 +184,7 @@
                                     {{ $t('shop.product.out_of_stock') }}
                                 </div>
                                 <BackInStockButton
-                                    v-if="product_modification_for_cart != 'All' && select_product_max_quantyty == 0 && !isOutOfStock"
+                                    v-if="product_modification_for_cart != 'All' && select_product_max_quantyty == 0 && !isOutOfStock && !isCombinationSelected"
                                     :product_id="product.global_product.id"
                                     :option_id="product_modification_for_cart"
                                 />
@@ -314,6 +330,7 @@
 </template>
 
 <script>
+import { is_made_to_order } from '../../../../services/shop/saleTypes.js'
     import metaData from '../../items/MetaDataComponent'
     import breadcrumb from '../../items/BreadcrumbComponent.vue'
     import { deliveryDays } from '../../../../services/coefficients.js'
@@ -420,6 +437,14 @@
             // holds stock they behave exactly like online_order, and when it
             // doesn't they're still purchasable (produced on demand) instead of
             // being blocked as out of stock.
+            // option combinations have ids like "c12" (ProductService::COMBINATION_PREFIX);
+            // back-in-stock alerts exist only for single options
+            isCombinationSelected() {
+                return /^c\d+$/.test(String(this.product_modification_for_cart))
+            },
+            isDonation() {
+                return this.product.global_product.sale_type === 'donation'
+            },
             isOnlineOrderCartFlow() {
                 return ['online_order', 'donation', 'outlet', 'produced_by_order'].includes(this.product.global_product.sale_type);
             },
@@ -429,7 +454,7 @@
             // delivery badges, since a made-to-order item WITH warehouse
             // stock ships immediately just like a normal online_order item.
             isMadeToOrderPending() {
-                if (this.product.global_product.sale_type !== 'produced_by_order') {
+                if (!is_made_to_order(this.product.global_product.sale_type)) {
                     return false;
                 }
                 if (this.product_modification_for_cart !== 'All' && this.product.product_option) {
@@ -1094,4 +1119,32 @@
     .product-jump a { flex: 0 0 auto; padding: .4rem .9rem; border-radius: 2rem; color: var(--cg-ink-2); font-weight: 800; font-size: .88rem; text-decoration: none; }
     .product-jump a:hover { background: var(--cg-accent-soft); color: var(--cg-accent-dark); }
     @media (prefers-reduced-motion: reduce) { .variant-chip { transition: none; } }
+</style>
+
+<style scoped>
+/* donation panel (colours: components/_donation.scss) */
+.pd-donate {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: .9rem 1rem;
+    margin: 1rem 0;
+}
+.pd-donate__scene { flex: 0 0 42%; max-width: 220px; }
+.pd-donate__scene :deep(.cg-scene-img) { margin: 0; max-width: 100%; filter: none; border-radius: var(--cg-r-sm); }
+.pd-donate__title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    margin: 0 0 .35rem;
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+}
+.pd-donate__list { list-style: none; padding: 0; margin: 0; font-size: .9rem; }
+.pd-donate__list li { display: flex; gap: .45rem; align-items: baseline; }
+.pd-donate__list .fa { color: var(--cg-donate-dark); }
+@media (max-width: 575.98px) {
+    .pd-donate { flex-direction: column; align-items: stretch; }
+    .pd-donate__scene { max-width: none; }
+}
 </style>

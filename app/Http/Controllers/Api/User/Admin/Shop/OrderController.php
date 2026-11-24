@@ -96,13 +96,13 @@ class OrderController extends Controller
         if (!$user) return [];
 
         $orders = Order::where('user_id', $user->id)
-            ->with(['orderProducts.option.product'])
+            ->with(['orderProducts.option.product', 'orderProducts.product'])
             ->latest()
             ->get();
 
         return $orders->map(function ($order) {
             $has_produced = $order->orderProducts->contains(
-                fn($op) => $op->option?->product?->sale_type === 'produced_by_order'
+                fn($op) => ProductService::is_made_to_order(($op->option?->product ?? $op->product)?->sale_type)   // combination lines have no option
             );
             $summary = OrderService::list_summary($order);
             $data = $order->toArray();
@@ -374,6 +374,9 @@ class OrderController extends Controller
             'buyer_address'  => $buyer_address,
             'related_users'  => $related_users,
             'order_review'   => $review ? $review->only(['stars', 'delivery_speed', 'packaging', 'text', 'created_at']) : null,
+            // donation products: the buyer's donation details (docs/FUNCTIONS_DOCS/shop/donation_products.md)
+            'has_donation'   => OrderDonationController::has_donation($order->id),
+            'donation_info'  => $order->donation_info()->first(),
         ];
     }
 
@@ -413,6 +416,19 @@ class OrderController extends Controller
         $product_items = Order_products::where("order_id", "=", $order_id)->get();
         $products = [];
         foreach ($product_items as $item) {
+            // option combination line: the combination stands in for the option
+            if ($item->combination_id) {
+                $combo = \App\Models\Shop\ProductOptionCombination::find($item->combination_id);
+                $products[] = [
+                    'product'     => Product::find($item->product_id),
+                    'option'      => $combo ? ProductService::combination_option_data($combo) : null,
+                    'quantity'    => $item->quantity,
+                    'item_price'  => $item->item_price,
+                    'total_price' => $item->total_price,
+                ];
+                continue;
+            }
+
             $option = Product_option::where('id', strip_tags($item->product_option_id))->first();
             if (!$option) continue;
             $product = Product::where('id', strip_tags($option->product_id))->first();

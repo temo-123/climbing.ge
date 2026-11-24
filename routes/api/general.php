@@ -18,6 +18,10 @@ Route::middleware(['auth:sanctum', 'banned'])->group(function () {
 Route::get('/notifications/unsubscribe/{user_id}/{hash}', 'Api\User\UnsubscribeController@show')->whereNumber('user_id')->middleware('throttle:30,1');
 Route::post('/notifications/unsubscribe/{user_id}/{hash}', 'Api\User\UnsubscribeController@update')->whereNumber('user_id')->middleware('throttle:30,1');
 
+// Report user-generated content (App Store 1.2; public — guests too, sanctum user resolved optionally)
+// docs/FUNCTIONS_DOCS/user/content_reports.md
+Route::post('/content_report', 'Api\ContentReportController@store')->middleware('throttle:content_report');
+
 // Strava OAuth return (public: the browser arrives without a token; `state` identifies the user)
 Route::get('/strava/callback', 'Api\StravaCallbackController@callback')->middleware('throttle:20,1');
 

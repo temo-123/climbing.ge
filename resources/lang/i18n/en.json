@@ -1071,7 +1071,19 @@
             "err_select_product": "Choose a product.",
             "err_select_option": "Choose an option.",
             "err_qty_invalid": "Quantity must be a whole number, 1 or more.",
-            "err_qty_max": "Only {max} in stock."
+            "err_qty_max": "Only {max} in stock.",
+            "donation_title": "Donation details",
+            "donation_display_name": "Name to show",
+            "donation_anonymous": "Anonymous",
+            "donation_dedication": "Dedication",
+            "donation_message": "Message",
+            "donation_receipt": "Wants receipt",
+            "donation_updated": "Filled in",
+            "donation_none": "The buyer hasn't added donation details yet.",
+            "donations_table": "Donations",
+            "order_id_col": "Order",
+            "donation_products_col": "Donation products",
+            "donation_info_col": "Details filled"
         },
         "tour": {
             "tours_table": "Tours",
@@ -2840,6 +2852,7 @@
             "last_30": "last 30 days",
             "items": {
                 "comment_complaints": "Comment complaints",
+                "content_reports": "Content reports",
                 "user_complaints": "User complaints",
                 "open_orders": "Orders to ship",
                 "hazard_reports": "Hazard / closure reports",
@@ -3559,6 +3572,62 @@
             "tab_pending": "Pending",
             "tab_trials": "Trials",
             "tab_ended": "Failed / ended"
+        },
+        "content_reports": {
+            "title": "Content reports",
+            "intro": "Reports from the website and the apps. Apple expects every report to be handled within 24 hours.",
+            "status_open": "Open",
+            "status_resolved": "Resolved",
+            "status_dismissed": "Dismissed",
+            "status_all": "All",
+            "col_date": "Reported",
+            "col_type": "Type",
+            "col_content": "Content",
+            "col_reason": "Reason",
+            "col_author": "Author",
+            "col_reporter": "Reported by",
+            "col_status": "Status",
+            "col_actions": "Actions",
+            "guest": "Guest",
+            "no_author": "no account",
+            "open_content": "Open",
+            "content_gone": "Content no longer exists",
+            "content_hidden": "Hidden",
+            "author_banned": "Banned",
+            "times_reported": "Reported {count} times",
+            "handled_by": "{action} by {name}",
+            "btn_hide": "Hide / delete content",
+            "btn_ban": "Ban user",
+            "btn_dismiss": "Dismiss",
+            "confirm_hide": "Hide or delete this content? Reviews, comments and partner posts are hidden; ascents are deleted.",
+            "confirm_ban": "Ban the author of this content? They are logged out everywhere and can't log in again.",
+            "confirm_dismiss": "Dismiss this report and keep the content?",
+            "empty": "No reports here. 🎉",
+            "types": {
+                "user": "Climber profile",
+                "route_review": "Route review",
+                "mtp_review": "Multi-pitch review",
+                "route_ascent": "Route ascent",
+                "mtp_ascent": "Multi-pitch ascent",
+                "summit_ascent": "Summit ascent",
+                "partner_post": "Partner post",
+                "comment": "Comment"
+            },
+            "reasons": {
+                "hostile": "Hostile",
+                "off_topic": "Off topic",
+                "spam": "Spam",
+                "sexual_content": "Sexual content",
+                "anger": "Anger",
+                "conflict": "Conflict",
+                "language": "Bad language"
+            },
+            "actions": {
+                "hidden": "Hidden",
+                "deleted": "Deleted",
+                "banned": "Banned",
+                "dismissed": "Dismissed"
+            }
         }
     },
     "guide": {
@@ -5053,6 +5122,17 @@
             "days": "{n} day | {n} days",
             "deposit_col": "Deposit",
             "prices_note": "Longer periods on request. A deposit and an ID document are needed to rent gear."
+        },
+        "donation": {
+            "badge": "Donation",
+            "cart_note": "Thank you! This one helps bolt new routes in Georgia.",
+            "panel_title": "Your purchase bolts new routes",
+            "panel_text": "This is a donation product: what you pay goes to bolts, anchors and the work of bolting new routes and re-bolting old ones in Georgia.",
+            "point_bolts": "Supports bolting and re-bolting Georgian crags",
+            "point_made": "Made after you order — ships on the made-to-order timeline",
+            "point_details": "After checkout you can tell us how to thank you (or stay anonymous)",
+            "card_note": "Every purchase helps bolt new routes.",
+            "support_btn": "Support"
         }
     },
     "films": {
@@ -5952,7 +6032,8 @@
             "shop_gear_rental": "Gear rental",
             "tour_guide_group": "Tour guide",
             "training_categories": "Price categories",
-            "training_payments": "Training payments"
+            "training_payments": "Training payments",
+            "site_options_content_reports": "Content reports"
         },
         "meta": {
             "site_name": "user.climbing.ge",
@@ -6440,6 +6521,28 @@
             "still_unverified": "Not verified yet. Click the link in the e-mail, then try again.",
             "wrong_email": "Wrong address? Change it in your options — we'll send the link there.",
             "logout": "Log out"
+        },
+        "donation_info": {
+            "card_title": "Donation details",
+            "card_empty": "Tell us how to thank you — optional, takes a minute.",
+            "anonymous": "Anonymous",
+            "no_name": "No name given",
+            "add_btn": "Add details",
+            "edit_btn": "Edit",
+            "modal_title": "Thank you for supporting climbing in Georgia! 💚",
+            "intro": "Your order includes a donation product. If you like, tell us how to mention your support. Everything here is optional.",
+            "anonymous_label": "Donate anonymously (don't name me publicly)",
+            "display_name_label": "Name to show",
+            "display_name_placeholder": "e.g. Nino B. or your club",
+            "display_name_hint": "Used on the supporters list and thank-you posts.",
+            "dedication_label": "Dedication",
+            "dedication_placeholder": "e.g. In memory of … / For the Chiatura crag",
+            "message_label": "Message to the team",
+            "message_placeholder": "Anything you'd like us to know",
+            "receipt_label": "Send me a donation receipt by email",
+            "skip_btn": "Skip",
+            "saved": "Thanks! Your donation details are saved.",
+            "save_error": "Couldn't save the details. Please try again."
         }
     },
     "global": {
@@ -6639,6 +6742,38 @@
             "inline": "You must be at least {age} years old to use this feature.",
             "logout": "Log out",
             "delete_account": "Delete account"
+        },
+        "profile_complete": {
+            "title": "Complete your profile",
+            "text": "Welcome! 👋 Google / Facebook only shared your name, email and photo with us. Please add the details below to finish setting up your climbing.ge account.",
+            "text_checkout": "We need these details for your order: they go on the invoice, and the courier uses your phone number to reach you.",
+            "privacy": "Your phone number and date of birth are never shown publicly.",
+            "save": "Save and continue",
+            "saved": "Thanks! Your profile is complete. ✅",
+            "save_error": "Couldn't save your details. Please try again.",
+            "required": "This field is required",
+            "phone_invalid": "Please enter a valid phone number, e.g. +995 599 12 34 56",
+            "logout": "Log out",
+            "checkout_title": "Complete your profile to order",
+            "checkout_text": "Missing: {fields}.",
+            "checkout_btn": "Complete profile",
+            "checkout_block": "Complete your profile to place the order.",
+            "fields": {
+                "name": "Name",
+                "surname": "Surname",
+                "birthday": "Date of birth",
+                "phone_number": "Phone number",
+                "country": "Country",
+                "city": "City"
+            },
+            "placeholders": {
+                "name": "Your name",
+                "surname": "Your surname",
+                "birthday": "",
+                "phone_number": "+995 599 12 34 56",
+                "country": "e.g. Georgia",
+                "city": "e.g. Tbilisi"
+            }
         }
     },
     "error": {
@@ -6735,7 +6870,9 @@
         "processing_image": "Processing image...",
         "share": "Share",
         "link_copied": "Link copied to clipboard!",
-        "link_copy_failed": "Could not copy link."
+        "link_copy_failed": "Could not copy link.",
+        "yes": "Yes",
+        "no": "No"
     },
     "head_slider": {
         "guide_images": "Guide header images",

@@ -109,7 +109,9 @@ class OrderService
     public static function line_items(Order $order, string $locale = 'en'): array
     {
         $rows = Order_products::where('order_id', $order->id)->get();
-        $options  = Product_option::whereIn('id', $rows->pluck('product_option_id'))->get()->keyBy('id');
+        $options  = Product_option::whereIn('id', $rows->pluck('product_option_id')->filter())->get()->keyBy('id');
+        // option combinations: the combination's name is the line's variant name
+        $combos   = \App\Models\Shop\ProductOptionCombination::whereIn('id', $rows->pluck('combination_id')->filter())->get()->keyBy('id');
         $products = Product::with(['us_product:id,title', 'ka_product:id,title'])
             ->whereIn('id', $rows->pluck('product_id')->merge($options->pluck('product_id'))->unique())
             ->get()->keyBy('id');
@@ -130,12 +132,17 @@ class OrderService
                 ? ($product?->ka_product?->title ?: $product?->us_product?->title)
                 : ($product?->us_product?->title ?: $product?->ka_product?->title);
 
+            $combo = $row->combination_id ? $combos->get($row->combination_id) : null;
+
             $items[] = [
                 'id'          => $row->id,
                 'product'     => $product ? $product->only(['id', 'url_title', 'sale_type']) : null,
-                'option'      => $option ? $option->only(['id', 'name', 'price', 'currency']) : null,
+                'option'      => $option ? $option->only(['id', 'name', 'price', 'currency'])
+                               : ($combo ? ProductService::combination_option_data($combo) : null),
                 'title'       => $title ?: ($product->url_title ?? '—'),
-                'option_name' => $option->name ?? null,
+                // a deleted combination keeps its line (snapshotted price), just without a name
+                'option_name' => $option->name ?? ($combo->name ?? null),
+                'is_combination' => (bool) $row->combination_id,
                 'quantity'    => $quantity,
                 'item_price'  => round($unit_price, 2),
                 // Regular price + the option's sale discount at order time (NULL on

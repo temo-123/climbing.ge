@@ -53,6 +53,14 @@ class User extends Authenticatable implements MustVerifyEmail
         static::deleting(function (User $user) {
             \App\Services\TourGuideService::release_user($user);
         });
+
+        // A password the user chose (reset, change, social "create password", admin) replaces
+        // the random one a social sign-up starts with → account/delete asks for it again.
+        static::saving(function (User $user) {
+            if ($user->exists && $user->isDirty('password') && !$user->isDirty('password_is_random')) {
+                $user->password_is_random = false;
+            }
+        });
     }
 
     // public function getAuthIdentifierName(){}
@@ -86,7 +94,7 @@ class User extends Authenticatable implements MustVerifyEmail
      * @var array
      */
     protected $hidden = [
-        'password', 'remember_token',
+        'password', 'remember_token', 'password_is_random',
     ];
 
     /**
@@ -101,6 +109,7 @@ class User extends Authenticatable implements MustVerifyEmail
         'animations' => 'boolean',
         'use_offline_data_on_mobile' => 'datetime',   // last offline-guidebook download in the mobile app (get_options/offline_download)
         'onboarded_at' => 'datetime',
+        'password_is_random' => 'boolean',
     ];
 
     /**
@@ -443,5 +452,11 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isFollowing($userId): bool
     {
         return $this->following()->where('users.id', $userId)->exists();
+    }
+
+    // Users this user blocked (App Store 1.2) — docs/FUNCTIONS_DOCS/user/user_blocks.md
+    public function blocked_users()
+    {
+        return $this->belongsToMany(User::class, 'user_blocks', 'user_id', 'blocked_user_id')->withTimestamps();
     }
 }

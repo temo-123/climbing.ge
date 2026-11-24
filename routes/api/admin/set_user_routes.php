@@ -21,6 +21,12 @@ Route::group(['namespace'=>'Api\User\Admin\User', 'middleware'=>['auth:sanctum',
         });
     });
 
+    // Content reports (App Store 1.2) — docs/FUNCTIONS_DOCS/user/content_reports.md
+    Route::controller(\App\Http\Controllers\Api\User\Admin\User\ContentReportAdminController::class)->prefix('set_content_report')->group(function() {
+        Route::get('/list', 'list');
+        Route::post('/handle/{report_id}', 'handle')->whereNumber('report_id');
+    });
+
     Route::controller(BanController::class)->prefix('set_user')->group(function() {
         Route::get('/get_ban_status/{user_id}', 'get_ban_status');
         Route::post('/create_ban/{user_id}', 'create_ban');

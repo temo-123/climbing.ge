@@ -53,6 +53,12 @@ class Order extends Model
         return $this->belongsTo(User_adreses::class, 'adres_id');
     }
 
+    // buyer's donation details (orders with donation products) — docs/FUNCTIONS_DOCS/shop/donation_products.md
+    public function donation_info()
+    {
+        return $this->hasOne(OrderDonationInfo::class, 'order_id');
+    }
+
     public function review()
     {
         return $this->hasOne(Order_review::class, 'order_id');

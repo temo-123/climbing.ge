@@ -180,10 +180,12 @@
 </template>
 
 <script>
+import { is_made_to_order } from '../../../../../services/shop/saleTypes.js'
 import CheckoutSteps from './items/CheckoutSteps.vue'
 import CheckoutSummary from './items/CheckoutSummary.vue'
 import { load_cart, fetch_quote, online_payment_info, quote_locale, full_width_layout } from '../../../../../services/shop/checkout.js'
 import { deliveryDays } from '../../../../../services/coefficients.js'
+import { get_auth_user } from '../../../../../services/authUser.js'
 
 const EMPTY_FORM = () => ({
     demo_name: '', region_id: 0, city: '', strit: '', number: '', floor: '', flat: '', entrance: '', zip_code: '', map: '', is_default: true,
@@ -217,7 +219,7 @@ export default {
     },
     computed: {
         mismatch() {
-            return this.cart.filter(p => !p.is_out_of_stock && !(p.product && p.product.sale_type === 'produced_by_order')
+            return this.cart.filter(p => !p.is_out_of_stock && !(p.product && is_made_to_order(p.product.sale_type))
                 && p.stock_quantity != null && p.quantity > p.stock_quantity)
         },
         form_region() {
@@ -227,7 +229,7 @@ export default {
             return this.quote?.discount?.code?.status || null
         },
         delivery_days() {
-            return this.cart.length ? deliveryDays(this.cart.some(i => i.product && i.product.sale_type === 'produced_by_order')) : null
+            return this.cart.length ? deliveryDays(this.cart.some(i => i.product && is_made_to_order(i.product.sale_type))) : null
         },
         block_reason() {
             if (!this.cart.length) return this.$t('user.checkout.empty_cart')
@@ -241,6 +243,12 @@ export default {
         },
     },
     mounted() {
+        // an order needs the buyer's details — ask for them before the address / payment step
+        // (the server refuses the order anyway: profile_incomplete, ProfileCompletionService)
+        get_auth_user().then(r => {
+            const missing = (r.data && r.data.profile_missing) || []
+            if (missing.length) this.$bus.$emit('profile-incomplete', { missing, reason: 'checkout' })
+        }).catch(() => {})
         full_width_layout()
         online_payment_info().then(info => {
             this.online_enabled = info.enabled

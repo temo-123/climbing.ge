@@ -78,6 +78,36 @@
             <h6 class="order-section-title"><i class="fa fa-shopping-bag"></i> {{ $t('admin.orders.products_title') }}</h6>
             <OrderItemsTable :items="order_product_items" :totals="totals" :shipping_method="delivery ? delivery.method : 'delivery'" />
 
+            <!-- donation products: the buyer's donation details (docs/FUNCTIONS_DOCS/shop/donation_products.md) -->
+            <template v-if="has_donation">
+                <h6 class="order-section-title mt-3"><i class="fa fa-heart"></i> {{ $t('admin.orders.donation_title') }}</h6>
+                <table v-if="donation_info" class="table table-sm table-bordered mb-0 order-donation">
+                    <tbody>
+                        <tr>
+                            <th>{{ $t('admin.orders.donation_display_name') }}</th>
+                            <td>{{ donation_info.is_anonymous ? $t('admin.orders.donation_anonymous') : (donation_info.display_name || '—') }}</td>
+                        </tr>
+                        <tr>
+                            <th>{{ $t('admin.orders.donation_dedication') }}</th>
+                            <td>{{ donation_info.dedication || '—' }}</td>
+                        </tr>
+                        <tr>
+                            <th>{{ $t('admin.orders.donation_message') }}</th>
+                            <td class="order-donation__text">{{ donation_info.message || '—' }}</td>
+                        </tr>
+                        <tr>
+                            <th>{{ $t('admin.orders.donation_receipt') }}</th>
+                            <td>{{ donation_info.wants_receipt ? $t('common.yes') : $t('common.no') }}</td>
+                        </tr>
+                        <tr>
+                            <th>{{ $t('admin.orders.donation_updated') }}</th>
+                            <td>{{ format_date(donation_info.updated_at) }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p v-else class="small text-muted mb-0">{{ $t('admin.orders.donation_none') }}</p>
+            </template>
+
             <!-- order (delivery) review from the "order complete" mail — admins only -->
             <h6 class="order-section-title mt-3"><i class="fa fa-star"></i> {{ $t('admin.orders.review_title') }}</h6>
             <div v-if="order_review" class="order-review">
@@ -110,6 +140,7 @@
 </template>
 
 <script>
+import { is_made_to_order } from '../../../../../services/shop/saleTypes.js'
 import { deliveryDays } from '../../../../../services/coefficients.js'
 import { money, order_type_label, payment_method_label } from '../../../../../services/shop/orderLabels.js'
 import OrderDeliveryCard from './assets/OrderDeliveryCard.vue'
@@ -132,6 +163,8 @@ export default {
             order_product_items: [],
             related_users: [],
             order_review: null,
+            has_donation: false,
+            donation_info: null,
         }
     },
     computed: {
@@ -142,7 +175,7 @@ export default {
         payment_label() { return payment_method_label(this.$t, this.payment_method) },
         delivery_days() {
             const has_produced = this.order_product_items.some(
-                item => item.product && item.product.sale_type === 'produced_by_order'
+                item => item.product && is_made_to_order(item.product.sale_type)
             )
             return deliveryDays(has_produced)
         },
@@ -165,6 +198,8 @@ export default {
                     this.buyer = d.buyer || null
                     this.related_users = d.related_users || []
                     this.order_review = d.order_review || null
+                    this.has_donation = !!d.has_donation
+                    this.donation_info = d.donation_info || null
                     this.is_order_detals_model = true
                 })
                 .catch(error => console.log(error))
@@ -209,6 +244,15 @@ export default {
     font-size: 1.35rem;
     font-weight: 700;
     color: var(--cg-accent);
+}
+.order-donation th {
+    width: 38%;
+    font-weight: 600;
+    background: var(--bs-tertiary-bg);
+}
+.order-donation__text {
+    white-space: pre-line;
+    word-break: break-word;
 }
 .order-section-title {
     font-size: .85rem;

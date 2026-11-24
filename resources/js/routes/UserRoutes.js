@@ -69,6 +69,7 @@ const routes = [
             { path: 'users_list', name: 'usersList', component: load('usersListPageComponent'), meta: {title: 'Users', permissions: [['show', 'user'], ['show', 'commenter'], ['show', 'user_notification']]}},
 
             { path: 'comments_and_reviews', name: 'commentsAndReviewsList', component: load('comments_&_reviews/all_actions/comments_&_reviews_page'), meta: {title: 'Comments & Reviews', permissions: [['show', 'comment']]}},
+            { path: 'content_reports', name: 'contentReports', component: load('content_reports/ContentReportsPage'), meta: {title: 'Content Reports', permissions: [['show', 'content_report']]}},
             { path: 'all_routes_reviews', name: 'allRoutesReviews', component: load('comments_&_reviews/all_actions/all_routes_reviews_page'), meta: {title: 'All Route Reviews', permissions: [['show', 'comment']]}},
 
             { path: 'my_comments_and_reviews', name: 'myCommentsAndReviewsList', component: load('comments_&_reviews/my_actions/my_comments_&_reviews_page'), meta: {title: 'My Comments & Reviews'}},

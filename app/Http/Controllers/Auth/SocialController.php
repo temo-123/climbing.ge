@@ -17,6 +17,7 @@ use App\Models\User\User_role;
 use App\Models\User\Role;
 use App\Models\Social_account;
 use App\Models\User;
+use App\Services\Abstract\ImageControllService;
 
 class SocialController extends Controller
 {
@@ -83,8 +84,10 @@ class SocialController extends Controller
             (string) $social_user->getId(),
             $social_user->getEmail(),
             $social_user->getName(),
-            $social_user->getAvatar(),
-            ['return_url' => $return_url]
+            self::socialite_avatar($provider, $social_user),
+            ['return_url' => $return_url],
+            null,
+            self::socialite_name_parts($social_user)
         );
     }
 
@@ -172,7 +175,8 @@ class SocialController extends Controller
                 'id'     => (string) $social_user->getId(),
                 'email'  => $social_user->getEmail(),
                 'name'   => $social_user->getName(),
-                'avatar' => $social_user->getAvatar(),
+                'avatar' => self::socialite_avatar($provider, $social_user),
+                'parts'  => self::socialite_name_parts($social_user),
             ],
         ], now()->addMinutes(5));
 
@@ -199,7 +203,7 @@ class SocialController extends Controller
 
         $p = $pending['profile'];
         return $this->login_or_register(
-            $pending['provider'], $p['id'], $p['email'], $p['name'], $p['avatar'], [], $request->input('birthday')
+            $pending['provider'], $p['id'], $p['email'], $p['name'], $p['avatar'], [], $request->input('birthday'), $p['parts'] ?? []
         );
     }
 
@@ -274,7 +278,8 @@ class SocialController extends Controller
             $profile['name'],
             $profile['avatar'],
             [],
-            $request->input('birthday')
+            $request->input('birthday'),
+            $profile['parts'] ?? []
         );
     }
 
@@ -305,7 +310,8 @@ class SocialController extends Controller
             'id'     => (string) $c['sub'],
             'email'  => $c['email'],
             'name'   => $c['name'] ?? trim(($c['given_name'] ?? '') . ' ' . ($c['family_name'] ?? '')),
-            'avatar' => $c['picture'] ?? null,
+            'avatar' => self::big_avatar('google', $c['picture'] ?? null),
+            'parts'  => ['given_name' => $c['given_name'] ?? null, 'family_name' => $c['family_name'] ?? null],
         ];
     }
 
@@ -327,7 +333,7 @@ class SocialController extends Controller
             }
 
             $me = Http::timeout(8)->get('https://graph.facebook.com/me', [
-                'fields'       => 'id,name,email,picture.type(large)',
+                'fields'       => 'id,name,first_name,last_name,email,picture.width(400).height(400)',
                 'access_token' => $access_token,
             ]);
         } catch (\Throwable $e) {
@@ -340,7 +346,8 @@ class SocialController extends Controller
             'id'     => (string) $me->json('id'),
             'email'  => $me->json('email'),   // null when the user didn't share it → 422 below
             'name'   => $me->json('name'),
-            'avatar' => $me->json('picture.data.url'),
+            'avatar' => $me->json('picture.data.is_silhouette') ? null : $me->json('picture.data.url'),   // no default grey head
+            'parts'  => ['given_name' => $me->json('first_name'), 'family_name' => $me->json('last_name')],
         ];
     }
 
@@ -348,7 +355,7 @@ class SocialController extends Controller
      * Shared by the web callback and the mobile endpoint: existing user → login,
      * unknown e-mail → new account + one-time setup_key for the password step.
      */
-    private function login_or_register(string $provider, string $provider_user_id, ?string $email, ?string $full_name, ?string $avatar, array $extra = [], ?string $birthday = null)
+    private function login_or_register(string $provider, string $provider_user_id, ?string $email, ?string $full_name, ?string $avatar, array $extra = [], ?string $birthday = null, array $name_parts = [])
     {
         if (!$email) {
             return response()->json(['message' => 'No email returned from provider. Please allow email access.'], 422);
@@ -378,24 +385,29 @@ class SocialController extends Controller
                 ['provider_user_id' => $provider_user_id]
             );
 
+            // fill what the account is missing from the provider: the photo (also replaces an
+            // old provider URL that was stored before Nov 2026 and never showed), name, surname
+            self::fill_from_provider($user, $avatar, $full_name, $name_parts);
+
             $token = $user->createToken('socialToken')->plainTextToken;
             self::start_shared_session($user);
 
             return response()->json(array_merge(
-                ['status' => 'login', 'token' => $token, 'is_underage' => $user->isUnderage()],
+                ['status' => 'login', 'token' => $token, 'is_underage' => $user->isUnderage(),
+                 'profile_missing' => \App\Services\ProfileCompletionService::missing($user)],
                 $extra
             ));
         }
 
-        // New user — split full name into name / surname
-        $nameParts = explode(' ', trim((string) $full_name), 2);
+        // New user — the provider's first / last name, else the full name split at the first space
+        $nameParts = self::split_name($full_name, $name_parts);
 
         // One transaction: if any step fails (e.g. the old INT provider_user_id overflow on
         // Google ids) no half-created user is left behind without role / social link.
         $new_user = DB::transaction(function () use ($nameParts, $email, $avatar, $birthday, $provider, $provider_user_id) {
             $new_user = User::create([
-                'name'              => $nameParts[0] ?? '',
-                'surname'           => $nameParts[1] ?? '',
+                'name'              => mb_substr($nameParts[0] ?? '', 0, 25),   // same limits as registration
+                'surname'           => mb_substr($nameParts[1] ?? '', 0, 55),
                 'email'             => $email,
                 'password'          => Hash::make(Str::random(32)),
             ]);
@@ -403,7 +415,10 @@ class SocialController extends Controller
             // Not in $fillable — direct update. email_verified_at used to be passed to create(),
             // which silently dropped it: new social accounts were "unverified" and gated.
             $fill = ['email_verified_at' => now()];   // Google/Facebook already verified the email
-            if ($avatar) $fill['image'] = $avatar;
+            $fill['password_is_random'] = true;       // nobody knows it → account/delete won't ask for it
+            // the photo is downloaded and stored like an upload — users.image is a file name in
+            // images/user_profil_img/, a provider URL there never showed anywhere
+            if ($avatar && ($image = ImageControllService::image_from_url('images/user_profil_img/', $avatar, 3))) $fill['image'] = $image;
             if ($birthday) $fill['birthday'] = $birthday;
             $new_user->forceFill($fill)->save();
 
@@ -435,7 +450,67 @@ class SocialController extends Controller
             'new_user_email' => $email,
             'setup_key'      => $setup_key,
             'is_underage'    => $new_user->isUnderage(),
+            // what the "complete your profile" form will ask for (ProfileCompletionService)
+            'profile_missing' => \App\Services\ProfileCompletionService::missing($new_user->fresh()),
         ], $extra));
+    }
+
+    /** [name, surname]: the provider's first / last name, else the full name split at the first space. */
+    private static function split_name(?string $full_name, array $parts): array
+    {
+        $given = trim((string) ($parts['given_name'] ?? ''));
+        $family = trim((string) ($parts['family_name'] ?? ''));
+        if ($given !== '') return [$given, $family];
+
+        $split = explode(' ', trim((string) $full_name), 2);
+        return [$split[0] ?? '', $split[1] ?? ''];
+    }
+
+    /** Existing account: take the provider's photo / name only where the account has none. */
+    private static function fill_from_provider(User $user, ?string $avatar, ?string $full_name, array $parts): void
+    {
+        try {
+            $changed = false;
+            if ($avatar && (empty($user->image) || preg_match('#^(https?:)?//#i', (string) $user->image))) {
+                $image = ImageControllService::image_from_url('images/user_profil_img/', $avatar, 3);
+                if ($image) { $user->image = $image; $changed = true; }
+            }
+            [$name, $surname] = self::split_name($full_name, $parts);
+            if (trim((string) $user->name) === '' && $name !== '') { $user->name = mb_substr($name, 0, 25); $changed = true; }
+            if (trim((string) $user->surname) === '' && $surname !== '') { $user->surname = mb_substr($surname, 0, 55); $changed = true; }
+            if ($changed) $user->save();
+        } catch (\Throwable $e) {
+            report($e);   // never block the sign-in
+        }
+    }
+
+    /** Socialite user → the biggest photo the provider offers (null for Facebook's default silhouette). */
+    private static function socialite_avatar(string $provider, $social_user): ?string
+    {
+        if ($provider === 'facebook') {
+            return $social_user->avatar_original ?? $social_user->getAvatar();
+        }
+        return self::big_avatar($provider, $social_user->getAvatar());
+    }
+
+    /** Socialite user → first / last name when the provider sends them (Google does). */
+    private static function socialite_name_parts($social_user): array
+    {
+        $raw = is_array($social_user->user ?? null) ? $social_user->user : [];
+        return [
+            'given_name'  => $raw['given_name'] ?? $raw['first_name'] ?? null,
+            'family_name' => $raw['family_name'] ?? $raw['last_name'] ?? null,
+        ];
+    }
+
+    /** Google photo URLs end in "=s96-c" (96 px) — ask for 400 px. */
+    private static function big_avatar(string $provider, ?string $url): ?string
+    {
+        if (!$url) return null;
+        if ($provider === 'google') {
+            return preg_match('/=s\d+(-c)?$/', $url) ? preg_replace('/=s\d+(-c)?$/', '=s400-c', $url) : $url . '=s400-c';
+        }
+        return $url;
     }
 
     private function createUserPermissionsAndNotifications(int $user_id): void

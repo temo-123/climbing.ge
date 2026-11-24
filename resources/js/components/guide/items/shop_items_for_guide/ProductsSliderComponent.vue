@@ -3,7 +3,8 @@
         <div class="container">
             <h2 class="index_h2">{{ $t('guide.title.donation_products') }}</h2>
 
-            <div class="bar"><i class="fa fa-exclamation-triangle"></i></div>
+            <!-- donation products: bolt sign instead of the warning icon (components/_donation.scss) -->
+            <div class="bar donate-bar"><cg-bolt-icon /></div>
 
             <h3 class="article_list_short_description">
                 <span v-html="this.$siteData.data.donation_product_short_description"></span>
@@ -56,6 +57,10 @@
 </script>
 
 <style scoped>
+    .donate-bar :deep(.cg-bolt-icon) {
+        font-size: 1.6rem;
+        color: var(--cg-donate-dark);
+    }
     :deep(.product-slide-item .grid-tile) {
         width: 100%;
         max-width: 100%;

@@ -42,7 +42,7 @@ class CommentService extends EmailVarificationeService
         
         $captcha = new ReCaptchaV3Service();
         if ($captcha->isConfigured()) {
-            if (empty($request->recaptcha_token) || !$captcha->verify($request->recaptcha_token, request()->ip(), 0.5)) {
+            if (empty($request->recaptcha_token) || !$captcha->verifySmart($request->recaptcha_token, request()->ip())) {
                 return response()->json(['message' => 'reCAPTCHA verification failed. Please try again.'], 422);
             }
         }

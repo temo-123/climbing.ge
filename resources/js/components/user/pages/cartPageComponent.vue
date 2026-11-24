@@ -36,7 +36,7 @@
                                 </button>
                             </div>
 
-                            <div v-for="product in cart_items" :key="product.id" class="cart-item" :class="{ 'cart-item-unavailable': product.is_out_of_stock }">
+                            <div v-for="product in cart_items" :key="product.id" class="cart-item" :class="{ 'cart-item-unavailable': product.is_out_of_stock, 'cart-item--donation': is_donation(product) }">
                                 <div class="row align-items-center">
                                     <div class="col-sm-12 col-md-2 text-center">
                                         <img loading="lazy" decoding="async"
@@ -63,6 +63,12 @@
                                             {{ product.product.url_title }}
                                         </a>
                                         <span v-else class="cart-product-name text-muted">{{ $t('user.cart.unknown_product') }}</span>
+
+                                        <!-- donation product: bolt sign + what the money does (components/_donation.scss) -->
+                                        <div v-if="is_donation(product)" class="cart-donation mt-1">
+                                            <span class="cg-donate-badge"><cg-bolt-icon /> {{ $t('shop.donation.badge') }}</span>
+                                            <small class="cg-donate-ink d-block mt-1">{{ $t('shop.donation.cart_note') }}</small>
+                                        </div>
 
                                         <div class="cart-option-name text-muted" v-if="product.option && product.option.name">
                                             <small><i class="fa fa-tag" aria-hidden="true"></i> {{ product.option.name }}</small>
@@ -227,6 +233,7 @@
 </template>
 
 <script>
+import { is_made_to_order } from '../../../services/shop/saleTypes.js'
     import breadcrumb from '../items/BreadcrumbComponent.vue'
     export default {
         components: {
@@ -309,6 +316,9 @@
             this.get_partner_status()
         },
         methods: {
+            is_donation(item) {
+                return !!(item && item.product && item.product.sale_type === 'donation')
+            },
             blank_address() {
                 return {
                     demo_name: null,
@@ -342,7 +352,7 @@
             },
             is_quantity_mismatch(product) {
                 if (product.is_out_of_stock) return false
-                if (product.product && product.product.sale_type === 'produced_by_order') return false
+                if (product.product && is_made_to_order(product.product.sale_type)) return false
                 return product.stock_quantity != null && product.quantity > product.stock_quantity
             },
             get_user_addresses() {
@@ -481,6 +491,15 @@
 <style scoped>
 .cart-item { padding: 12px 0; }
 .cart-item-unavailable { opacity: 0.6; background: #fff8f8; border-radius: 4px; }
+/* donation products: hold-yellow edge + soft band (tokens in components/_donation.scss) */
+.cart-item--donation {
+    background: var(--cg-donate-soft);
+    border-left: 5px solid var(--cg-donate);
+    border-radius: var(--cg-r-sm);
+    padding-left: 10px;
+    padding-right: 10px;
+}
+.cart-item--donation .cart-thumb { box-shadow: 0 0 0 2px var(--cg-donate); }
 .cart-thumb { max-width: 80px; max-height: 80px; object-fit: cover; border-radius: 4px; }
 .cart-product-name { font-size: 0.95rem; font-weight: 600; color: var(--cg-ink-2); text-decoration: none; }
 .cart-product-name:hover { color: var(--cg-accent); text-decoration: underline; cursor: pointer; }

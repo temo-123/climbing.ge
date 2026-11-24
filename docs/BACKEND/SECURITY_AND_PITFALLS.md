@@ -71,6 +71,8 @@ If the actual consumer turned out to be an **admin-only** view that legitimately
 | 2 | `Api/Guide/RoutesReitingController.php::get_all_route_reviews` | Same, for every route-page reviewer, on the public per-route review list shown on every climbing route page | `review.user.id`, `.name`, `.surname` — `RouteAllReviewsModal.vue` | Same restriction |
 | 3 | `Api/Guide/MtpReitingController.php::get_all_mtp_reviews` | Same, for every multi-pitch reviewer, on the public per-MTP review list | `review.user.id`, `.name`, `.surname` — `MtpAllReviewsModal.vue` | Same restriction |
 
+**Follow-up (Nov 24 2026, App Store review):** row 1 still leaked the *comment row's own* `email` column — guest commenters' e-mail, plus the same on every nested `answers` item. `get_article_comments` now calls `makeHidden(['email'])` on comments and answers and no longer serializes the nested `answers` relation on the comment (answers are only in the top-level `answers` array the frontend reads).
+
 ### Two admin-only endpoints that were reachable without any login at all
 
 These aren't the field-restriction pattern above — they're worse: the *entire* admin moderation view (not just the `user` sub-object) was reachable by anyone who knew the URL, no token required.

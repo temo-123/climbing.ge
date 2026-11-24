@@ -47,6 +47,7 @@ class EnsureMinimumAgeForActions
 
         // support must stay reachable (e.g. a wrong date of birth)
         'api/message',
+        'api/content_report',                  // reporting abuse is always possible (App Store 1.2)
     ];
 
     public function handle(Request $request, Closure $next)

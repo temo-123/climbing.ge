@@ -6,6 +6,7 @@ use App\Models\PartnerOrganization\PartnerOrganizationMember;
 use App\Models\Shop\CustomOrderAddress;
 use App\Models\Shop\Order;
 use App\Models\Shop\Order_products;
+use App\Models\Shop\ProductOptionCombination;
 use App\Models\Shop\Product_option;
 use App\Models\Shop\Sale_code;
 use App\Models\Shop\Shiped_region;
@@ -51,6 +52,11 @@ class OrderPlacementService
      */
     public static function place_website(User $buyer, int $address_id, array $items, string $payment, ?string $sale_code = null): Order
     {
+        // name, surname, birthday, phone, country, city go on the order / invoice and the courier's call
+        if ($missing = ProfileCompletionService::missing($buyer)) {
+            throw new OrderPlacementException('Please complete your profile before ordering: ' . implode(', ', $missing), 'profile_incomplete');
+        }
+
         $address = User_adreses::where('id', $address_id)->where('user_id', $buyer->id)->first();
         if (!$address) {
             throw new OrderPlacementException('Invalid delivery address', 'invalid_address');
@@ -166,11 +172,32 @@ class OrderPlacementService
         return DB::transaction(function () use ($d, $lines) {
             // Options + prices from the DB, never from the client.
             $options = Product_option::with(['warehouse', 'product'])
-                ->whereIn('id', array_column($lines, 'product_option_id'))
+                ->whereIn('id', array_filter(array_column($lines, 'product_option_id')))
+                ->get()->keyBy('id');
+            $combos = ProductOptionCombination::with(['options.warehouse', 'options.product', 'product'])
+                ->whereIn('id', array_filter(array_column($lines, 'combination_id')))
                 ->get()->keyBy('id');
 
             $subtotal = 0.0;
             foreach ($lines as $i => $line) {
+                // option combination: its own price + discount (docs/FUNCTIONS_DOCS/shop/option_combinations.md)
+                if ($line['combination_id']) {
+                    $combo = $combos->get($line['combination_id']);
+                    if (!$combo || $combo->options->isEmpty()) {
+                        throw new OrderPlacementException('Product option c' . $line['combination_id'] . ' not found', 'option_not_found');
+                    }
+                    if ((int) $combo->product_id !== $line['product_id']) {
+                        throw new OrderPlacementException('Option c' . $combo->id . ' does not belong to product ' . $line['product_id'], 'option_product_mismatch');
+                    }
+                    $price = ProductService::option_sale_price($combo);
+                    $lines[$i]['item_price']    = $price;
+                    $lines[$i]['list_price']    = round((float) $combo->price, 2);
+                    $lines[$i]['item_discount'] = ProductService::option_discount_percent($combo);
+                    $lines[$i]['total_price']   = round($price * $line['quantity'], 2);
+                    $subtotal += $lines[$i]['total_price'];
+                    continue;
+                }
+
                 $option = $options->get($line['product_option_id']);
                 if (!$option) {
                     throw new OrderPlacementException('Product option ' . $line['product_option_id'] . ' not found', 'option_not_found');
@@ -211,13 +238,39 @@ class OrderPlacementService
             // Stock: atomic conditional decrement per line; remember where it came from.
             foreach ($lines as $i => $line) {
                 $lines[$i]['stock_warehouse_id'] = null;
+                $lines[$i]['combination_options'] = null;
                 if (!empty($d['skip_stock'])) continue;
 
-                $option = $options->get($line['product_option_id']);
                 $warehouse_id = $d['warehouse_id'] ?? null;
 
+                // combination: one of each component option per unit; a made-to-order
+                // product's component with no stock is produced on demand (nothing taken).
+                // The ids actually taken are kept so release_stock() gives back exactly those.
+                if ($line['combination_id']) {
+                    $combo = $combos->get($line['combination_id']);
+                    $made_to_order = ProductService::is_made_to_order(optional($combo->product)->sale_type);
+                    $taken = [];
+                    foreach ($combo->options as $component) {
+                        if (!empty($d['made_to_order_without_stock']) && $made_to_order
+                            && ProductService::get_option_stock_quantity_for_warehouse($component, $warehouse_id) <= 0) {
+                            continue;
+                        }
+                        if (!$warehouse_id || !self::take_stock($warehouse_id, $component->id, $line['quantity'])) {
+                            throw new OrderPlacementException('Not enough stock for: ' . ($combo->name ?: 'c' . $combo->id), 'out_of_stock');
+                        }
+                        $taken[] = $component->id;
+                    }
+                    if ($taken) {
+                        $lines[$i]['stock_warehouse_id'] = $warehouse_id;
+                        $lines[$i]['combination_options'] = $taken;
+                    }
+                    continue;
+                }
+
+                $option = $options->get($line['product_option_id']);
+
                 if (!empty($d['made_to_order_without_stock'])
-                    && optional($option->product)->sale_type === 'produced_by_order'
+                    && ProductService::is_made_to_order(optional($option->product)->sale_type)
                     && ProductService::get_option_stock_quantity_for_warehouse($option, $warehouse_id) <= 0) {
                     continue; // produced on demand — nothing to take
                 }
@@ -250,6 +303,8 @@ class OrderPlacementService
                     'order_id'           => $order->id,
                     'product_id'         => $line['product_id'],
                     'product_option_id'  => $line['product_option_id'],
+                    'combination_id'     => $line['combination_id'] ?? null,
+                    'combination_options' => $line['combination_options'] ?? null,
                     'quantity'           => $line['quantity'],
                     'item_price'         => $line['item_price'],
                     'list_price'         => $line['list_price'],
@@ -299,10 +354,14 @@ class OrderPlacementService
             $released = 0;
             $lines = Order_products::where('order_id', $order->id)->whereNotNull('stock_warehouse_id')->lockForUpdate()->get();
             foreach ($lines as $line) {
-                DB::table('warehouses_product_options')
-                    ->where('warehouse_id', $line->stock_warehouse_id)
-                    ->where('product_option_id', $line->product_option_id)
-                    ->increment('quantity', $line->quantity);
+                // a combination line gives back each component it took (combination_options)
+                $option_ids = $line->combination_options ?: [$line->product_option_id];
+                foreach (array_filter($option_ids) as $option_id) {
+                    DB::table('warehouses_product_options')
+                        ->where('warehouse_id', $line->stock_warehouse_id)
+                        ->where('product_option_id', $option_id)
+                        ->increment('quantity', $line->quantity);
+                }
                 $line->stock_warehouse_id = null;
                 $line->save();
                 $released += $line->quantity;
@@ -328,16 +387,64 @@ class OrderPlacementService
             $issues[] = ['code' => $e->reason, 'message' => $e->getMessage()];
         }
         if (!$lines && !$issues) $issues[] = ['code' => 'empty'];
+        if ($missing = ProfileCompletionService::missing($buyer)) {
+            $issues[] = ['code' => 'profile_incomplete', 'missing' => $missing];   // checkout opens the profile form
+        }
 
         $general_wh = Warehouse::where('general', 1)->value('id');
         $options = Product_option::with(['warehouse', 'product.us_product:id,title', 'product.ka_product:id,title'])
-            ->whereIn('id', array_column($lines, 'product_option_id'))->get()->keyBy('id');
+            ->whereIn('id', array_filter(array_column($lines, 'product_option_id')))->get()->keyBy('id');
+        $combos = ProductOptionCombination::with(['options.warehouse', 'images', 'product.us_product:id,title', 'product.ka_product:id,title'])
+            ->whereIn('id', array_filter(array_column($lines, 'combination_id')))->get()->keyBy('id');
         $images = DB::table('option_images')->whereIn('option_id', $options->keys())->orderBy('id')->get(['option_id', 'image'])
             ->groupBy('option_id')->map(fn($g) => $g->first()->image);
 
         $out_lines = [];
         $subtotal = 0.0;
         foreach ($lines as $line) {
+            // option combination: own price, stock = scarcest component in the general warehouse
+            if ($line['combination_id']) {
+                $combo = $combos->get($line['combination_id']);
+                $key = ProductService::combination_key($line['combination_id']);
+                if (!$combo || $combo->options->isEmpty() || (int) $combo->product_id !== $line['product_id']) {
+                    $issues[] = ['code' => 'option_not_found', 'option_id' => $key];
+                    continue;
+                }
+                $product   = $combo->product;
+                $price     = ProductService::option_sale_price($combo);
+                $total     = round($price * $line['quantity'], 2);
+                $stock     = ProductService::get_combination_stock_quantity_for_warehouse($combo, $general_wh);
+                $made      = ProductService::is_made_to_order(optional($product)->sale_type);
+                $on_demand = $made && $stock <= 0;
+                $short     = !$on_demand && $stock < $line['quantity'];
+                if ($short) $issues[] = ['code' => 'out_of_stock', 'option_id' => $key, 'available' => max(0, $stock)];
+
+                $title = $locale === 'ka'
+                    ? ($product?->ka_product?->title ?: $product?->us_product?->title)
+                    : ($product?->us_product?->title ?: $product?->ka_product?->title);
+
+                $out_lines[] = [
+                    'product_id'     => $line['product_id'],
+                    'option_id'      => $key,
+                    'title'          => $title ?: ($product->url_title ?? '—'),
+                    'url_title'      => $product->url_title ?? null,
+                    'option_name'    => $combo->name,
+                    'image'          => optional($combo->images->first())->image,
+                    'quantity'       => $line['quantity'],
+                    'unit_price'     => $price,
+                    'list_price'     => round((float) $combo->price, 2),
+                    'item_discount'  => ProductService::option_discount_percent($combo),
+                    'line_total'     => $total,
+                    'made_to_order'  => $made,
+                    'is_donation'    => optional($product)->sale_type === 'donation',
+                    'available'      => $on_demand ? null : max(0, $stock),
+                    'stock_ok'       => !$short,
+                    'is_combination' => true,
+                ];
+                $subtotal += $total;
+                continue;
+            }
+
             $option = $options->get($line['product_option_id']);
             if (!$option || (int) $option->product_id !== $line['product_id']) {
                 $issues[] = ['code' => 'option_not_found', 'option_id' => $line['product_option_id']];
@@ -347,7 +454,7 @@ class OrderPlacementService
             $price     = ProductService::option_sale_price($option);
             $total     = round($price * $line['quantity'], 2);
             $stock     = ProductService::get_option_stock_quantity_for_warehouse($option, $general_wh);
-            $made      = optional($product)->sale_type === 'produced_by_order';
+            $made      = ProductService::is_made_to_order(optional($product)->sale_type);
             $on_demand = $made && $stock <= 0;
             $short     = !$on_demand && $stock < $line['quantity'];
             if ($short) $issues[] = ['code' => 'out_of_stock', 'option_id' => $option->id, 'available' => max(0, $stock)];
@@ -369,6 +476,7 @@ class OrderPlacementService
                 'item_discount'  => ProductService::option_discount_percent($option),
                 'line_total'     => $total,
                 'made_to_order'  => $made,
+                'is_donation'    => optional($product)->sale_type === 'donation',   // checkout shows the donation sign
                 'available'      => $on_demand ? null : max(0, $stock),
                 'stock_ok'       => !$short,
             ];
@@ -436,28 +544,38 @@ class OrderPlacementService
 
     /**
      * Accepts both payload shapes: checkout's [{product:{id}, option:{id}, quantity}]
-     * and manual [{product_id, product_option_id, quantity}].
-     * Same option twice is merged.
+     * and manual [{product_id, product_option_id, quantity}]. A checkout option id of
+     * "c<id>" (or a combination_id key) is an option combination: such lines carry
+     * combination_id and product_option_id = null. Same option / combination twice is merged.
      */
     public static function normalise_items(array $items): array
     {
         $merged = [];
         foreach ($items as $item) {
-            $option_id  = (int) ($item['product_option_id'] ?? ($item['option']['id'] ?? 0));
+            $raw_option = $item['product_option_id'] ?? ($item['option']['id'] ?? null);
+            if (!empty($item['combination_id'])) $raw_option = ProductService::combination_key($item['combination_id']);
+            $variant    = ProductService::parse_variant_id($raw_option);
             $product_id = (int) ($item['product_id'] ?? ($item['product']['id'] ?? 0));
             $quantity   = $item['quantity'] ?? 0;
 
-            if (!$option_id || !$product_id) {
+            if (!$variant || !$product_id) {
                 throw new OrderPlacementException('Every item needs a product and an option', 'invalid_item');
             }
             if (!is_numeric($quantity) || (int) $quantity != $quantity || (int) $quantity < 1) {
                 throw new OrderPlacementException('Quantity must be a whole number of at least 1', 'invalid_quantity');
             }
 
-            if (isset($merged[$option_id])) {
-                $merged[$option_id]['quantity'] += (int) $quantity;
+            [$kind, $id] = $variant;
+            $key = ($kind === 'combination' ? 'c' : 'o') . $id;
+            if (isset($merged[$key])) {
+                $merged[$key]['quantity'] += (int) $quantity;
             } else {
-                $merged[$option_id] = ['product_id' => $product_id, 'product_option_id' => $option_id, 'quantity' => (int) $quantity];
+                $merged[$key] = [
+                    'product_id'        => $product_id,
+                    'product_option_id' => $kind === 'option' ? $id : null,
+                    'combination_id'    => $kind === 'combination' ? $id : null,
+                    'quantity'          => (int) $quantity,
+                ];
             }
         }
         if (!$merged) {

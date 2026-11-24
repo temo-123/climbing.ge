@@ -17,10 +17,28 @@ class Order_products extends Model
         'list_price',
         'item_discount',
         'stock_warehouse_id',
+        'combination_id',
+        'combination_options',
+    ];
+
+    protected $casts = [
+        // component option ids whose stock this (combination) line took
+        'combination_options' => 'array',
     ];
 
     public function option()
     {
         return $this->belongsTo(Product_option::class, 'product_option_id');
+    }
+
+    // set when the line is an option combination (product_option_id is then null)
+    public function combination()
+    {
+        return $this->belongsTo(ProductOptionCombination::class, 'combination_id');
+    }
+
+    public function product()
+    {
+        return $this->belongsTo(Product::class, 'product_id');
     }
 }

@@ -63,6 +63,8 @@ class EnsureEmailVerifiedForActions
 
         // removing / hiding your own things
         'api/set_user_follow/unfollow/*',
+        'api/user_block/unblock/*',
+        'api/content_report',                  // reporting abuse is always possible (App Store 1.2)
         'api/set_follow/del_follower/*',
         'api/set_faworite/*',
         'api/del_from_favorite/*',

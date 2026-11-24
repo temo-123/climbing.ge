@@ -10,6 +10,16 @@
             </div>
         </div>
 
+        <!-- an order needs the buyer's details (ProfileCompletionService) -->
+        <div v-if="profile_missing.length" class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
+            <i class="fa fa-id-card-o" aria-hidden="true"></i>
+            <div class="flex-grow-1">
+                <strong>{{ $t('global.profile_complete.checkout_title') }}</strong>
+                <div class="small">{{ $t('global.profile_complete.checkout_text', { fields: missing_labels }) }}</div>
+            </div>
+            <button type="button" class="btn btn-sm btn-warning" @click="open_profile_form">{{ $t('global.profile_complete.checkout_btn') }}</button>
+        </div>
+
         <div class="row g-4">
             <div class="col-lg-8">
                 <!-- Delivery + payment, each with a way back to change it -->
@@ -66,10 +76,11 @@
                     </div>
 
                     <ul v-else class="co-items">
-                        <li v-for="l in quote.lines" :key="l.option_id" :class="{ 'has-issue': !l.stock_ok }">
+                        <li v-for="l in quote.lines" :key="l.option_id" :class="{ 'has-issue': !l.stock_ok, 'is-donation': l.is_donation }">
                             <img class="co-items__img" :src="l.image ? '/public/images/product_option_img/' + l.image : '/public/images/site_img/shop_demo.jpg'" alt="" loading="lazy">
                             <div class="co-items__main">
                                 <div class="fw-semibold">{{ l.title }}</div>
+                                <span v-if="l.is_donation" class="cg-donate-badge my-1"><cg-bolt-icon /> {{ $t('shop.donation.badge') }}</span>
                                 <div class="small text-muted">{{ l.option_name }}</div>
                                 <div class="small text-muted">
                                     <s v-if="l.item_discount > 0" class="me-1">{{ money(l.list_price) }}</s>
@@ -113,6 +124,7 @@
 </template>
 
 <script>
+import { is_made_to_order } from '../../../../../services/shop/saleTypes.js'
 import CheckoutSteps from './items/CheckoutSteps.vue'
 import CheckoutSummary from './items/CheckoutSummary.vue'
 import { load_cart, fetch_quote, online_payment_info, quote_locale, full_width_layout } from '../../../../../services/shop/checkout.js'
@@ -142,7 +154,7 @@ export default {
         sale_code() { return this.$route.query.code || null },
         is_online() { return this.payment === 'online payment' },
         delivery_days() {
-            return this.cart.length ? deliveryDays(this.cart.some(i => i.product && i.product.sale_type === 'produced_by_order')) : null
+            return this.cart.length ? deliveryDays(this.cart.some(i => i.product && is_made_to_order(i.product.sale_type))) : null
         },
         address_details() {
             const a = this.address || {}
@@ -157,6 +169,7 @@ export default {
             if (!q) return ''
             const codes = q.issues.map(i => i.code)
             if (codes.includes('empty')) return this.$t('user.checkout.empty_cart')
+            if (codes.includes('profile_incomplete')) return this.$t('global.profile_complete.checkout_block')
             if (codes.includes('out_of_stock')) return this.$t('user.cart.fix_issues_to_checkout_tooltip')
             if (codes.includes('below_min_order')) return this.$t('user.co.min_block')
             if (codes.includes('invalid_address') || codes.includes('no_address')) return this.$t('user.co.pick_address_first')
@@ -164,6 +177,13 @@ export default {
         },
         can_place() {
             return !!this.quote && this.quote.can_place && !this.placing && !this.quote_loading
+        },
+        profile_missing() {
+            const issue = this.quote && this.quote.issues.find(i => i.code === 'profile_incomplete')
+            return (issue && issue.missing) || []
+        },
+        missing_labels() {
+            return this.profile_missing.map(f => this.$t('global.profile_complete.fields.' + f)).join(', ')
         },
         shop_url() {
             return (process.env.MIX_APP_SSH || 'https://') + (process.env.MIX_SHOP_URL || '')
@@ -183,8 +203,19 @@ export default {
         get_auth_user().then(r => { this.user = r.data }).catch(() => {})
         axios.get('get_activ_adres/' + this.address_id).then(r => { this.address = r.data }).catch(() => {})
         this.reload()
+        // after the profile form saves, the quote no longer has the issue
+        this.off_profile = this.$bus.$on('profile-completed', () => {
+            get_auth_user({ force: true }).then(r => { this.user = r.data }).catch(() => {})
+            this.refresh_quote()
+        })
+    },
+    beforeUnmount() {
+        if (this.off_profile) this.off_profile()
     },
     methods: {
+        open_profile_form() {
+            this.$bus.$emit('profile-incomplete', { missing: this.profile_missing, reason: 'checkout' })
+        },
         reload() {
             return load_cart().then(cart => { this.cart = cart; return this.refresh_quote() })
         },
@@ -192,7 +223,13 @@ export default {
             const seq = ++this.quote_seq
             this.quote_loading = true
             return fetch_quote(this.cart, { adres: this.address_id, sale_code: this.sale_code, locale: quote_locale(this.$i18n) })
-                .then(q => { if (seq === this.quote_seq) this.quote = q })
+                .then(q => {
+                    if (seq !== this.quote_seq) return
+                    const first = !this.quote
+                    this.quote = q
+                    // open the form once on arrival; later the banner button reopens it
+                    if (first && this.profile_missing.length) this.open_profile_form()
+                })
                 .catch(e => console.log(e))
                 .finally(() => { if (seq === this.quote_seq) this.quote_loading = false })
         },
@@ -233,7 +270,9 @@ export default {
                 // The placed-order page loads this order to show its summary and the e-mail step.
                 this.$router.push({ name: 'confirmOrder', params: { order_decloration: true }, query: { order: orderId } })
             }).catch(error => {
-                this.order_error = (error.response && error.response.data && error.response.data.error) || this.$t('user.checkout.create_order_error')
+                const data = (error.response && error.response.data) || {}
+                if (data.code === 'profile_incomplete') this.open_profile_form()
+                this.order_error = data.error || this.$t('user.checkout.create_order_error')
                 this.refresh_quote()
                 this.placing = false
             })
@@ -255,6 +294,7 @@ export default {
     border-bottom: 1px solid var(--bs-border-color);
 }
 .co-items li:last-child { border-bottom: 0; }
+.co-items li.is-donation { background: var(--cg-donate-soft); border-left: 5px solid var(--cg-donate); margin: 0 -1.25rem; padding-left: calc(1.25rem - 5px); padding-right: 1.25rem; }
 .co-items li.has-issue { background: var(--bs-danger-bg-subtle); margin: 0 -1.25rem; padding-left: 1.25rem; padding-right: 1.25rem; }
 .co-items__img {
     width: 72px;

@@ -5,13 +5,16 @@ namespace App\Http\Controllers\Api\Guide;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use App\Models\Guide\Mtp_review;
+use App\Services\UserBlockService;
 use Auth;
 
 class MtpReitingController extends Controller
 {
     public function get_all_mtp_reviews($mtp_id)
     {
-        $reviews = Mtp_review::where('mtp_id', $mtp_id)->get();
+        $reviews = Mtp_review::where('mtp_id', $mtp_id)
+            ->tap(fn ($q) => UserBlockService::exclude_blocked($q))   // blocked climbers (user_blocks.md)
+            ->get();
         foreach ($reviews as $review) {
             $review->setRelation('user', $review->user()->select(['users.id', 'users.name', 'users.surname', 'users.image'])->first());
         }

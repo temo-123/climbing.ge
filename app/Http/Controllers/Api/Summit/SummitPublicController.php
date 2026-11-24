@@ -12,6 +12,7 @@ use App\Models\Summit\SummitAscentRoute;
 use App\Models\Guide\Route;
 use App\Models\User;
 use App\Services\ReCaptchaV3Service;
+use App\Services\UserBlockService;
 use App\Services\Abstract\ImageControllService;
 
 class SummitPublicController extends Controller
@@ -267,6 +268,10 @@ class SummitPublicController extends Controller
     {
         $summit = Summit::where('url_title', $url_title)->whereIn('published', [1, 2])->firstOrFail();
 
+        // a token holder doesn't see the climbers they blocked (docs/FUNCTIONS_DOCS/user/user_blocks.md);
+        // guest ascents (no summit_ascent_users row) always stay
+        $blocked = UserBlockService::blocked_ids();
+
         $ascents = $summit->ascents()
             ->with([
                 'ascentRoutes.article.global_article_us',
@@ -274,6 +279,7 @@ class SummitPublicController extends Controller
                 'users',
                 'track',
             ])
+            ->when($blocked, fn ($q) => $q->whereDoesntHave('users', fn ($u) => $u->whereIn('user_id', $blocked)))
             ->orderBy('ascent_date', 'desc')
             ->get()
             ->map(function ($ascent) {

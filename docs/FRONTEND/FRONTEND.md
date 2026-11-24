@@ -41,7 +41,7 @@ climbing.ge is made **by climbers, for climbers**. The UI should feel like a wel
 | **Content first, fast first** | Photos and text win over decoration. Every decorative layer is CSS/inline SVG (no extra requests), and none of it may cost scroll or load performance (see *Performance rules*). |
 | **Bilingual** | Every font stack falls back to Noto Sans Georgian; test long Georgian strings (they're ~30% wider). Uppercase display text must still look right in Georgian. |
 
-Fonts: **Barlow Condensed** 600/700 for display/headings (`--cg-font-display`), **Manrope** (variable 400–800) for body text, both falling back to **Noto Sans Georgian** (variable 400–700). Icons: **Font Awesome 4.7** (`fa fa-*`). Don't add other icon sets.
+Fonts: **Barlow Condensed** 600/700 for display/headings (`--cg-font-display`), **Manrope** (variable 400–800) for body text, both falling back to **Noto Sans Georgian** (variable 400–700). Icons: **Font Awesome 4.7** (`fa fa-*`). Don't add other icon sets. One exception, because FA has no climbing bolt: `<cg-bolt-icon>` (inline SVG bolt hanger, `currentColor`) — the donation sign, with the shared donation look in `components/_donation.scss` ([FUNCTIONS_DOCS/shop/donation_products.md](../FUNCTIONS_DOCS/shop/donation_products.md)).
 
 ### Rules (do / don't)
 

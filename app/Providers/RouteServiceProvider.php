@@ -45,6 +45,11 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(1200)->by(optional($request->user())->id ?: $request->ip());
         });
+
+        // POST /api/content_report — 10 a minute per IP, logged in or not (content_reports.md)
+        RateLimiter::for('content_report', function (Request $request) {
+            return Limit::perMinute(10)->by('content_report|' . $request->ip());
+        });
     }
 
     /**

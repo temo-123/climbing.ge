@@ -13,6 +13,7 @@ export function attention_defs(data) {
     const shop = { name: 'shopDashboardPage' };
     const orders = { name: 'allOrders' };
     return [
+        ['moderation', 'content_reports', 'fa-flag-o', [{ name: 'contentReports' }], true],
         ['moderation', 'comment_complaints', 'fa-flag', [{ name: 'commentsAndReviewsList' }], true],
         ['moderation', 'user_complaints', 'fa-user-times', [{ name: 'usersList', query: { view: 'list' } }], true],
         ['shop', 'open_orders', 'fa-truck', [orders, shop], true],

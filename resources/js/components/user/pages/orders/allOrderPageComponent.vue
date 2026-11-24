@@ -153,6 +153,7 @@
                                             },
                                         });
                     this.get_shipd_regions()
+                    this.get_donation_infos()
                 })
                 .catch(
                     error => console.log(error)
@@ -199,6 +200,63 @@
                                                         ['no'],
                                                         ['shipping_region', 'edit'],
                                                         ['shipping_region', 'del'],
+                                                    ]
+                                                }
+                                            },
+                                        });
+                })
+                .catch(
+                    error => console.log(error)
+                );
+            },
+            // orders with donation products + the buyer's donation details (docs/FUNCTIONS_DOCS/shop/donation_products.md)
+            get_donation_infos(){
+                axios
+                .get("get_order/get_donation_infos")
+                .then(response => {
+                    this.data_for_tab.push({
+                                            'id': 3,
+                                            'table_name': this.$t('admin.orders.donations_table'),
+                                            'tab_data': {
+                                                'data': response.data.map(row => ({
+                                                    ...row,
+                                                    donor_label: row.is_anonymous ? this.$t('admin.orders.donation_anonymous') : (row.display_name || '—'),
+                                                    total_label: (Number(row.donation_total) || 0).toFixed(2) + ' ₾',
+                                                })),
+                                                'tab': {
+                                                    'head': [
+                                                        this.$t('admin.orders.order_id_col'),
+                                                        this.$t('admin.orders.buyer_col'),
+                                                        this.$t('common.email'),
+                                                        this.$t('admin.orders.donation_products_col'),
+                                                        this.$t('user.order_view.total'),
+                                                        this.$t('admin.orders.donation_info_col'),
+                                                        this.$t('admin.orders.donation_display_name'),
+                                                        this.$t('admin.orders.donation_dedication'),
+                                                        this.$t('admin.orders.donation_message'),
+                                                        this.$t('admin.orders.donation_receipt'),
+                                                        this.$t('admin.orders.status_label'),
+                                                        this.$t('common.date'),
+                                                        this.$t('admin.orders.show_details_col'),
+                                                    ],
+                                                    'body': [
+                                                        ['data', ['order_id']],
+                                                        ['data', ['buyer_name']],
+                                                        ['data', ['buyer_email']],
+                                                        ['data', ['products_label']],
+                                                        ['data', ['total_label']],
+                                                        ['data', ['has_info'], 'bool'],
+                                                        ['data', ['donor_label']],
+                                                        ['data', ['dedication']],
+                                                        ['data', ['message']],
+                                                        ['data', ['wants_receipt'], 'bool'],
+                                                        ['data', ['status']],
+                                                        ['data', ['created_at']],
+                                                        ['action_fun_id', 'show_order_detals_modal', 'btn btn-info btn-sm', '<i class="fa fa-eye" aria-hidden="true"></i>'],
+                                                    ],
+                                                    'perm': [
+                                                        ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'],
+                                                        ['no'], ['no'], ['no'], ['no'], ['no'], ['no'],
                                                     ]
                                                 }
                                             },

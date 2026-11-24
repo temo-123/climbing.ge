@@ -76,6 +76,8 @@ abstract class OrderTestCase extends TestCase
             'name' => 'Test', 'surname' => 'Buyer' . Str::random(4),
             'email' => 'order-test-' . Str::random(10) . '@example.test',
             'password' => bcrypt('secret'), 'email_verified_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            // a website order needs a complete profile (ProfileCompletionService::REQUIRED)
+            'birthday' => '1990-01-01', 'phone_number' => '+995 599 000000', 'country' => 'Georgia', 'city' => 'Tbilisi',
         ], $attrs));
         return User::find($id);
     }

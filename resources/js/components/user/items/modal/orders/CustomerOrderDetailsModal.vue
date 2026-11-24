@@ -56,6 +56,8 @@
             <h6 class="text-muted mb-2"><i class="fa fa-shopping-bag"></i> {{ $t('user.orders.products') }}</h6>
             <OrderItemsTable :items="order_products" :totals="totals" :shipping_method="delivery ? delivery.method : 'delivery'" />
 
+            <DonationInfoCard :order_id="order.id" class="mt-3" />
+
             <div class="mt-3 text-muted small">
                 {{ $t('user.orders.ordered_on', { date: order.created_at ? order.created_at.slice(0, 10) : '—' }) }}
             </div>
@@ -73,15 +75,17 @@
 </template>
 
 <script>
+import { is_made_to_order } from '../../../../../services/shop/saleTypes.js'
 import { deliveryDays } from '../../../../../services/coefficients.js'
 import { payment_method_label } from '../../../../../services/shop/orderLabels.js'
 import OrderDeliveryCard from './assets/OrderDeliveryCard.vue'
 import OrderItemsTable from './assets/OrderItemsTable.vue'
 import OrderInvoiceButton from './assets/OrderInvoiceButton.vue'
+import DonationInfoCard from './assets/DonationInfoCard.vue'
 
 // Buyer's own order. Totals / delivery come from OrderService via get_my_purchase_detail.
 export default {
-    components: { OrderDeliveryCard, OrderItemsTable, OrderInvoiceButton },
+    components: { OrderDeliveryCard, OrderItemsTable, OrderInvoiceButton, DonationInfoCard },
     data() {
         return {
             visible: false,
@@ -117,7 +121,7 @@ export default {
             return payment_method_label(this.$t, this.payment_method)
         },
         has_produced_by_order() {
-            return this.order_products.some(item => item.product && item.product.sale_type === 'produced_by_order')
+            return this.order_products.some(item => item.product && is_made_to_order(item.product.sale_type))
         },
         // Email confirmation is only required for cash-on-delivery orders —
         // an online payment confirms itself.

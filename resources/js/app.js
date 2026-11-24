@@ -24,10 +24,11 @@ let rootComponent = null;
 import GlobalImageViewer from "./components/global_components/GlobalImageViewerComponent.vue";
 // + the "verify your e-mail" bar / modal for logged-in unverified users (docs/AUTH.md#email-verification)
 import EmailVerifyNotice from "./components/global_components/EmailVerifyNoticeComponent.vue";
+import ProfileCompleteNotice from "./components/global_components/ProfileCompleteNoticeComponent.vue";
 import AgeRestrictionNotice from "./components/global_components/AgeRestrictionNoticeComponent.vue";
 // + holiday animations (New Year / Halloween / Easter) by date, with a testing mode (docs/FUNCTIONS_DOCS/global/seasonal_animations.md)
 import SeasonalAnimation from "./components/global_components/SeasonalAnimationComponent.vue";
-const app = createApp({ render: () => (rootComponent ? [h(rootComponent), h(GlobalImageViewer), h(EmailVerifyNotice), h(AgeRestrictionNotice), h(SeasonalAnimation)] : null) });
+const app = createApp({ render: () => (rootComponent ? [h(rootComponent), h(GlobalImageViewer), h(EmailVerifyNotice), h(AgeRestrictionNotice), h(ProfileCompleteNotice), h(SeasonalAnimation)] : null) });
 const head = createHead();
 app.use(head);
 
@@ -91,8 +92,11 @@ app.component("nav-badges", NavBadges);
 import NavbarSearch from "./components/global_components/NavbarSearchComponent.vue";
 app.component("navbar-search", NavbarSearch);
 import SceneImage from "./components/global_components/SceneImageComponent.vue";
+import BoltHangerIcon from "./components/global_components/icons/BoltHangerIcon.vue";
 import MotionToggle from "./components/global_components/MotionToggleComponent.vue";
 app.component("cg-scene", SceneImage);
+// bolt-hanger sign of donation products (components/donation.scss)
+app.component("cg-bolt-icon", BoltHangerIcon);
 app.component("motion-toggle", MotionToggle);
 
 app.component("canvas-json-show", defineAsyncComponent(() => import("./components/global_components/CanvasJsonDataShowComponent.vue")));

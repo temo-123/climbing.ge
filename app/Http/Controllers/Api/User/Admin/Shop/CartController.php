@@ -9,6 +9,7 @@ use App\Models\Shop\Cart;
 use App\Models\Shop\Product;
 use App\Models\Shop\Option_image;
 use App\Models\Shop\Product_option;
+use App\Models\Shop\ProductOptionCombination;
 use App\Models\Shop\Favorite_product;
 use App\Models\User\User_adreses;
 use App\Services\PermissionService;
@@ -25,6 +26,27 @@ class CartController extends Controller
         $products = [];
 
         foreach ($cart_items as $cart_item) {
+            // combination row: same shape, option = the combination with id "c<id>"
+            if ($cart_item->combination_id) {
+                $combo = ProductOptionCombination::with(['options.warehouse', 'images', 'product'])->find($cart_item->combination_id);
+                if (!$combo) continue;
+                $products[] = [
+                    "id"              => $cart_item->id,
+                    "user_id"         => $cart_item->user_id,
+                    "product"         => $combo->product,
+                    "option"          => ProductService::combination_option_data($combo),
+                    "stock_quantity"  => ProductService::get_combination_stock_quantity($combo),
+                    "is_out_of_stock" => ProductService::is_combination_out_of_stock($combo),
+                    "quantity"        => $cart_item->quantity,
+                    "unit_price"      => ProductService::option_sale_price($combo),
+                    "list_price"      => round((float) $combo->price, 2),
+                    "item_discount"   => ProductService::option_discount_percent($combo),
+                    "product_image"   => optional($combo->images->first())->image ?? '',
+                    "is_combination"  => true,
+                ];
+                continue;
+            }
+
             $option = Product_option::with('warehouse')->find($cart_item->option_id);
             if (!$option) continue;
 
@@ -63,11 +85,15 @@ class CartController extends Controller
             return response()->json(['error' => 'Invalid quantity'], 400);
         }
 
-        $option = Product_option::with(['warehouse', 'product'])->find($cart_item->option_id);
+        $option = $cart_item->combination_id
+            ? ProductOptionCombination::with(['options.warehouse', 'product'])->find($cart_item->combination_id)
+            : Product_option::with(['warehouse', 'product'])->find($cart_item->option_id);
         if ($option) {
-            $stock = ProductService::get_option_stock_quantity($option);
+            $stock = $cart_item->combination_id
+                ? ProductService::get_combination_stock_quantity($option)
+                : ProductService::get_option_stock_quantity($option);
             $is_unlimited_made_to_order = $stock <= 0
-                && optional($option->product)->sale_type === 'produced_by_order';
+                && ProductService::is_made_to_order(optional($option->product)->sale_type);
 
             if (!$is_unlimited_made_to_order && $requested_quantity > $stock) {
                 return response()->json([
@@ -114,22 +140,41 @@ class CartController extends Controller
     
     public function update(Request $request, $id)
     {
-        $option_item = Product_option::with(['warehouse', 'product'])->where('id', '=', $request->modification_id)->first();
-        if (!$option_item) {
+        // modification_id: a product option id, or "c<id>" for an option combination
+        $variant = ProductService::parse_variant_id($request->modification_id);
+        if (!$variant) {
             return response()->json(['error' => 'Product option not found'], 404);
         }
+        [$kind, $variant_id] = $variant;
 
-        $stock = ProductService::get_option_stock_quantity($option_item);
+        if ($kind === 'combination') {
+            $option_item = ProductOptionCombination::with(['options.warehouse', 'product'])->find($variant_id);
+            if (!$option_item || $option_item->options->isEmpty()) {
+                return response()->json(['error' => 'Product option not found'], 404);
+            }
+            $stock = ProductService::get_combination_stock_quantity($option_item);
+        } else {
+            $option_item = Product_option::with(['warehouse', 'product'])->where('id', '=', $variant_id)->first();
+            if (!$option_item) {
+                return response()->json(['error' => 'Product option not found'], 404);
+            }
+            $stock = ProductService::get_option_stock_quantity($option_item);
+        }
+
         $requested_quantity = (int) $request->quantity;
+        if ($requested_quantity < 1) {
+            return response()->json(['error' => 'Invalid quantity'], 400);
+        }
 
         // Made-to-order products with no general-warehouse stock are produced
         // on demand, so the stock cap doesn't apply — if the warehouse DOES
         // carry quantity, they're bought like a normal online_order option
         // and the usual stock cap below still applies.
         $is_unlimited_made_to_order = $stock <= 0
-            && optional($option_item->product)->sale_type === 'produced_by_order';
+            && ProductService::is_made_to_order(optional($option_item->product)->sale_type);
 
-        $cart_item = Cart::where('user_id', '=', $request->user()->id)->where('option_id', '=', $request->modification_id)->first();
+        $column = $kind === 'combination' ? 'combination_id' : 'option_id';
+        $cart_item = Cart::where('user_id', '=', $request->user()->id)->where($column, '=', $variant_id)->first();
         if ($cart_item) {
             $new_total = $cart_item->quantity + $requested_quantity;
             if (!$is_unlimited_made_to_order && $new_total > $stock) {
@@ -148,7 +193,7 @@ class CartController extends Controller
                 ], 400);
             }
             $cart = new Cart;
-            $cart['option_id'] = $request->modification_id;
+            $cart[$column] = $variant_id;
             $cart['quantity'] = $requested_quantity;
             $cart['user_id'] = $request->user()->id;
             $cart->save();

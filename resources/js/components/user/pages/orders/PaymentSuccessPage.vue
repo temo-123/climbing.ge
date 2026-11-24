@@ -12,6 +12,7 @@
                     <cg-scene name="pack" wide />
                     <h3>{{ $t('user.checkout.payment_successful') }}</h3>
                     <p class="text-muted">{{ $t('user.checkout.order_paid_confirmed', { id: orderId }) }}</p>
+                    <DonationInfoCard :order_id="orderId" auto_open class="text-start my-3" />
                     <router-link :to="{ name: 'userPurchases' }" class="btn btn-success mt-3">
                         {{ $t('user.checkout.view_my_orders') }}
                     </router-link>
@@ -40,7 +41,10 @@
 </template>
 
 <script>
+import DonationInfoCard from '../../items/modal/orders/assets/DonationInfoCard.vue'
+
 export default {
+    components: { DonationInfoCard },
     data() {
         return {
             orderId: null,

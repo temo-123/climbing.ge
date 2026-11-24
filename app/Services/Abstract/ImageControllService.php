@@ -44,6 +44,41 @@ class ImageControllService
     }
 
     /**
+     * Downloads a remote image (e.g. a Google / Facebook profile photo) and stores it
+     * like an upload: webp in $image_dir, same naming and resize modes as image_upload().
+     * https only, ≤ 5 MB, must be an image. Returns the new file name, or null on any
+     * problem (never throws — a missing photo must not break a sign-in).
+     */
+    public static function image_from_url($image_dir, ?string $url, $resize = 3): ?string
+    {
+        if (!$url || !preg_match('#^https://#i', $url)) return null;
+
+        $tempPath = null;
+        try {
+            $res = \Illuminate\Support\Facades\Http::timeout(8)->withOptions(['allow_redirects' => ['max' => 3, 'protocols' => ['https']]])->get($url);
+            $type = strtolower((string) $res->header('Content-Type'));
+            $body = $res->body();
+            if (!$res->ok() || !str_starts_with($type, 'image/') || $body === '' || strlen($body) > 5 * 1024 * 1024) {
+                return null;
+            }
+
+            $tempPath = tempnam(sys_get_temp_dir(), 'avt_');
+            file_put_contents($tempPath, $body);
+            if (@getimagesize($tempPath) === false) return null;
+
+            $file_new_name = ImageControllService::generate_image_name() . '.webp';
+            $converted = ImageControllService::convertImageToWebp($tempPath, public_path($image_dir . $file_new_name), 80, $resize);
+
+            return $converted ? $file_new_name : null;
+        } catch (\Throwable $e) {
+            Log::warning('ImageControllService::image_from_url failed: ' . $e->getMessage());
+            return null;
+        } finally {
+            if ($tempPath) @unlink($tempPath);
+        }
+    }
+
+    /**
      * Resolves either a real multipart upload OR a base64 fallback field into a
      * temp file path. The mobile app now sends new images as base64 inside a
      * plain JSON body (e.g. "photo_base64" / "photo_ext") instead of multipart,

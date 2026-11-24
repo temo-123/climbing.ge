@@ -71,6 +71,7 @@ Route::group(['namespace'=>'Api\User', 'middleware'=>['auth:sanctum', 'banned']]
         Route::get('/get_selected_user_data/{user_id}', 'get_selected_user_data');
         Route::get('/get_user_notification_data', 'get_user_notification_data');
         Route::post('/user_info_update/{user_id}', 'user_info_update');
+        Route::post('/complete_profile', 'complete_profile');   // docs/FUNCTIONS_DOCS/user/profile_completion.md
         Route::post('/update_user_notification_data', 'update_user_notification_data');
         Route::get('/get_preferences', 'get_preferences');
         Route::post('/update_preferences', 'update_preferences');
@@ -103,6 +104,13 @@ Route::group(['namespace'=>'Api\User', 'middleware'=>['auth:sanctum', 'banned']]
         Route::post('/follow/{user_id}', 'follow');
         Route::delete('/unfollow/{user_id}', 'unfollow');
         Route::get('/follow_status/{user_id}', 'follow_status');
+    });
+
+    // Blocking users (App Store 1.2) — docs/FUNCTIONS_DOCS/user/user_blocks.md
+    Route::controller(\App\Http\Controllers\Api\User\UserBlockController::class)->prefix('user_block')->group(function () {
+        Route::get('/list', 'list');
+        Route::post('/block/{user_id}', 'block')->whereNumber('user_id');
+        Route::delete('/unblock/{user_id}', 'unblock')->whereNumber('user_id');
     });
 
     Route::controller(\App\Http\Controllers\Api\User\UserTrainingSyncController::class)->prefix('user_training')->group(function () {

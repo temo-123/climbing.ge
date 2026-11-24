@@ -107,6 +107,9 @@ return [
     |
     */
 
+    // Moderators: content reports (docs/FUNCTIONS_DOCS/user/content_reports.md)
+    'moderation_address' => env('MAIL_MODERATION_ADDRESS', 'info@climbing.ge'),
+
     'markdown' => [
         'theme' => 'climbing', // resources/views/vendor/mail/html/themes/climbing.css
 

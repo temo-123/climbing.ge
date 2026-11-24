@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\Guide;
 
 use App\Http\Controllers\Controller;
 use App\Models\Guide\PartnerPost;
+use App\Services\UserBlockService;
 
 class PartnerPostController extends Controller
 {
@@ -17,6 +18,7 @@ class PartnerPostController extends Controller
         $guest = !auth('sanctum')->check();
 
         $posts = PartnerPost::where('admin_hidden', false)
+            ->tap(fn ($q) => UserBlockService::exclude_blocked($q))   // blocked climbers (user_blocks.md)
             ->notOver()
             ->with(['user:id,name,surname,image', 'article:id,category,url_title'])
             ->orderBy('climb_date')

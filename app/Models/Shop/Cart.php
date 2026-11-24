@@ -13,4 +13,10 @@ class Cart extends Model
         'opton_id',
         'quantity',
     ];
+
+    // a cart row is a product option OR an option combination (docs/FUNCTIONS_DOCS/shop/option_combinations.md)
+    public function combination()
+    {
+        return $this->belongsTo(ProductOptionCombination::class, 'combination_id');
+    }
 }

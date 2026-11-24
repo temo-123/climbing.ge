@@ -50,6 +50,9 @@
                 <i class="fa fa-check-circle" aria-hidden="true"></i> {{ $t('user.order_placed.already_confirmed') }}
             </div>
 
+            <!-- donation products: the donation details form opens once (docs/FUNCTIONS_DOCS/shop/donation_products.md) -->
+            <DonationInfoCard v-if="order" :order_id="order.id" auto_open class="mb-3" />
+
             <!-- Order summary -->
             <div v-if="loading" class="text-center text-muted py-4">
                 <span class="spinner-border spinner-border-sm text-primary"></span> {{ $t('common.loading') }}
@@ -93,10 +96,12 @@
 </template>
 
 <script>
+import { is_made_to_order } from '../../../../../services/shop/saleTypes.js'
     import CheckoutSteps from './items/CheckoutSteps.vue'
     import OrderItemsTable from '../../../items/modal/orders/assets/OrderItemsTable.vue'
     import OrderDeliveryCard from '../../../items/modal/orders/assets/OrderDeliveryCard.vue'
     import OrderInvoiceButton from '../../../items/modal/orders/assets/OrderInvoiceButton.vue'
+    import DonationInfoCard from '../../../items/modal/orders/assets/DonationInfoCard.vue'
     import { get_auth_user } from '../../../../../services/authUser.js'
     import { deliveryDays } from '../../../../../services/coefficients.js'
     import { payment_method_label } from '../../../../../services/shop/orderLabels.js'
@@ -106,7 +111,7 @@
     // (get_my_purchase_detail) to show what was ordered, where it goes and the
     // e-mail confirmation step a cash-on-delivery order still needs.
     export default {
-        components: { CheckoutSteps, OrderItemsTable, OrderDeliveryCard, OrderInvoiceButton },
+        components: { CheckoutSteps, OrderItemsTable, OrderDeliveryCard, OrderInvoiceButton, DonationInfoCard },
         data() {
             return {
                 user: null,
@@ -147,7 +152,7 @@
                 return payment_method_label(this.$t, this.payment_method)
             },
             delivery_days() {
-                return deliveryDays(this.order_products.some(i => i.product && i.product.sale_type === 'produced_by_order'))
+                return deliveryDays(this.order_products.some(i => i.product && is_made_to_order(i.product.sale_type)))
             },
             shop_url() {
                 return (process.env.MIX_APP_SSH || 'https://') + (process.env.MIX_SHOP_URL || '')

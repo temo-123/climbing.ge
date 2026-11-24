@@ -96,6 +96,12 @@ class Product extends Model
     return $this->belongsTo(Product_brand::class, 'brand_id');
   }
 
+    // option combinations sold as variants (docs/FUNCTIONS_DOCS/shop/option_combinations.md)
+    public function combinations()
+    {
+        return $this->hasMany(ProductOptionCombination::class, 'product_id');
+    }
+
   public function product_options()
   {
     return $this->hasMany(Product_option::class, 'product_id');

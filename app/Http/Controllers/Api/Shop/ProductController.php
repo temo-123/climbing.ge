@@ -169,9 +169,9 @@ class ProductController extends Controller
     {
         // Get products that have at least one option with a discount, and are published
         $global_products = Product::where('published', '=', 1)
-            ->whereHas('product_options', function($query) {
-                $query->where('discount', '>', 0);
-            })
+            ->where(fn ($q) => $q
+                ->whereHas('product_options', fn ($o) => $o->where('discount', '>', 0))
+                ->orWhereHas('combinations', fn ($c) => $c->where('discount', '>', 0)))   // discounted combinations too
             ->latest('id')
             ->get();
         

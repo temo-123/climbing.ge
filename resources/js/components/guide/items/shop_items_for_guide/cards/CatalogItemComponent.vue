@@ -1,6 +1,6 @@
 <template>
     <div class="grid-tile">
-        <article class="product-card" :class="{ 'out-of-stock': isOutOfStock }" role="article">
+        <article class="product-card" :class="{ 'out-of-stock': isOutOfStock, 'product-card--donation': isDonation }" role="article">
             <div class="product-image-container">
                 <div v-if="isOutOfStock" class="out-of-stock-shadow">
                     <span>{{ $t('shop.product.out_of_stock') }}</span>
@@ -18,7 +18,7 @@
                     <button @click="next_product_image()" aria-label="Next image" class="nav-btn">></button>
                 </div>
                 <div class="badge discount-badge" v-if="hasDiscount">-{{ maxDiscount }}%</div>
-                <div class="badge donation-badge" v-if="product_data.global_product.sale_type === 'donation'">{{ $t('shop.product.donation') }}</div>
+                <span class="cg-donate-badge card-donate-badge" v-if="isDonation"><cg-bolt-icon /> {{ $t('shop.donation.badge') }}</span>
                 <div class="badge donation-badge" v-if="product_data.global_product.sale_type === 'outlet'">{{ $t('shop.product.outlet') }}</div>
                 <div class="badge new-badge" v-if="product_data.global_product.new_flag">{{ $t('shop.product.new') }}</div>
             </div>
@@ -38,6 +38,8 @@
                         <h2>{{ product_data.locale_product.title }}</h2>
                     </a>
                 </div>
+                <!-- donation: what the money does (components/_donation.scss) -->
+                <p v-if="isDonation" class="card-donate-note cg-donate-ink">{{ $t('shop.donation.card_note') }}</p>
                 <div class="product-made-in-georgia" v-if="product_data.global_product.made_in_georgia">
                     {{ $t('shop.product.made_in_georgia') }}
                 </div>
@@ -57,7 +59,10 @@
                         <span v-else>{{ product_data.max_price }} ₾</span>
                     </span>
                 </div>
-                <div class="product-actions">
+                <div class="product-actions" :class="{ 'product-actions--donation': isDonation }">
+                    <button v-if="isDonation" type="button" class="btn btn-hold btn-sm card-donate-cta" @click="go_to_service('product/'+product_data.global_product.url_title)">
+                        <cg-bolt-icon /> {{ $t('shop.donation.support_btn') }}
+                    </button>
                     <!-- <button class="quick-view-btn" @click="product_quick_view(product_data.global_product.id)" aria-label="Quick view">
                         <i class="fa fa-eye"></i>
                     </button> -->
@@ -93,7 +98,12 @@
             };
         },
         computed: {
+            isDonation() {
+                return this.product_data.global_product.sale_type === 'donation'
+            },
             isOutOfStock() {
+                // donation products are made after the order — never "out of stock"
+                if (this.isDonation) return false
                 if (!this.product_data.product_option || this.product_data.product_option.length === 0) {
                     return false;
                 }
@@ -328,6 +338,39 @@
         right: 10px;
         top: 10px;
         font-size: 16px;
+    }
+
+    /* donation products: hold-yellow frame, bolt badge, support button */
+    .product-card--donation {
+        border-top: 5px solid var(--cg-donate);
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1), inset 0 0 0 1px var(--cg-donate-line);
+    }
+    .product-card--donation .product-info {
+        background: var(--cg-donate-soft);
+    }
+    .product-card--donation .image-dots {
+        background: var(--cg-donate-soft);
+    }
+    .card-donate-badge {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        z-index: 10;
+    }
+    .card-donate-note {
+        font-size: .88rem;
+        font-weight: 600;
+        margin: 0 0 8px;
+    }
+    .product-actions--donation {
+        justify-content: space-between;
+        align-items: center;
+    }
+    .card-donate-cta {
+        display: inline-flex;
+        align-items: center;
+        gap: .35rem;
+        font-weight: 700;
     }
 
     .new-badge {

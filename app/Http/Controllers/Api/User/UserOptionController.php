@@ -11,6 +11,7 @@ use Mail;
 
 use App\Models\User;
 use App\Models\User\user_notification;
+use App\Services\ProfileCompletionService;
 
 class UserOptionController extends Controller
 {
@@ -37,6 +38,39 @@ class UserOptionController extends Controller
     // {
     //     return auth()->user();
     // }
+
+    /**
+     * "Complete your profile" form (social sign-ups, checkout): saves only the
+     * required fields that are sent; every field the account still misses must be
+     * in the request. → { profile_missing: [] } — docs/FUNCTIONS_DOCS/user/profile_completion.md
+     */
+    public function complete_profile(Request $request)
+    {
+        $user = $request->user();
+        $missing = ProfileCompletionService::missing($user);
+
+        // what's missing is required; a filled field may be corrected at the same time
+        $rules = [];
+        foreach (ProfileCompletionService::RULES as $field => $rule) {
+            if (in_array($field, $missing, true) || $request->has($field)) $rules[$field] = $rule;
+        }
+
+        $validator = \Validator::make($request->all(), $rules);
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        }
+
+        foreach ($validator->validated() as $field => $value) {
+            $user->{$field} = is_string($value) ? trim($value) : $value;
+        }
+        $user->save();
+
+        return response()->json([
+            'message'         => 'Profile saved',
+            'profile_missing' => ProfileCompletionService::missing($user),
+            'is_underage'     => $user->isUnderage(),
+        ]);
+    }
 
     function get_selected_user_data(Request $request) {
         $user = User::where('id', '=', $request->user_id)->first();

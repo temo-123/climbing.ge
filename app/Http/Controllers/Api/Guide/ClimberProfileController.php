@@ -13,6 +13,7 @@ use App\Models\Guide\Mtp_review;
 use App\Models\Guide\RouteAscent;
 use App\Models\Guide\MtpAscent;
 use App\Models\User\User_site;
+use App\Services\UserBlockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -29,6 +30,7 @@ class ClimberProfileController extends Controller
             ->whereNotNull('name')
             ->whereNotNull('email_verified_at')
             ->when($authUser, fn($q) => $q->where('id', '!=', $authUser->id))
+            ->whereNotIn('id', UserBlockService::blocked_ids($authUser))   // blocked climbers (user_blocks.md)
             ->when($search !== '', fn($q) => $q->where(fn($sub) => $sub
                 ->where('name', 'like', "%{$search}%")
                 ->orWhere('surname', 'like', "%{$search}%")
@@ -155,8 +157,12 @@ class ClimberProfileController extends Controller
 
         $userSites = User_site::where('user_id', $user_id)->get(['id', 'url']);
 
+        $viewer = UserBlockService::viewer();
+
         return response()->json([
             'user' => $user,
+            // the viewer blocked this climber — the app/site shows "Unblock" (user_blocks.md)
+            'blocked_by_me' => $viewer ? UserBlockService::has_blocked($viewer->id, $user->id) : false,
             'points_total' => User::pointsFromCounts($counts),
             'followers_count' => $user->followers()->count(),
             'following_count' => $user->following()->count(),

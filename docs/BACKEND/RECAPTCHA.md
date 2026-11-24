@@ -25,3 +25,7 @@ Now `isConfigured()` is `false` while the **secret itself** is unusable:
 ## Browser
 
 Forms never refuse to submit only because they couldn't get a token (ad-blocker, broken key, script not loaded). They send `recaptcha_token: null`, and the server decides: a missing or low-score token is still refused with 422 while the key works, and the form then shows its reCAPTCHA notice. `FormCapchaComponent` emits `recaptcha-verified` with `null` in that case.
+
+## Which check (web-only vs web + mobile)
+
+Endpoints the mobile app calls use **`verifySmart()`** (web key, then mobile key): login, register, route / MTP ascents, summit ascents, and since Nov 24 2026 also **route reviews** (`set_route/set_route_review/create_route_review`), **MTP reviews** (`set_mtp_review/create_mtp_review`) and **comments** (`CommentService::create_comment`) — plain `verify()` refused every mobile-key token there with `422 "reCAPTCHA verification failed"`. Still web-only `verify()`: tour reservations, service following, contact message — switch them too if the app starts sending those forms. `POST /api/content_report` has no reCAPTCHA at all ([content_reports.md](../FUNCTIONS_DOCS/user/content_reports.md)).

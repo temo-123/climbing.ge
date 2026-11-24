@@ -36,13 +36,82 @@ class ProductService extends LocaleContentService
         return $option ? max(0.0, min(100.0, (float) ($option->discount ?? 0))) : 0.0;
     }
 
+    /*
+     * Option combinations (product_option_combinations) are sold like options: own price
+     * and discount (option_sale_price() works on them too), stock = the scarcest component
+     * option. In the product page, cart and checkout their id is "c<id>" so it never
+     * collides with a product_options id. Docs: docs/FUNCTIONS_DOCS/shop/option_combinations.md
+     */
+    const COMBINATION_PREFIX = 'c';
+
+    public static function combination_key($id): string
+    {
+        return self::COMBINATION_PREFIX . (int) $id;
+    }
+
+    /** "c12" → ['combination', 12]; 34 / "34" → ['option', 34]; anything else → null */
+    public static function parse_variant_id($value): ?array
+    {
+        if (is_string($value) && preg_match('/^c(\d+)$/', $value, $m)) return ['combination', (int) $m[1]];
+        if (is_numeric($value) && (int) $value == $value && (int) $value > 0) return ['option', (int) $value];
+        return null;
+    }
+
+    /** The combination as an option-shaped array for the shop (id = "c<id>"). */
+    public static function combination_option_data(ProductOptionCombination $combo): array
+    {
+        return [
+            'id'             => self::combination_key($combo->id),
+            'combination_id' => $combo->id,
+            'product_id'     => $combo->product_id,
+            'name'           => $combo->name,
+            'price'          => $combo->price,
+            'currency'       => $combo->currency ?: '₾',
+            'discount'       => (int) ($combo->discount ?? 0),
+            'barcode'        => $combo->barcode,
+            'is_combination' => true,
+        ];
+    }
+
+    public static function is_combination_out_of_stock(ProductOptionCombination $combo, $sale_type = null): bool
+    {
+        if (self::get_combination_stock_quantity($combo) > 0) return false;
+        $sale_type = $sale_type ?? optional($combo->product)->sale_type;
+        return !in_array($sale_type, self::NEVER_OUT_OF_STOCK_SALE_TYPES, true);
+    }
+
+    /** Stock of a combination in ONE warehouse (scarcest component there). */
+    public static function get_combination_stock_quantity_for_warehouse(ProductOptionCombination $combo, $warehouse_id): int
+    {
+        if ($combo->options->isEmpty() || !$warehouse_id) return 0;
+        return (int) $combo->options->map(fn ($o) => self::get_option_stock_quantity_for_warehouse($o, $warehouse_id))->min();
+    }
+
+    /** Ids of products that have at least one combination (one query for a whole list). */
+    public static function product_ids_with_combinations(): array
+    {
+        return ProductOptionCombination::distinct()->pluck('product_id')->map(fn ($id) => (int) $id)->all();
+    }
+
     /**
      * sale_types that aren't sold out of premade warehouse stock, so a
      * general-warehouse quantity of 0 doesn't mean "out of stock" for them —
      * produced_by_order ships on a made-to-order timeline, custom_production
      * is a fully bespoke request handled outside the cart entirely.
      */
-    const NEVER_OUT_OF_STOCK_SALE_TYPES = ['produced_by_order', 'custom_production'];
+    const NEVER_OUT_OF_STOCK_SALE_TYPES = ['produced_by_order', 'donation', 'custom_production'];
+
+    /**
+     * Made after the order when the general warehouse has none: delivery on the
+     * made-to-order timeline, no stock cap, nothing taken from stock.
+     * Donation products work the same way since Nov 2026 (docs/SHOP.md#made-to-order).
+     */
+    const MADE_TO_ORDER_SALE_TYPES = ['produced_by_order', 'donation'];
+
+    public static function is_made_to_order($sale_type): bool
+    {
+        return in_array($sale_type, self::MADE_TO_ORDER_SALE_TYPES, true);
+    }
 
     public static function get_locale_product_use_locale($global_product, $locale = 'en')
     {
@@ -50,88 +119,77 @@ class ProductService extends LocaleContentService
 
         $products = (new static)->get_locale_content_use_locale($global_product, Locale_product::class, '_product_id', $locale);
 
+        $with_combinations = array_flip(self::product_ids_with_combinations());
+
         foreach ($products as $product) {
-            if($product['global_data']->product_options->count() > 0){
+            $global = $product['global_data'];
+            // combinations of this product (only queried for products that have some)
+            $combos = isset($with_combinations[(int) $global->id])
+                ? ProductOptionCombination::where('product_id', $global->id)->with(['options.warehouse', 'images', 'product'])->get()
+                : collect();
 
-                // Eager load warehouse relationship for options to get stock quantities
-                $product['global_data']->load(['product_options.warehouse']);
+            // a product is listed when it has options OR combinations (a product made only
+            // of combinations used to be left out of the shop)
+            if ($global->product_options->count() === 0 && $combos->isEmpty()) continue;
 
-                $options = $product['global_data']->product_options;
+            // Eager load warehouse relationship for options to get stock quantities
+            $global->load(['product_options.warehouse']);
+            $options = $global->product_options;
+            $sale_type = $global->sale_type;
 
-                $discounted_prices = [];
-                $original_prices = [];
+            // prices from options AND combinations (both have price + discount)
+            $priced = $options->concat($combos);
+            $original_prices = $priced->map(fn ($o) => (float) $o->price)->all();
+            $discounted_prices = $priced->map(fn ($o) => self::option_sale_price($o))->all();
 
-                foreach ($options as $option) {
-                    $price = $option->price;
-                    $original_prices[] = $price;
-                    if ($option->discount > 0) {
-                        $discounted_price = $price - ($price * $option->discount / 100);
-                        $discounted_prices[] = $discounted_price;
-                    } else {
-                        $discounted_prices[] = $price;
-                    }
-                }
+            $old_min_price = min($original_prices);
+            $old_max_price = max($original_prices);
+            $new_min_price = min($discounted_prices);
+            $new_max_price = max($discounted_prices);
 
-                $old_min_price = min($original_prices);
-                $old_max_price = max($original_prices);
-                $new_min_price = min($discounted_prices);
-                $new_max_price = max($discounted_prices);
+            $has_discount = $priced->contains(fn ($o) => (float) $o->discount > 0);
+            $max_discount = $has_discount ? $priced->max('discount') : 0;
 
-                $has_discount = $options->contains('discount', '>', 0);
-                $max_discount = $has_discount ? $options->max('discount') : 0;
-                
-                // Build product options array
-                $product_options = [];
-                $sale_type = $product['global_data']->sale_type;
-
-                foreach($options as $option){
-                    $product_image = [];
-                    $product_images = Option_image::where('option_id', '=', $option->id)->get();
-                    array_push($product_options, [
-                        'option' => $option,
-                        'images' => $product_images,
-                        'stock_quantity' => self::get_option_stock_quantity($option),
-                        'is_out_of_stock' => self::is_option_out_of_stock($option, $sale_type)
-                    ]);
-                }
-
-                // Calculate if ALL options are out of stock
-                $out_of_stock = self::is_all_options_out_of_stock($product['global_data']);
-
-                if($has_discount){
-                    array_push($reponce, [
-                        "global_product"=>$product['global_data'],
-                        "locale_product"=>$product['locale_data'],
-                        // "category"=>$product['global_data']->product_category,
-                        "max_price"=>$old_max_price,
-                        "min_price"=>$old_min_price,
-
-                        "reviews"=>ReitingService::colculate_stars($product['global_data']->feedbacks->where('published', 1)),
-
-                        "new_max_price"=>$new_max_price,
-                        "new_min_price"=>$new_min_price,
-
-                        "product_images"=>(new static)->get_product_images($product['global_data']),
-                        "has_discount" => $has_discount,
-                        "max_discount" => $max_discount,
-                        "product_option" => $product_options,
-                        "out_of_stock" => $out_of_stock,
-                    ]);
-                }
-                else{
-                    array_push($reponce, [
-                        "global_product"=>$product['global_data'],
-                        "locale_product"=>$product['locale_data'],
-                        // "category"=>$product['global_data']->product_category,
-                        "max_price"=>(new static)->get_product_price($product['global_data'], 'max'),
-                        "min_price"=>(new static)->get_product_price($product['global_data'], 'min'),
-                        "product_images"=>(new static)->get_product_images($product['global_data']),
-                        "has_discount" => $has_discount,
-                        "product_option" => $product_options,
-                        "out_of_stock" => $out_of_stock,
-                    ]);
-                }
+            // Build product options array (combinations appended as "c<id>" variants)
+            $product_options = [];
+            foreach ($options as $option) {
+                $product_images = Option_image::where('option_id', '=', $option->id)->get();
+                array_push($product_options, [
+                    'option' => $option,
+                    'images' => $product_images,
+                    'stock_quantity' => self::get_option_stock_quantity($option),
+                    'is_out_of_stock' => self::is_option_out_of_stock($option, $sale_type)
+                ]);
             }
+            foreach ($combos as $combo) {
+                $product_options[] = self::combination_entry($combo, $sale_type);
+            }
+
+            // Out of stock only when every option AND every combination is
+            $out_of_stock = collect($product_options)->every(fn ($o) => $o['is_out_of_stock']);
+
+            $images = (new static)->get_product_images($global);
+            foreach ($combos as $combo) {
+                foreach ($combo->images as $image) $images[] = $image->image;
+            }
+
+            $row = [
+                "global_product" => $global,
+                "locale_product" => $product['locale_data'],
+                "max_price" => $old_max_price,
+                "min_price" => $old_min_price,
+                "product_images" => $images,
+                "has_discount" => $has_discount,
+                "product_option" => $product_options,
+                "out_of_stock" => $out_of_stock,
+            ];
+            if ($has_discount) {
+                $row["reviews"] = ReitingService::colculate_stars($global->feedbacks->where('published', 1));
+                $row["new_max_price"] = $new_max_price;
+                $row["new_min_price"] = $new_min_price;
+                $row["max_discount"] = $max_discount;
+            }
+            $reponce[] = $row;
         }
 
         // Sort: in-stock products first, out-of-stock products last
@@ -171,31 +229,24 @@ class ProductService extends LocaleContentService
         }
 
         $options = $product['global_data']->product_options;
+        $combos = ProductOptionCombination::where('product_id', $product['global_data']->id)->get();
 
-        // Calculate if ALL options are out of stock
-        $out_of_stock = self::is_all_options_out_of_stock($product['global_data']);
+        // Out of stock only when every option AND every combination is
+        $out_of_stock = $product_option ? collect($product_option)->every(fn ($o) => $o['is_out_of_stock']) : false;
 
-        $discounted_prices = [];
-        $original_prices = [];
-
-        foreach ($options as $option) {
-            $price = $option->price;
-            $original_prices[] = $price;
-            if ($option->discount > 0) {
-                $discounted_price = $price - ($price * $option->discount / 100);
-                $discounted_prices[] = $discounted_price;
-            } else {
-                $discounted_prices[] = $price;
-            }
-        }
+        // prices from options AND combinations; a product with neither shows 0 instead of
+        // crashing (min() of an empty list is a fatal error on PHP 8)
+        $priced = $options->concat($combos);
+        $original_prices = $priced->map(fn ($o) => (float) $o->price)->all() ?: [0];
+        $discounted_prices = $priced->map(fn ($o) => self::option_sale_price($o))->all() ?: [0];
 
         $old_min_price = min($original_prices);
         $old_max_price = max($original_prices);
         $new_min_price = min($discounted_prices);
         $new_max_price = max($discounted_prices);
 
-        $has_discount = $options->contains('discount', '>', 0);
-        $max_discount = $has_discount ? $options->max('discount') : 0;
+        $has_discount = $priced->contains(fn ($o) => (float) $o->discount > 0);
+        $max_discount = $has_discount ? $priced->max('discount') : 0;
 
         if($has_discount){
             array_push($product_data, [
@@ -220,8 +271,8 @@ class ProductService extends LocaleContentService
             array_push($product_data, [
                 "global_product"=>$product['global_data'],
                 "locale_product"=>$product['locale_data'],
-                "max_price"=>(new static)->get_product_price($product['global_data'], 'max'),
-                "min_price"=>(new static)->get_product_price($product['global_data'], 'min'),
+                "max_price"=>$old_max_price,
+                "min_price"=>$old_min_price,
 
                 "reviews"=>ReitingService::colculate_stars($product['global_data']->feedbacks->where('published', 1)),
 
@@ -328,22 +379,23 @@ class ProductService extends LocaleContentService
     public static function get_combination_options($product_id): array
     {
         $combinations = ProductOptionCombination::where('product_id', $product_id)
-            ->with(['options.warehouse', 'images'])
+            ->with(['options.warehouse', 'images', 'product'])
             ->get();
 
-        $result = [];
-        foreach ($combinations as $combo) {
-            $stock = self::get_combination_stock_quantity($combo);
-            $result[] = [
-                'option'          => $combo,
-                'images'          => $combo->images,
-                'stock_quantity'  => $stock,
-                'is_out_of_stock' => $stock <= 0 && !in_array(optional($combo->product)->sale_type, self::NEVER_OUT_OF_STOCK_SALE_TYPES, true),
-                'is_combination'  => true,
-                'combination_option_ids' => $combo->options->pluck('id')->toArray(),
-            ];
-        }
-        return $result;
+        return $combinations->map(fn ($combo) => self::combination_entry($combo))->all();
+    }
+
+    /** One combination as a variant entry, same shape as an option entry. */
+    public static function combination_entry(ProductOptionCombination $combo, $sale_type = null): array
+    {
+        return [
+            'option'          => self::combination_option_data($combo),
+            'images'          => $combo->images,
+            'stock_quantity'  => self::get_combination_stock_quantity($combo),
+            'is_out_of_stock' => self::is_combination_out_of_stock($combo, $sale_type),
+            'is_combination'  => true,
+            'combination_option_ids' => $combo->options->pluck('id')->toArray(),
+        ];
     }
 
     public static function get_combination_stock_quantity(ProductOptionCombination $combo): int

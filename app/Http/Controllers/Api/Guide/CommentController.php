@@ -18,6 +18,7 @@ use App\Models\Guide\Article_comment_complaint;
 
 use App\Services\CommentService;
 use App\Services\PermissionService;
+use App\Services\UserBlockService;
 
 use App\Notifications\comments\CommentAnswerNotification;
 
@@ -52,7 +53,8 @@ class CommentController extends Controller
             $comments[] = [
                 'id' => $comment->id,
                 'comment' => $comment,
-                'locale_article' => $comment->article->us_article,
+                // the article may be gone (deleted spot) — that used to be a 500 for the whole list
+                'locale_article' => $comment->article?->us_article,
                 'global_article' => $comment->article,
             ];
         }
@@ -62,33 +64,42 @@ class CommentController extends Controller
 
     public static function get_article_comments(Request $request)
     {
-        $comments_without_answers = Comment::where("article_id", '=', $request->article_id)->where("deleted_reason", '=', null)->where("published", '=', 1)->latest('id')->get();
-        $comments_with_answers = Comment::where("article_id", '=', $request->article_id)->where("deleted_reason", '=', null)->where("published", '=', 1)->latest('id')->get();
+        // guest commenters' e-mail stays on the server (App Store review: it was in this public payload)
+        $comments = Comment::where("article_id", '=', $request->article_id)->where("deleted_reason", '=', null)->where("published", '=', 1)->latest('id')->get()->makeHidden(['email']);
 
-        $comment_array = [];
-
-        foreach ($comments_with_answers as $comment) {
-            if($comment->answers->count() > 0){
-                foreach ($comment->answers as $ans) {
-                    $comments_without_answers = $comments_without_answers->filter(fn ($item) => $item->id !== $ans->id);
-                }
+        // answers are comments too: they're shown under their parent, not on their own
+        $answer_ids = [];
+        foreach ($comments as $comment) {
+            foreach ($comment->answers as $ans) {
+                $answer_ids[$ans->id] = true;
             }
         }
 
-        foreach ($comments_without_answers as $comment) {
-            $answers_array = [];
+        // a token holder doesn't see the climbers they blocked (docs/FUNCTIONS_DOCS/user/user_blocks.md)
+        $blocked = UserBlockService::blocked_ids();
+        $user_cols = ['users.id', 'users.name', 'users.surname', 'users.image'];
 
-            if($comment->answers->count() > 0){
-                foreach ($comment->answers as $ans) {
-                    $ans_user = $ans->user()->select(['users.id', 'users.name', 'users.surname', 'users.image'])->first();
-                    array_push($answers_array, [
-                        'answer' => $ans,
-                        'user' => $ans_user,
-                    ]);
-                }
+        $comment_array = [];
+
+        foreach ($comments as $comment) {
+            if (isset($answer_ids[$comment->id])) continue;
+
+            $comment_user = $comment->user()->select($user_cols)->first();
+            if ($comment_user && in_array((int) $comment_user->id, $blocked, true)) continue;
+
+            $answers_array = [];
+            foreach ($comment->answers as $ans) {
+                $ans_user = $ans->user()->select($user_cols)->first();
+                if ($ans_user && in_array((int) $ans_user->id, $blocked, true)) continue;
+
+                $ans->makeHidden(['email', 'pivot']);
+                array_push($answers_array, [
+                    'answer' => $ans,
+                    'user' => $ans_user,
+                ]);
             }
 
-            $comment_user = $comment->user()->select(['users.id', 'users.name', 'users.surname', 'users.image'])->first();
+            $comment->unsetRelation('answers');
 
             array_push($comment_array, [
                 'comment' => $comment,
@@ -103,6 +114,14 @@ class CommentController extends Controller
 
     public function create_comment(Request $request)
     {
+        // a climber the parent comment's author blocked can't answer it
+        if (!empty($request->answer_array['answer']) && ($viewer = UserBlockService::viewer())) {
+            $parent_author_id = Article_comment_user::where('comment_id', $request->answer_array['comment_id'] ?? 0)->value('user_id');
+            if ($parent_author_id && UserBlockService::has_blocked($parent_author_id, $viewer->id)) {
+                return response()->json(['message' => "You can't reply to this comment", 'code' => 'blocked'], 403);
+            }
+        }
+
         $return = CommentService::create_comment($request, Comment::class, Article_comment_user::class, 'article', 'comment');
 
         if ($return instanceof \Illuminate\Http\JsonResponse) {

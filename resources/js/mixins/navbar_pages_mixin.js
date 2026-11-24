@@ -473,6 +473,13 @@ export default {
                                 ['show', 'comment'],
                             ]
                         },
+                        {
+                            name: this.$t('user.nav.site_options_content_reports'),
+                            route: "/content_reports",
+                            permissions: [
+                                ['show', 'content_report'],
+                            ]
+                        },
                     ],
                 },
             ]

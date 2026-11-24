@@ -96,6 +96,12 @@ class DashboardOverviewController extends Controller
                 'user_complaints'    => DB::table('user_complaints')->whereNull('decision')->count(),
             ];
         }
+        // open content reports (App Store 1.2: act within 24 h) — docs/FUNCTIONS_DOCS/user/content_reports.md
+        if (PermissionService::checkPermission('content_report', 'show')) {
+            $blocks['moderation'] = array_merge($blocks['moderation'] ?? [], [
+                'content_reports' => DB::table('content_reports')->where('status', 'open')->count(),
+            ]);
+        }
         if (PermissionService::checkPermission('order', 'show')) {
             // Same rules as the shop dashboard charts (OrderStatisticsService):
             // confirmed, not failed / cancelled; revenue = products − discount

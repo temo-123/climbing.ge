@@ -93,8 +93,8 @@ Route::controller(ClimberProfileController::class)->prefix('get_climber_profile'
 
 | Method | URI | Notes |
 |---|---|---|
-| GET | `/api/get_climber_profile/list` | Paginated directory. Public; if a Sanctum token is present the logged-in user is excluded from their own list. |
-| GET | `/api/get_climber_profile/{user_id}` | Single profile. Fully public — **no auth check at all**, not even optional. |
+| GET | `/api/get_climber_profile/list` | Paginated directory. Public; if a Sanctum token is present the logged-in user is excluded from their own list, and so are the climbers they blocked ([user_blocks.md](FUNCTIONS_DOCS/user/user_blocks.md)). |
+| GET | `/api/get_climber_profile/{user_id}` | Single profile. Public; the token (optional, sanctum guard) only sets `blocked_by_me`. |
 
 ### `GET /api/get_climber_profile/list`
 
@@ -123,6 +123,7 @@ Base query excludes banned users (`whereDoesntHave('role', slug='ban')`), requir
   "user": { "id": 5, "name": "Nino", "surname": "Beridze", "image": "avatars/nino.jpg",
             "my_bio": "...",
             "created_at": "2025-03-01T10:00:00Z" },
+  "blocked_by_me": false,
   "points_total": 127,
   "followers_count": 12,
   "following_count": 8,

@@ -10,6 +10,7 @@ use App\Models\Guide\Sport_route_review;
 // use App\Models\Guide\Sport_route_review_user;
 
 use App\Services\PermissionService;
+use App\Services\UserBlockService;
 
 use Auth;
 
@@ -43,7 +44,9 @@ class RoutesReitingController extends Controller
     }
 
     public function get_all_route_reviews(Request $request) {
-        $rews = Sport_route_review::where('route_id', '=', $request->route_id)->get();
+        $rews = Sport_route_review::where('route_id', '=', $request->route_id)
+            ->tap(fn ($q) => UserBlockService::exclude_blocked($q))   // blocked climbers (user_blocks.md)
+            ->get();
         foreach ($rews as $rew) {
             $rew->setRelation('user', $rew->user()->select(['users.id', 'users.name', 'users.surname', 'users.image'])->first());
         }
@@ -54,20 +57,16 @@ class RoutesReitingController extends Controller
         $user = auth('sanctum')->user();
         // return $user->sport_route_reviews;
 
-        if($user->sport_route_reviews->count() > 0){
-            $all_user_reviews = $user->sport_route_reviews;
-
-            $reviews = [];
-            foreach ($all_user_reviews as $review) {
-                
-                array_push($reviews, [
-                    'review' => $review, 
-                    'route' => $review->route,
-                ]);
-            }
-            
-            return $reviews;
+        // always a JSON array — with no reviews this used to answer an empty text/html body
+        $reviews = [];
+        foreach ($user->sport_route_reviews as $review) {
+            array_push($reviews, [
+                'review' => $review,
+                'route' => $review->route,
+            ]);
         }
+
+        return response()->json($reviews);
     }
 
     public function get_user_sport_routes_review() {

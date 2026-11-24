@@ -29,3 +29,9 @@ One white card for writing, then the thread. Nothing blocks with `alert()`: erro
 - Replies are indented with a left rule, on chalk, with "→ <parent name>".
 - Empty state: "No comments yet — be the first to share beta."
 - **Report** modal: radio cards with the reasons; sending without a choice shows "Please pick a reason."
+
+## Privacy and blocking (Nov 24 2026)
+
+- The public list (`get_article_comments`) no longer sends `email` — not for guest commenters, not for answers. The comment object no longer carries a nested `answers` relation either; answers come only in the top-level `answers` array.
+- With a token, comments and answers by climbers the viewer blocked are left out, and a blocked climber can't answer the blocker's comments (`403 { code: "blocked" }`) — [../user/user_blocks.md](../user/user_blocks.md).
+- reCAPTCHA uses `verifySmart()` (web + mobile key), so the mobile app can comment.

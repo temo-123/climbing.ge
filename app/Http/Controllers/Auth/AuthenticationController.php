@@ -79,6 +79,10 @@ class AuthenticationController extends Controller
             'casl_permissions' => $allPermissions,
             'is_underage'      => $is_underage,
             'min_age'          => \App\Models\User::MIN_AGE,
+            'has_password'     => !$user->password_is_random,   // false → account/delete takes no password
+            // "complete your profile": empty required fields; required → web shows the form until filled
+            'profile_missing'  => \App\Services\ProfileCompletionService::missing($user),
+            'profile_required' => \App\Services\ProfileCompletionService::required($user),
         ]));
     }
 
@@ -90,16 +94,19 @@ class AuthenticationController extends Controller
     {
         $user = $request->user();
 
-        // Password is always required — social signups set one via create_password
-        // (or "forgot password" if they skipped it)
+        // Password required, except for a Google / Facebook sign-up that never set one
+        // (users.password_is_random) — they have no password to type (App Store 5.1.1(v)).
+        // Accounts created before that flag existed keep needing it ("Forgot password").
+        $needs_password = !$user->password_is_random;
+
         $request->validate([
             'confirm'  => 'required|in:DELETE',
-            'password' => 'required|string',
+            'password' => ($needs_password ? 'required' : 'nullable') . '|string',
             'keep'     => 'nullable|array',
             'keep.*'   => 'in:' . implode(',', AccountDeletionService::KEEPABLE),
         ]);
 
-        if (!Hash::check($request->password, $user->password)) {
+        if ($needs_password && !Hash::check($request->password, $user->password)) {
             return response()->json([
                 'message' => 'Validation failed',
                 'errors'  => ['password' => ['The password is incorrect.']],

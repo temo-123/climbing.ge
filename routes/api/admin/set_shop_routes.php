@@ -309,6 +309,13 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
         Route::post('/castam_prodaction_message/{product_id}', 'castam_prodaction_message');
     });
 
+    // donation products: details after checkout + admin list (docs/FUNCTIONS_DOCS/shop/donation_products.md)
+    Route::controller(OrderDonationController::class)->group( function() {
+        Route::get('/get_order/my_donation_info/{order_id}', 'my_info')->whereNumber('order_id');
+        Route::post('/set_order/donation_info/{order_id}', 'save')->whereNumber('order_id');
+        Route::get('/get_order/get_donation_infos', 'admin_list');
+    });
+
     Route::controller(OrderController::class)->prefix('get_order')->group( function() {
         Route::get('/get_all_orders', 'get_all_orders');
         Route::get('/get_order_status/{order_id}', 'get_order_status');

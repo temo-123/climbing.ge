@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\User;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Models\User\UserFollow;
+use App\Services\UserBlockService;
 use Illuminate\Http\Request;
 
 class UserFollowController extends Controller
@@ -19,6 +20,11 @@ class UserFollowController extends Controller
 
         if (!User::where('id', $user_id)->exists()) {
             return response()->json(['message' => 'User not found'], 404);
+        }
+
+        // either side blocked the other (docs/FUNCTIONS_DOCS/user/user_blocks.md)
+        if (UserBlockService::blocked_between($user->id, $user_id)) {
+            return response()->json(['message' => "You can't follow this climber", 'code' => 'blocked'], 403);
         }
 
         UserFollow::firstOrCreate([
