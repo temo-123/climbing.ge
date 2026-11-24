@@ -24,8 +24,9 @@ class MessageController extends Controller
     {
         $this->message_validate($request);
 
-        // same rule as every other form: checked only while the key works (ReCaptchaV3Service::isConfigured)
-        if ($this->captcha->isConfigured() && (!$request->recaptcha_token || !$this->captcha->verify($request->recaptcha_token, $request->ip()))) {
+        // same rule as every other form: checked only while the key works (ReCaptchaV3Service::isConfigured);
+        // verifySmart also accepts tokens minted by the mobile app's WebView site key
+        if ($this->captcha->isConfigured() && (!$request->recaptcha_token || !$this->captcha->verifySmart($request->recaptcha_token, $request->ip()))) {
             return response()->json(['errors' => ['recaptcha' => ['Captcha verification failed. Please try again.']]], 422);
         }
 
