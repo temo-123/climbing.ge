@@ -1,9 +1,11 @@
 // Holiday animations (New Year, Halloween, Easter) that switch on by date.
 // docs/FUNCTIONS_DOCS/global/seasonal_animations.md
 //
-// Auto mode: the season is picked from today's date (visitor's clock). The
+// Auto mode: the season is picked from today's date (visitor's clock). Two parts:
+// a lasting decoration (New Year garland, every page load all season long,
+// composited opacity twinkle only — see decor_season) and a one-off scene. The
 // scene plays once per browser session (sessionStorage cg_season_seen) for
-// ~16 s, then fades out and unmounts, so idle pages go back to 0% CPU. It
+// ~20 s (the snow thins out slowly, it doesn't stop at once), then unmounts. It
 // follows the navbar animation switch (services/motion.js), skips the user /
 // admin panel, and can be killed with MIX_SEASONAL_ANIMATIONS=off.
 //
@@ -41,7 +43,7 @@ function day_only(date) {
 }
 
 // Which scene a date belongs to, or null.
-//   new_year:  Dec 10 – Jan 16 (Christmas, New Year, Orthodox Christmas Jan 7, "Old New Year" Jan 14)
+//   new_year:  Dec 15 – Jan 16 (Christmas, New Year, Orthodox Christmas Jan 7, "Old New Year" Jan 14)
 //   halloween: Oct 15 – Nov 1
 //   easter:    Orthodox Easter −7 days … +7 days (Holy week + Bright week)
 export function detect_season(date = new Date()) {
@@ -96,6 +98,17 @@ export function season_to_play() {
     if (!s) return null;
     try { if (sessionStorage.getItem(SEEN_KEY) === s) return null; } catch (e) {}
     return s;
+}
+
+// The season whose lasting decoration (New Year garland) should hang right now.
+// Unlike the scene it isn't limited to once per session: it stays on every
+// page load for the whole season. With the animation switch off it still
+// hangs, just without twinkling (SeasonalDecorComponent reads motion.enabled).
+export function decor_season() {
+    if (seasonal.test) return test_season();
+    if (process.env.MIX_SEASONAL_ANIMATIONS === 'off') return null;
+    if (is_admin_host()) return null;
+    return detect_season();
 }
 
 export function mark_seen(season) {

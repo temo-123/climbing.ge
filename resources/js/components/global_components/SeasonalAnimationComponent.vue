@@ -2,6 +2,9 @@
     <!-- Holiday animation host (services/fun/seasonal.js). Rendered next to the
          root component by app.js. The scene itself is a lazy chunk, only
          downloaded when a holiday (or testing mode) needs it. -->
+    <!-- lasting part (garland): every page load, all season -->
+    <seasonal-decor v-if="decor" :key="'d' + decor" :season="decor" />
+    <!-- one-off part (snow etc.): once per session, then thins out and unmounts -->
     <seasonal-scene v-if="playing" :key="key" :season="playing" @done="on_done" />
 
     <div v-if="seasonal.test" class="cg-season-test" role="region" :aria-label="$t('global.seasonal.test_title')">
@@ -26,13 +29,15 @@
 
 <script>
     import { defineAsyncComponent } from 'vue';
-    import { seasonal, SEASONS, season_to_play, test_season, mark_seen, set_season_test, replay_season } from '../../services/fun/seasonal.js';
+    import { seasonal, SEASONS, season_to_play, decor_season, test_season, mark_seen, set_season_test, replay_season } from '../../services/fun/seasonal.js';
     import { when_idle } from '../../services/idle.js';
 
     export default {
         name: 'SeasonalAnimation',
         components: {
             'seasonal-scene': defineAsyncComponent(() => import(/* webpackChunkName: "seasonal-scene" */ './SeasonalSceneComponent.vue')),
+            // same chunk name → both land in one lazy file
+            'seasonal-decor': defineAsyncComponent(() => import(/* webpackChunkName: "seasonal-scene" */ './SeasonalDecorComponent.vue')),
         },
         data() {
             return { seasonal, seasons: SEASONS, playing: null, key: 0, ready: false };
@@ -40,6 +45,12 @@
         computed: {
             is_date() { return !!this.seasonal.test && !SEASONS.includes(this.seasonal.test); },
             forced() { return test_season(); },
+            // seasons that have a lasting decoration (only New Year for now)
+            decor() {
+                if (!this.ready) return null;
+                const s = decor_season();
+                return s === 'new_year' ? s : null;
+            },
             select_value() { return this.seasonal.test; },
         },
         watch: {

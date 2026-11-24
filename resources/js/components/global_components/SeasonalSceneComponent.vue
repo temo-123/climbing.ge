@@ -1,7 +1,11 @@
 <template>
     <!-- One holiday scene (services/fun/seasonal.js). Decoration only: fixed,
          aria-hidden, pointer-events:none, transform/opacity CSS animations.
-         Plays for PLAY_MS, fades out, then emits "done" and is unmounted. -->
+         Full for FULL_S, then winds down: each particle finishes its current
+         fall and isn't replaced, at a different moment up to TAPER_S, so the
+         snow thins out slowly instead of switching off. When the last one is
+         gone it emits "done" and is unmounted. The New Year garland isn't
+         here — it stays all season (SeasonalDecorComponent). -->
     <div class="cgs" :class="['cgs--' + season, { 'is-leaving': leaving }]" aria-hidden="true">
         <svg class="cgs-defs" width="0" height="0" focusable="false">
             <defs>
@@ -34,22 +38,6 @@
             </defs>
         </svg>
 
-        <!-- New Year: a rope garland clipped with carabiners, hanging under the navbar -->
-        <div v-if="season === 'new_year'" class="cgs-garland">
-            <svg v-for="n in swags" :key="'sw' + n" class="cgs-swag" viewBox="0 0 160 48" width="160" height="48">
-                <path d="M0 6Q80 40 160 6" fill="none" stroke="#e2683c" stroke-width="2.6" stroke-linecap="round"/>
-                <path d="M0 6Q80 40 160 6" fill="none" stroke="#fff" stroke-width="1" stroke-dasharray="2 5" opacity=".7"/>
-                <g fill="none" stroke="#8a96a3" stroke-width="1.8">
-                    <rect x="-3.5" y="-3" width="7" height="13" rx="3.5"/>
-                </g>
-                <g v-for="(b, i) in bulbs" :key="i" :transform="'translate(' + b.x + ' ' + b.y + ')'">
-                    <rect x="-1.6" y="0" width="3.2" height="3" fill="#59636e"/>
-                    <circle class="cgs-glow" cx="0" cy="7.5" r="7" :fill="b.c" :style="{ animationDelay: ((n * 4 + i) % 5) * -0.37 + 's' }"/>
-                    <ellipse class="cgs-bulb" cx="0" cy="7" rx="3" ry="4.2" :fill="b.c" :style="{ animationDelay: ((n * 4 + i) % 5) * -0.37 + 's' }"/>
-                </g>
-            </svg>
-        </div>
-
         <!-- falling snow / leaves / petals and eggs -->
         <span
             v-for="(p, i) in particles"
@@ -64,6 +52,7 @@
                 '--y': p.y + 'vh',
                 animationDuration: p.dur + 's',
                 animationDelay: p.delay + 's',
+                animationIterationCount: p.n,
             }"
         >
             <svg class="cgs-p__in" :class="'cgs-p__in--' + p.spin" :style="{ animationDuration: p.spin_dur + 's', '--rot': p.rot + 'deg' }" width="100%" height="100%">
@@ -112,8 +101,14 @@
 </template>
 
 <script>
-    const PLAY_MS = 16000;
-    const FADE_MS = 1400;
+    // Falling particles run at full density until FULL_S, then each one stops
+    // after the fall it's in (fill-mode keeps it below the screen), at a random
+    // moment between FULL_S and TAPER_S — the snow gets thinner and thinner and
+    // the last flakes drift out, rather than everything vanishing at once.
+    const FULL_S = 8;
+    const TAPER_S = 22;
+    const STILL_MS = 12000;     // OS reduced motion (testing mode only): a still frame, then fade
+    const FADE_MS = 1800;
 
     const rand = (a, b) => a + Math.random() * (b - a);
     const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -125,7 +120,7 @@
         },
         emits: ['done'],
         data() {
-            return { leaving: false, particles: [], bats: [], swags: 0, bulbs: [] };
+            return { leaving: false, particles: [], bats: [] };
         },
         created() {
             const w = window.innerWidth || 1024;
@@ -136,10 +131,6 @@
                     const flake = Math.random() < 0.6;
                     return this.particle(flake ? 'flake' : 'dot', flake ? rand(11, 22) : rand(5, 9), null, rand(8, 13), flake ? 'sway' : 'none');
                 });
-                this.swags = Math.ceil(w / 160) + 1;
-                const colors = ['#ff5a5f', '#ffd166', '#06d6a0', '#4cc9f0'];
-                // points along the swag curve M0 6 Q80 40 160 6
-                this.bulbs = [0.2, 0.4, 0.6, 0.8].map((t, i) => ({ x: 160 * t, y: 6 + 68 * t * (1 - t), c: colors[i] }));
             }
             else if (this.season === 'halloween') {
                 const colors = ['#d9622b', '#e8a33d', '#b5452a', '#8c5a2b', '#c97b1e'];
@@ -166,21 +157,36 @@
             }
         },
         mounted() {
-            this.t_leave = setTimeout(() => { this.leaving = true; }, PLAY_MS - FADE_MS);
-            this.t_done = setTimeout(() => this.$emit('done'), PLAY_MS);
+            const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            let total = STILL_MS;
+            if (!still) {
+                // until the last particle / bat / spider is off screen
+                const ends = this.particles.map(p => p.delay + p.n * p.dur)
+                    .concat(this.bats.map(b => b.delay + b.dur));
+                if (this.season === 'halloween') ends.push(1.2 + 14);   // .cgs-spider__drop
+                total = (Math.max(FULL_S, ...ends) + 0.4) * 1000;
+            }
+            this.t_leave = setTimeout(() => { this.leaving = true; }, total - FADE_MS);
+            this.t_done = setTimeout(() => this.$emit('done'), total);
         },
         beforeUnmount() {
             clearTimeout(this.t_leave);
             clearTimeout(this.t_done);
         },
         methods: {
-            particle(kind, s, c, dur, spin) {
+            particle(kind, s, c, base_dur, spin) {
+                const delay = rand(0, 5.5);
+                // the moment this one lands for the last time, spread evenly over
+                // the wind-down (FULL_S … TAPER_S) so the density drops smoothly;
+                // the fall speed is nudged so n whole falls end exactly there
+                const end = Math.max(rand(FULL_S, TAPER_S), delay + base_dur * 0.85);
+                const n = Math.max(1, Math.round((end - delay) / base_dur));
+                const dur = (end - delay) / n;
                 return {
-                    kind, s, c, dur, spin,
+                    kind, s, c, dur, spin, delay, n,
                     x: rand(0, 98),
                     y: rand(8, 92),           // still position for reduced motion
                     dx: rand(-70, 70),
-                    delay: rand(0, 5.5),
                     rot: rand(15, 40),
                     spin_dur: rand(2.6, 5.5),
                 };
@@ -198,7 +204,7 @@
         overflow: hidden;
         contain: strict;
         animation: cgs-in .6s ease-out both;
-        transition: opacity 1.4s ease;
+        transition: opacity 1.8s ease;
     }
     .cgs.is-leaving { opacity: 0; }
     .cgs-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
@@ -211,26 +217,12 @@
         transform: translate3d(0, -12vh, 0);
         animation-name: cgs-fall;
         animation-timing-function: linear;
-        animation-iteration-count: infinite;
-        animation-fill-mode: both;
+        animation-fill-mode: both;  /* iteration count is per particle (inline) */
     }
     .cgs-p__in { display: block; overflow: visible; }
     .cgs-p__in--sway   { animation: cgs-sway ease-in-out infinite alternate; }
     .cgs-p__in--spin   { animation: cgs-spin linear infinite; }
     .cgs-p__in--tumble { animation: cgs-sway ease-in-out infinite alternate; }
-
-    /* New Year garland */
-    .cgs-garland {
-        position: absolute;
-        top: var(--cg-nav-h, 56px);
-        left: -8px;
-        display: flex;
-        white-space: nowrap;
-        animation: cgs-drop .9s cubic-bezier(.3, 1.4, .5, 1) both;
-    }
-    .cgs-swag { flex: none; overflow: visible; display: block; }
-    .cgs-bulb { animation: cgs-twinkle 1.85s ease-in-out infinite alternate; }
-    .cgs-glow { opacity: .25; animation: cgs-glow 1.85s ease-in-out infinite alternate; }
 
     /* Halloween bats */
     .cgs-bat {
@@ -269,9 +261,6 @@
     @keyframes cgs-fall   { from { transform: translate3d(0, -12vh, 0); } to { transform: translate3d(var(--dx), 112vh, 0); } }
     @keyframes cgs-sway   { from { transform: rotate(calc(var(--rot) * -1)); } to { transform: rotate(var(--rot)); } }
     @keyframes cgs-spin   { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-    @keyframes cgs-drop   { from { transform: translateY(-60px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-    @keyframes cgs-twinkle { from { opacity: 1; } to { opacity: .35; } }
-    @keyframes cgs-glow   { from { opacity: .35; } to { opacity: 0; } }
     @keyframes cgs-fly     { from { transform: translate3d(-15vw, 0, 0); } to { transform: translate3d(112vw, var(--dy), 0); } }
     @keyframes cgs-fly-rtl { from { transform: translate3d(112vw, 0, 0) scaleX(-1); } to { transform: translate3d(-15vw, var(--dy), 0) scaleX(-1); } }
     @keyframes cgs-bob    { from { transform: translateY(-8px); } to { transform: translateY(8px); } }
