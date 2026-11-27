@@ -61,6 +61,7 @@
                 v-if="selected_region"
                 :title="selected_region.name"
                 :description="selected_region.text"
+                :region="selected_region"
             />
 
             <!-- View Controls -->
@@ -119,6 +120,7 @@
                         <region-list-header
                             :title="group.name"
                             :description="group.text"
+                            :region="group"
                         />
                         <div class="article_card_container" :class="{'list-view': viewMode === 'list'}">
                             <template v-if="viewMode === 'grid'">
@@ -243,6 +245,7 @@
                     id: region.id,
                     name: region.name,
                     text: region.text,
+                    map: region.map,
                     ices: this.ices.filter(ice => (ice.global_data.outdoor_region || []).some(r => r.id === region.id)),
                 }))
                 const without_region = this.ices.filter(ice => !(ice.global_data.outdoor_region || []).length)
