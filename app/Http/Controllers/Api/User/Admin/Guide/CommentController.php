@@ -174,7 +174,7 @@ class CommentController extends Controller
     {
         $auth = PermissionService::authorize('comment', 'show');
         if ($auth) return $auth;
-        return Article_comment_complaint::get();
+        return Article_comment_complaint::latest('id')->get();
     }
 
     public function make_decision(Request $request)

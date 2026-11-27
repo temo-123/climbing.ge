@@ -22,7 +22,7 @@ class RoutesReitingController extends Controller
         // return Sport_route_review::get();
 
         if(Sport_route_review::count() > 0){
-            $all_reviews = Sport_route_review::get();
+            $all_reviews = Sport_route_review::latest('id')->get();   // newest first
 
             $reviews = [];
             foreach ($all_reviews as $review) {
@@ -39,7 +39,7 @@ class RoutesReitingController extends Controller
 
     public function get_all_route_reviews(Request $request) {
         if ($auth = PermissionService::authorize('routes_rewiew', 'show')) return $auth;
-        $rews = Sport_route_review::where('route_id', '=', $request->route_id)->get();
+        $rews = Sport_route_review::where('route_id', '=', $request->route_id)->latest('id')->get();
         foreach ($rews as $rew) {
             $rew -> user;
         }
@@ -52,7 +52,7 @@ class RoutesReitingController extends Controller
         // return $user->sport_route_reviews;
 
         if($user->sport_route_reviews->count() > 0){
-            $all_user_reviews = $user->sport_route_reviews;
+            $all_user_reviews = $user->sport_route_reviews()->latest('id')->get();
 
             $reviews = [];
             foreach ($all_user_reviews as $review) {

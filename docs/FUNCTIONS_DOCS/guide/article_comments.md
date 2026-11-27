@@ -55,3 +55,12 @@ One white card for writing, then the thread. Nothing blocks with `alert()`: erro
 **Schema** (`2026_11_27_190000_fix_article_comment_structure`): `article_comment_user.comment_id` FK is now `ON DELETE CASCADE` (it was `NO ACTION`, so a registered author's self-delete / bulk delete failed with a 500), `article_comment_answers.answer_id` is unique (a reply has one parent), and `article_comments.created_at` is indexed for the dashboard counts.
 
 Tests: `tests/Feature/ArticleCommentAnswerTest.php`.
+
+## List order: newest first (Nov 27 2026)
+
+Every comment, review, feedback and complaint list comes back newest first (`latest('id')` on the server; the dashboard data table and the public lists keep the server order):
+- Article comments: dashboard all / my comments, the article page, comment complaints.
+- Product feedbacks: dashboard all / my feedbacks, the product page (public and admin), feedback complaints. These used to have no order at all.
+- Sport route reviews and MTP reviews: all, per route / MTP, my reviews (public and admin controllers).
+
+Replies under a comment are not reordered.

@@ -47,7 +47,7 @@ class MtpReitingController extends Controller
 
     public function get_all_mtp_reviews_admin()
     {
-        return Mtp_review::with(['mtp', 'user'])->get()->map(function ($r) {
+        return Mtp_review::with(['mtp', 'user'])->latest('id')->get()->map(function ($r) {
             return ['review' => $r, 'mtp' => $r->mtp, 'user' => $r->user];
         });
     }

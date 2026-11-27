@@ -24,7 +24,7 @@ class ProductFeedbackController extends Controller
     {
         $user = auth()->user();
         $feedbacks = [];
-        foreach ($user->product_feedbacks ?? [] as $feedback) {
+        foreach ($user->product_feedbacks()->latest('product_feedbacks.id')->get() as $feedback) {
             $feedbacks[] = [
                 'feedback'       => $feedback,
                 'locale_product' => $feedback->product->us_product,
@@ -38,7 +38,7 @@ class ProductFeedbackController extends Controller
     {
         if ($auth = PermissionService::authorize('product_feedback', 'show')) return $auth;
         if (Product_feedback::count() > 0) {
-            $all_feedbacks = Product_feedback::get();
+            $all_feedbacks = Product_feedback::latest('id')->get();   // newest first
             $feedbacks = [];
             foreach ($all_feedbacks as $feedback) {
                 array_push($feedbacks, [
@@ -59,7 +59,7 @@ class ProductFeedbackController extends Controller
 
     public function get_product_feedbacks($product_id)
     {
-        $feedbacks = Product_feedback::where('product_id', $product_id)->get();
+        $feedbacks = Product_feedback::where('product_id', $product_id)->latest('id')->get();
         foreach ($feedbacks as $f) { $f->user; }
         return $feedbacks;
     }
@@ -174,7 +174,7 @@ class ProductFeedbackController extends Controller
     {
         if ($auth = PermissionService::authorize('product_feedback', 'show')) return $auth;
         
-        return Product_feedback_complaint::get();
+        return Product_feedback_complaint::latest('id')->get();
     }
 
     public function make_decision(Request $request)

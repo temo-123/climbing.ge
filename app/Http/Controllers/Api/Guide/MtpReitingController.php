@@ -14,6 +14,7 @@ class MtpReitingController extends Controller
     {
         $reviews = Mtp_review::where('mtp_id', $mtp_id)
             ->tap(fn ($q) => UserBlockService::exclude_blocked($q))   // blocked climbers (user_blocks.md)
+            ->latest('id')   // newest first
             ->get();
         foreach ($reviews as $review) {
             $review->setRelation('user', $review->user()->select(['users.id', 'users.name', 'users.surname', 'users.image'])->first());
@@ -23,7 +24,7 @@ class MtpReitingController extends Controller
 
     public function get_user_mtp_reviews()
     {
-        return Mtp_review::where('user_id', auth('sanctum')->id())->with('mtp')->get()->map(function ($r) {
+        return Mtp_review::where('user_id', auth('sanctum')->id())->with('mtp')->latest('id')->get()->map(function ($r) {
             return ['review' => $r, 'mtp' => $r->mtp];
         });
     }

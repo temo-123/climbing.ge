@@ -114,14 +114,21 @@ class MailCheckController extends Controller
             $result = $messages->map(function ($message) {
                 $from = $message->getFrom();
                 $firstFrom = $from ? $from->first() : null;
+                $date = $message->getDate() ? (string) $message->getDate() : null;
                 return [
                     'id'      => $message->getUid(),
                     'subject' => (string) $message->getSubject(),
                     'from'    => $firstFrom ? ($firstFrom->personal ?: $firstFrom->mail) : '',
-                    'date'    => $message->getDate() ? (string) $message->getDate() : null,
+                    'date'    => $date,
                     'seen'    => $message->getFlags()->has('seen'),
+                    '_ts'     => $date ? (strtotime($date) ?: 0) : 0,
                 ];
-            })->values();
+            })
+            // newest first: setFetchOrderDesc() picks the newest 20, but the collection
+            // isn't guaranteed to come back in that order. Date, then UID (arrival order).
+            ->sort(fn ($a, $b) => [$b['_ts'], (int) $b['id']] <=> [$a['_ts'], (int) $a['id']])
+            ->map(function ($row) { unset($row['_ts']); return $row; })
+            ->values();
 
             $client->disconnect();
 

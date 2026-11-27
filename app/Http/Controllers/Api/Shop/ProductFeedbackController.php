@@ -21,7 +21,7 @@ class ProductFeedbackController extends Controller
     public function get_all_feedbacks()
     {
         if(Product_feedback::count() > 0){
-            $all_feedbacks = Product_feedback::get();
+            $all_feedbacks = Product_feedback::latest('id')->get();   // newest first
             
             $feedbacks = [];
             foreach ($all_feedbacks as $feedback) {
@@ -44,7 +44,7 @@ class ProductFeedbackController extends Controller
             $user = auth()->user();
             
             if($user->product_feedbacks != null){
-                $user_feedbacks = $user->product_feedbacks;
+                $user_feedbacks = $user->product_feedbacks()->latest('product_feedbacks.id')->get();
                 $feedbacks = [];
                 foreach ($user_feedbacks as $feedback) {
                     
@@ -62,7 +62,7 @@ class ProductFeedbackController extends Controller
 
     public function get_product_feedbacks(Request $request)
     {
-        $feedbacks = Product_feedback::where("product_id", '=', $request->product_id)->where("deleted_reason", '=', null)->where("published", '=', 1)->latest()->get();
+        $feedbacks = Product_feedback::where("product_id", '=', $request->product_id)->where("deleted_reason", '=', null)->where("published", '=', 1)->latest('id')->get();
         $feedback_array = [];
 
         foreach ($feedbacks as $feedback) {

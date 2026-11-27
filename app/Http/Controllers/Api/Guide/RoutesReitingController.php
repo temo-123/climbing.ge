@@ -22,7 +22,7 @@ class RoutesReitingController extends Controller
         if ($auth = PermissionService::authorize('comment', 'show')) return $auth;
 
         if(Sport_route_review::count() > 0){
-            $all_reviews = Sport_route_review::get();
+            $all_reviews = Sport_route_review::latest('id')->get();   // newest first
 
             $reviews = [];
             foreach ($all_reviews as $review) {
@@ -46,6 +46,7 @@ class RoutesReitingController extends Controller
     public function get_all_route_reviews(Request $request) {
         $rews = Sport_route_review::where('route_id', '=', $request->route_id)
             ->tap(fn ($q) => UserBlockService::exclude_blocked($q))   // blocked climbers (user_blocks.md)
+            ->latest('id')   // newest first
             ->get();
         foreach ($rews as $rew) {
             $rew->setRelation('user', $rew->user()->select(['users.id', 'users.name', 'users.surname', 'users.image'])->first());
@@ -59,7 +60,7 @@ class RoutesReitingController extends Controller
 
         // always a JSON array — with no reviews this used to answer an empty text/html body
         $reviews = [];
-        foreach ($user->sport_route_reviews as $review) {
+        foreach ($user->sport_route_reviews()->latest('id')->get() as $review) {
             array_push($reviews, [
                 'review' => $review,
                 'route' => $review->route,
