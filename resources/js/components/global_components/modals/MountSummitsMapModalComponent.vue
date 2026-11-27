@@ -38,7 +38,7 @@
 
             <div class="mount-map-osm" v-if="hasOsmData && (!map || activeTab === 'osm')">
                 <l-map
-                    style="width: 100%; height: 500px; border-radius: 8px;"
+                    style="width: 100%; height: min(500px, 65vh); min-height: 260px; border-radius: 8px;"
                     :zoom="mapZoom"
                     :center="mapCenter"
                     :use-global-leaflet="false"
@@ -211,14 +211,20 @@
 
     .mount-map-content {
         width: 100%;
-        min-height: 400px;
     }
 
-    .mount-map-content :deep(iframe),
+    /* fills the modal on any screen: 70% of the viewport height (not a fixed 600px) */
+    .mount-map-content :deep(iframe) {
+        display: block;
+        width: 100% !important;
+        height: 70vh !important;
+        min-height: 320px;
+        aspect-ratio: auto;
+        border: none;
+    }
     .mount-map-content :deep(img) {
         width: 100%;
-        height: 600px;
-        border: none;
+        height: auto;
     }
 
     .mount-map-summits {

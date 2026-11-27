@@ -75,20 +75,20 @@
                                         <td>{{ site_info && site_info.number ? site_info.number : '' }}</td>
                                     </tr>
 
-                                    <tr>
-                                        <td>{{ $t('admin.site_info.map_row') }}</td>
+                                    <!-- map = Georgia-wide climbing sectors / regions map; *_map = each service's About us map.
+                                         Small preview here, "Open bigger" shows it in a modal. -->
+                                    <tr v-for="m in map_fields" :key="m">
+                                        <td>{{ m === 'map' ? $t('admin.site_info.map_row') : $t('admin.site_info.service_maps.' + m) }}</td>
                                         <td>|</td>
                                         <td>
-                                            <span v-html="site_info && site_info.map ? site_info.map : ''"></span>
-                                        </td>
-                                    </tr>
-
-                                    <tr>
-                                        <td>{{ $t('admin.site_info.ad_block_row') }}</td>
-                                        <td>|</td>
-                                        <td class="long_text_cell">
-                                            <div :class="{ 'long_text_collapsed': is_long_text(site_info && site_info.ad ? site_info.ad : '') && !expanded_texts['global_ad'] }" v-html="site_info && site_info.ad ? site_info.ad : ''"></div>
-                                            <button v-if="is_long_text(site_info && site_info.ad ? site_info.ad : '')" type="button" class="btn btn-link btn-sm p-0" @click="toggle_text('global_ad')">{{ expanded_texts['global_ad'] ? $t('admin.site_info.show_less') : $t('admin.site_info.show_more') }}</button>
+                                            <div v-if="has_map(site_info && site_info[m])" class="site_info_map">
+                                                <div class="site_info_map__frame" v-html="site_info[m]"></div>
+                                                <button type="button" class="btn btn-sm btn-outline-primary site_info_map__open" @click="open_map(m)">
+                                                    <i class="fa fa-expand" aria-hidden="true"></i> {{ $t('admin.site_info.open_map_bigger') }}
+                                                </button>
+                                            </div>
+                                            <span v-else-if="site_info && site_info[m]" class="text-muted small">{{ site_info[m] }}</span>
+                                            <span v-else class="text-muted small">—</span>
                                         </td>
                                     </tr>
                                 </tbody>
@@ -310,6 +310,17 @@
 
             @update="get_general_info"
         />
+
+        <!-- one map, big -->
+        <StackModal
+            v-model="map_modal_open"
+            :title="map_modal_field === 'map' ? $t('admin.site_info.map_row') : (map_modal_field ? $t('admin.site_info.service_maps.' + map_modal_field) : '')"
+            :size="'xxxl'"
+            :save-button="false"
+            @close="map_modal_open = false"
+        >
+            <div class="site_info_map_big" v-if="map_modal_field && site_info" v-html="site_info[map_modal_field]"></div>
+        </StackModal>
         
     </div>
 </template>
@@ -371,6 +382,10 @@ components: {
                 showAddLinkModal: false,
 
                 expanded_texts: {},
+                // Site::SERVICE_MAPS + the Georgia-wide map
+                map_fields: ['map', 'guide_map', 'shop_map', 'blog_map', 'summit_map', 'films_map'],
+                map_modal_open: false,
+                map_modal_field: null,
 
                 action_tab: 1
             }
@@ -392,6 +407,14 @@ components: {
             }
         },
         methods: {
+            // embeds are tag-only (<iframe>), so check for the element, not for text
+            has_map(value) {
+                return !!value && /<(iframe|img)\b/i.test(String(value))
+            },
+            open_map(field) {
+                this.map_modal_field = field
+                this.map_modal_open = true
+            },
             _getStorageKey(){
                 return `tab_num_${this.$route.name}`;
             },
@@ -558,6 +581,13 @@ components: {
 </script>
 
 <style scoped>
+    /* small preview of a service map embed */
+    .site_info_map { display: flex; align-items: flex-end; gap: .75rem; flex-wrap: wrap; }
+    .site_info_map__frame { width: 220px; height: 130px; overflow: hidden; border: 1px solid var(--cg-line); border-radius: 8px; background: var(--cg-chalk-2); }
+    /* preview only — the frame is too small to use, so clicks go to "Open bigger" */
+    .site_info_map__frame :deep(iframe) { display: block; width: 100% !important; height: 100% !important; border: 0; pointer-events: none; }
+    .site_info_map_big :deep(iframe) { display: block; width: 100% !important; height: 70vh !important; min-height: 400px; border: 0; border-radius: 8px; }
+
     .long_text_cell {
         max-width: 700px;
         overflow-wrap: anywhere;

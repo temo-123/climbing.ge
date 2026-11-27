@@ -183,7 +183,7 @@
                 })
             },
             remember(a){
-                if (a && a.global_data && a.locale_data) remember_viewed({ category: 'mount_route', url_title: a.global_data.url_title, title: a.locale_data.title, image: a.image })
+                if (a && a.global_data && a.locale_data) remember_viewed({ category: 'mount_route', url_title: a.global_data.url_title, title: a.locale_data.title, image: a.global_data.image })
             },
             get_mount_masiv(){
                 axios 

@@ -275,7 +275,7 @@
     .tv__stats div { padding: .5rem .7rem; border-radius: var(--cg-r); background: var(--cg-chalk); }
     .tv__stats dt { color: var(--cg-muted); font-size: .72rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
     .tv__stats dd { margin: 0; color: var(--cg-ink); font-weight: 800; font-size: 1.05rem; }
-    .tv__map { height: 320px; margin-bottom: .5rem; border-radius: var(--cg-r); overflow: hidden; }
+    .tv__map { height: min(320px, 50vh); min-height: 220px; margin-bottom: .5rem; border-radius: var(--cg-r); overflow: hidden; }
     .tv__hint { color: var(--cg-stone); font-size: .82rem; }
     .tv__h { margin: 0 0 .6rem; font-size: 1rem !important; font-weight: 800; }
     .tv__sources { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }

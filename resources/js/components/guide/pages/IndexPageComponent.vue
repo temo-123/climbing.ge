@@ -22,9 +22,8 @@
             
             <h3 class="article_list_short_description"> {{this.$siteData.data.topo_description}} </h3>
 
-            <div :style='"margin-bottom: 7%"'>
-                <span v-html="this.$globalSiteData.data.map"></span>
-            </div>
+            <!-- Georgia-wide climbing map (site global data); sized by the global adaptive map rule -->
+            <div class="cg-index-map" v-html="this.$globalSiteData.data.map"></div>
         </div>
 
         <div class="h-recent-work" v-if="lastNews != [] && lastNews.length != 0">

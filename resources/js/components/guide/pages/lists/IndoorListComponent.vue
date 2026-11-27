@@ -58,6 +58,7 @@
                 v-if="selected_region"
                 :title="selected_region.name"
                 :description="selected_region.text"
+                :region="selected_region"
             />
 
             <listSearchBar v-model="search" :count="search.trim() ? filtered_indoors.length : null" :placeholder="$t('guide.list_search.indoor')" />
@@ -71,6 +72,7 @@
                         <region-list-header
                             :title="group.name"
                             :description="group.text"
+                            :region="group"
                         />
                         <indoorCard
                             v-for="indoor in group.indoors"
@@ -170,6 +172,7 @@
                     id: region.id,
                     name: region.name,
                     text: region.text,
+                    map: region.map,
                     indoors: this.filtered_indoors.filter(indoor => (indoor.global_data.outdoor_region || []).some(r => r.id === region.id)),
                 }))
                 const without_region = this.filtered_indoors.filter(indoor => !(indoor.global_data.outdoor_region || []).length)

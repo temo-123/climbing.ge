@@ -308,6 +308,10 @@ Small, reusable pieces that make pages easier to use. Prefer reusing these over 
 | Account defaults | `services/preferences.js` | applies the user's saved language, grade systems and animations once per device after login — see [USER_PAGE.md](../USER_PAGE.md#preferences--welcome-questions). |
 | Skeletons | component-local `cg-shimmer` keyframes | new async blocks (conditions, partners, crag picker) show shimmering placeholders instead of spinners; stop the animation under `prefers-reduced-motion`. |
 
+### Maps (adaptive)
+
+Every pasted map embed (`iframe[src*="google.com/maps"]` / `openstreetmap.org`: articles, events, regions, mountains, the Georgia map on the guide home, service maps, admin) is sized by **one global rule** in `resources/sass/components/_content.scss`: full width of its box, height from an aspect ratio (16:9 desktop, 4:3 under 768px, 1:1 under 576px). The embed's own `width` / `height` attributes are overridden. Don't give a map a fixed pixel height. If a box needs a set size (modals use `70vh`, small admin previews fill their frame), set it with a scoped `:deep(iframe)` rule, which is more specific and wins. Leaflet maps need an explicit height: use `min(<px>, <n>vh)` with a `min-height` so they never fill a phone screen.
+
 ### Performance rules
 
 Measured production build (gzip, 2026-10-25): `app.css` ≈ 53 KB, `app.js` ≈ 342 KB (1.3 MB minified; mostly Vue, vue-i18n with both locale files, axios, the six subdomain shells). Lazy chunks total ≈ 7.9 MB on disk. Keep it that way:

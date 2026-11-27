@@ -14,6 +14,8 @@
                             <h3>{{ $t('shop.seller.seller_contact') }}</h3>
                             <p v-if="this.$globalSiteData.data.email">{{ $t('shop.seller.email') }} - {{ this.$globalSiteData.data.email }}</p>
                             <p v-if="this.$globalSiteData.data.number">{{ $t('common.phone_number') }} - {{ this.$globalSiteData.data.number }}</p>
+
+                            <serviceMap service="shop" />
                             
                         </div>
                     </div>
@@ -39,10 +41,12 @@
     import servicesListComponent from '../../global_components/ServicesListComponent.vue'
     import messageComponent from '../../global_components/MessageComponent.vue'
     import legalLinks from '../../global_components/LegalLinksComponent.vue'
+    import serviceMap from '../../global_components/ServiceMapComponent.vue'
     
     import metaData from '../items/MetaDataComponent'
     export default {
         components: {
+            serviceMap,
             legalLinks,
             metaData,
             messageComponent,

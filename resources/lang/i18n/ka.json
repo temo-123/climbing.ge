@@ -1761,8 +1761,7 @@
             "value_name_col": "მნიშვნელობის სახელი",
             "data_col": "მონაცემები",
             "phone_row": "ტელეფონი",
-            "map_row": "რუკა",
-            "ad_block_row": "სარეკლამო ბლოკი",
+            "map_row": "საქართველოს ცოცვის რუკა (ყველა სექტორი / რეგიონი)",
             "social_networks_title": "სოციალური ქსელები",
             "add_social_link": "სოციალური ბმულის დამატება",
             "updating_ellipsis": "განახლდება...",
@@ -1804,7 +1803,17 @@
             "keyword_placeholder": "მაგ. guide_app_store, training_play_store",
             "keyword_hint": "მოკლე, უნიკალური საკვანძო სიტყვა, რომლითაც საიტის წინა ნაწილი ეძებს ბმულს. ამჟამად ფუტერი და გვერდი \"ჩემი ვარჯიშები\" ეძებენ: guide_app_store, guide_play_store, training_app_store, training_play_store.",
             "link_placeholder": "https://...",
-            "no_apps_links": "აპლიკაციის ბმულები ჯერ არ დამატებულა."
+            "no_apps_links": "აპლიკაციის ბმულები ჯერ არ დამატებულა.",
+            "service_maps": {
+                "guide_map": "გიდბუქის რუკა",
+                "shop_map": "მაღაზიის რუკა",
+                "blog_map": "ბლოგის რუკა",
+                "summit_map": "სამიტის რუკა",
+                "films_map": "ფილმების რუკა"
+            },
+            "service_map_hint": "ჩასვით რუკის ჩასაშენებელი კოდი (<iframe src=\"https://...\">). გამოჩნდება ამ სერვისის „ჩვენ შესახებ\" გვერდზე. ცარიელი — არ გამოჩნდება.",
+            "open_map_bigger": "გადიდება",
+            "general_map_hint": "ჩასვით რუკის ჩასაშენებელი კოდი (<iframe src=\"https://...\">) — რუკა საქართველოს ყველა ცოცვის სექტორითა და რეგიონით."
         },
         "comments": {
             "guidebook_comments_table": "გიდის კომენტარები",
@@ -6744,7 +6753,8 @@
         "map": {
             "coming_soon": "ინტერაქტიური რუქა მალე გამოჩნდება.",
             "summits_on_map": "მწვერვალი რუქაზე",
-            "view": "მწვერვალის ნახვა"
+            "view": "მწვერვალის ნახვა",
+            "index_title": "ყველა მწვერვალი რუკაზე"
         },
         "my_ascents": {
             "login_required": "ასვლების ისტორიის სანახავად გთხოვთ შეხვიდეთ სისტემაში.",
@@ -6888,7 +6898,8 @@
         "link_copied": "ბმული დაკოპირდა!",
         "link_copy_failed": "ბმულის დაკოპირება ვერ მოხერხდა.",
         "yes": "კი",
-        "no": "არა"
+        "no": "არა",
+        "service_map_title": "ჩვენ რუკაზე"
     },
     "head_slider": {
         "guide_images": "გიდის სლაიდერი",

@@ -146,31 +146,9 @@ Static informational page. Three feature blocks: Explore Summits, QR Registratio
 
 ### `SummitMapPage.vue`
 
-Placeholder page — map implementation pending.
+All published summits on one OpenStreetMap map, via the shared `items/SummitsMapComponent.vue` (props: `summits`, `show_count`). The same map sits at the **bottom of the summit home page** (`IndexPage.vue`, "All summits on the map" / `summit.map.index_title`, reusing the page's `summit/list` data, so there's no extra request).
 
----
-
-## Backend API — Public
-
-**File:** `routes/api/summit_public_routes.php`  
-**Controller:** `App\Http\Controllers\Api\Summit\SummitPublicController`  
-**Prefix:** `/api/summit`
-
-There is **no `region` concept anywhere in this feature** despite what older revisions of this doc claimed — summits group under `mounts` (`Summit::mount_id` → `App\Models\Guide\Mount`, the same mountaineering-groups model used by the guide subdomain's mount-route articles), not a separate `Region` model. `region()`/`mount_route_id` don't exist on the `Summit` model at all.
-
-| Method | Path | Controller method | Description |
-|---|---|---|---|
-| GET | `/list` | `index` | Published (`published=1`) summits, alphabetical, minimal fields (see below) |
-| GET | `/find/{id}` | `find` | Resolves one summit's `url_title` (+ `id`) from its numeric id — `whereIn('published', [1, 2])`, same reachability rule as `show()`. Exists solely for `MakeSummitAscentPage.vue`'s QR-scan redirect, so it doesn't have to download the whole `/list` to find one summit. 404s (via `findOrFail`) if the id doesn't exist or isn't reachable. |
-| GET | `/list_by_mount/{lang}` | `list_by_mount` | Published summits grouped by their `Mount`, each group carrying the mount's localized title/description/map — used to render the summit list nested under mountain sections; `{lang}` is `ka` or anything else → `us` |
-| GET | `/list_filtered/{mount_id}` | `list_filtered_by_mount` | Published summits belonging to one mount |
-| GET | `/show/{url_title}` | `show` | Single summit. `whereIn('published', [1, 2])` — note **2 also renders**, not just 1 (see note below) |
-| GET | `/routes/{id}` | `get_routes_for_summit` | Guide-route articles linked to this summit via the `summit_mount_routes` pivot |
-| GET | `/ascents/{url_title}` | `get_ascents` | Public ascent list for a summit (no email) |
-| POST | `/ascent/{summit_id}` | `submit_ascent` | Submit a new ascent — works for both guests and logged-in users |
-| GET | `/my_ascents` | `my_ascents` | **Requires `auth:sanctum`.** The current user's own ascents across all summits — a *different*, separately-implemented endpoint from the "User Ascent Management" one further down (`get_user_ascents/get_all_my_ascents`); the two return different shapes and live in different controllers (`Api\Summit\SummitPublicController` vs `Api\User\SummitController`). Neither is a duplicate route registration — both exist and both work — but a developer adding a "my ascents" UI should be aware there are two independent implementations to pick from. |
-
-**`published` is an integer with 3 states** (`0`/`1`/`2`), not a boolean. `list()`/`list_by_mount()`/`list_filtered_by_mount()` only show `published=1`. `show()` and `get_ascents()` additionally allow `published=2` (a summit reachable by direct/QR-code URL — e.g. shared for review or via a physical QR plate already installed — without appearing in the public list yet). There is no comment in the code spelling out what `2` semantically means beyond "renders on `show()`/`get_ascents()` but not `list()`" — treat it as "unlisted but directly reachable."
+`SummitsMapComponent`: Leaflet + OSM tiles. One marker per summit with valid coordinates (missing, empty or out-of-range `latitude` / `longitude` are skipped). Each marker has a tooltip (title · height) and a popup with the summit card. The view fits all markers (`fitBounds`, max zoom 11; one summit → zoom 11; none → Georgia, zoom 7). Mouse-wheel zoom is off so the page scrolls past it. Height `min(560px, 70vh)`, at least 300px.
 
 ### Response: `GET /api/summit/list` (and `list_by_mount` / `list_filtered_by_mount`, same per-summit shape)
 

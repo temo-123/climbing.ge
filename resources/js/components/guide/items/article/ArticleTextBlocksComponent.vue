@@ -128,8 +128,11 @@
             has_best_time() {
                 return this.has_block(this.locale.best_time, this.general.best_time)
             },
+            // a map is usually just an <iframe> embed — has_text() strips tags and
+            // would call it empty, so an embedded element counts on its own
             has_map() {
-                return this.has_text(this.article_prop.global_data.map)
+                const map = this.article_prop.global_data && this.article_prop.global_data.map
+                return this.has_text(map) || /<(iframe|img|embed|object|video)\b/i.test(String(map || ''))
             },
             no_price_info() {
                 return this.article_prop.global_data.category == 'indoor' && this.article_prop.global_data.price_status === 'no_info'
@@ -179,6 +182,7 @@
     .article_map iframe {
         max-width: 100%;
     }
+    /* size: the global adaptive map rule (sass/components/_content.scss) */
     .article_map iframe {
         border: 0;
         border-radius: 10px;

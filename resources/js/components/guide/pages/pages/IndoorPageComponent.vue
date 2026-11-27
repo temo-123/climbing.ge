@@ -79,7 +79,7 @@
                     this.indoors = response.data
                     this.get_hours()
                     if (response.data && response.data.global_data && response.data.locale_data) {
-                        remember_viewed({ category: 'indoor', url_title: response.data.global_data.url_title, title: response.data.locale_data.title, image: response.data.image })
+                        remember_viewed({ category: 'indoor', url_title: response.data.global_data.url_title, title: response.data.locale_data.title, image: response.data.global_data.image })
                     }
 
                     // Not rendered for coming soon gyms

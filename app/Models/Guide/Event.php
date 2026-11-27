@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class Event extends Model
 {
+    // map_info for the mobile app (parsed `map` embed) — docs/FUNCTIONS_DOCS/guide/map_info.md
+    use \App\Models\Concerns\HasMapInfo;
+
     // old URL keeps working (301) when url_title changes — see RecordsSlugRedirects
     use \App\Models\Concerns\RecordsSlugRedirects;
 

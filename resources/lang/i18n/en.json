@@ -1761,8 +1761,7 @@
             "value_name_col": "Value name",
             "data_col": "Data",
             "phone_row": "Phone",
-            "map_row": "Map",
-            "ad_block_row": "AD block",
+            "map_row": "Georgia climbing map (all sectors / regions)",
             "social_networks_title": "Social networks",
             "add_social_link": "Add Social link",
             "updating_ellipsis": "Updating...",
@@ -1804,7 +1803,17 @@
             "keyword_placeholder": "e.g. guide_app_store, training_play_store",
             "keyword_hint": "A short, unique keyword the frontend looks the link up by. The footer and My Trainings page currently look for: guide_app_store, guide_play_store, training_app_store, training_play_store.",
             "link_placeholder": "https://...",
-            "no_apps_links": "No app links added yet."
+            "no_apps_links": "No app links added yet.",
+            "service_maps": {
+                "guide_map": "Guidebook map",
+                "shop_map": "Shop map",
+                "blog_map": "Blog map",
+                "summit_map": "Summit map",
+                "films_map": "Films map"
+            },
+            "service_map_hint": "Paste the map embed code (<iframe src=\"https://...\">). Shown on this service's About us page. Leave empty to hide it.",
+            "open_map_bigger": "Open bigger",
+            "general_map_hint": "Paste the map embed code (<iframe src=\"https://...\">) of the map with all climbing sectors and regions in Georgia."
         },
         "comments": {
             "guidebook_comments_table": "Guidebook comments",
@@ -5290,7 +5299,8 @@
         "map": {
             "coming_soon": "Interactive map coming soon.",
             "summits_on_map": "summits shown",
-            "view": "View Summit"
+            "view": "View Summit",
+            "index_title": "All summits on the map"
         },
         "my_ascents": {
             "login_required": "Please log in to view your ascent history.",
@@ -6888,7 +6898,8 @@
         "link_copied": "Link copied to clipboard!",
         "link_copy_failed": "Could not copy link.",
         "yes": "Yes",
-        "no": "No"
+        "no": "No",
+        "service_map_title": "Find us on the map"
     },
     "head_slider": {
         "guide_images": "Guide header images",

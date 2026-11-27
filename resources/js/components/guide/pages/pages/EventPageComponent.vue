@@ -187,7 +187,7 @@
     .cg-ev-hero__done { font-weight: 800; padding: .55rem 1rem; border-radius: 2rem; background: rgba(255, 255, 255, .18); }
     .cg-ev-body { font-size: 1.02rem; line-height: 1.65; }
     .cg-ev-section { margin-top: 2rem; }
-    .cg-ev-map :deep(iframe) { width: 100%; min-height: 320px; border: 0; border-radius: var(--cg-r-lg); }
+    .cg-ev-map :deep(iframe) { display: block; width: 100% !important; height: auto !important; border: 0; border-radius: var(--cg-r-lg); }
     .cg-ev-glance { position: sticky; top: calc(var(--cg-nav-h, 64px) + 1rem); padding: 1.1rem; background: #fff; border: 1px solid var(--cg-line); border-top: 4px solid var(--cg-accent); border-radius: var(--cg-r-lg); box-shadow: var(--cg-shadow-sm); }
     .cg-ev-glance h2 { margin: 0 0 .75rem !important; font-size: 1.2rem !important; }
     .cg-ev-glance dl { margin: 0 0 1rem; }

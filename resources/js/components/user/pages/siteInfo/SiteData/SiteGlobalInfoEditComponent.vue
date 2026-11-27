@@ -32,6 +32,7 @@
                     </div>
                     <globalInfoForm 
                         :global_data_prop=site_global_info
+                        :errors="errors"
                     />
                         <!-- :global_data_prop='site_global_info' -->
                         <!-- :global_data_prop="JSON.stringify(site_global_info)" -->
@@ -56,7 +57,8 @@ export default {
     data(){
         return {
             tab_num: 1,
-            site_global_info: []
+            site_global_info: [],
+            errors: {},
         }
     },
     mounted() {
@@ -73,17 +75,22 @@ export default {
         // },
         
         update(){
+            this.errors = {}
             axios
-            .post('/get_site_data/edit_site_global_data',{
+            .post('/set_site_data/edit_site_global_data',{
                 site_global_info: this.site_global_info
             })
             .then(response => {
-                // this.site_ru_info = response.data
-                this.go_back()
+                this.go_back(true)
             })
-            .catch(
-                error => console.log(error)
-            );
+            .catch(error => {
+                if (error.response && error.response.status === 422 && error.response.data.validation) {
+                    this.errors = error.response.data.validation
+                }
+                else {
+                    console.log(error)
+                }
+            });
         },
        
         get_site_global_data: function(){

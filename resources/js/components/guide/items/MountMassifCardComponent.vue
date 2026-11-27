@@ -437,12 +437,13 @@
 .cg-massif__map-embed :deep(iframe) {
     display: block;
     width: 100% !important;
-    height: 380px !important;
+    height: auto !important;
+    aspect-ratio: 16 / 10;
     border: 0;
     border-radius: var(--cg-r-sm);
 }
 @media (max-width: 575.98px) {
-    .cg-massif__map-embed :deep(iframe) { height: 280px !important; }
+    .cg-massif__map-embed :deep(iframe) { aspect-ratio: 1 / 1; }
 }
 
 /* footer buttons */

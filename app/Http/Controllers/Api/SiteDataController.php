@@ -19,6 +19,7 @@ use App\Models\Guide\Mount;
 use App\Models\Site;
 use App\Models\Locale_site;
 use App\Services\SiteDataService;
+use App\Services\PermissionService;
 
 use App\Models\Guide\Sector;
 use App\Models\Guide\Route;
@@ -51,6 +52,7 @@ use Illuminate\Support\Facades\Validator;
 
 class SiteDataController extends Controller
 {
+    // logged-in only (route middleware); shown on the guide dashboard (guide_task users)
     public function site_data_counts()
     {
         $counts = [];
@@ -127,7 +129,26 @@ class SiteDataController extends Controller
     }
 
     public function edit_site_global_data(Request $request){
-        $data = ['global_data' => $request->site_global_info];
+        $auth = PermissionService::authorize('site_data', 'edit');
+        if ($auth) return $auth;
+
+        $input = (array) $request->input('site_global_info', []);
+        $rules = [
+            'email' => 'nullable|email|max:191',
+            'number' => 'nullable|string|max:191',
+            'map' => 'nullable|string',
+        ];
+        // a service map is a pasted embed (<iframe src="https://...">) or empty
+        foreach (Site::SERVICE_MAPS as $col) {
+            $rules[$col] = ['nullable', 'string', 'max:5000', 'regex:/^\s*<iframe\s[^>]*src="https:\/\/[^"]+"[^>]*>\s*<\/iframe>\s*$/i', 'not_regex:/\s(on\w+|srcdoc)\s*=/i'];
+        }
+        $validator = Validator::make($input, $rules);
+        if ($validator->fails()) {
+            return response()->json(['validation' => $validator->messages()], 422);
+        }
+
+        // only the editable columns (the form posts the whole row incl. id / timestamps)
+        $data = ['global_data' => array_intersect_key($input, $rules)];
         SiteDataService::updateSiteGlobalData($data);
 
         return response()->json(['message' => 'Global site data updated successfully']);
@@ -180,6 +201,9 @@ class SiteDataController extends Controller
      */
     public function add_site_local_data(Request $request)
     {
+        $auth = PermissionService::authorize('site_data', 'edit');
+        if ($auth) return $auth;
+
         $data = $request->data;
         
         // Validate the data
@@ -207,6 +231,9 @@ class SiteDataController extends Controller
      */
     public function edit_site_local_data(Request $request, $id, $language)
     {
+        $auth = PermissionService::authorize('site_data', 'edit');
+        if ($auth) return $auth;
+
         $data = $request->data;
         
         // Validate the data

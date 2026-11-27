@@ -75,7 +75,8 @@ Route::group(['namespace'=>'Api'], function() {
         Route::get('get_site_locale_data_for_site/{leng}', 'get_site_locale_data_for_site');
     });
 
-    Route::controller(SiteDataController::class)->prefix('set_site_data')->group( function() {
+    // admin only — these used to be public (anyone could rewrite the site's contacts / texts)
+    Route::controller(SiteDataController::class)->prefix('set_site_data')->middleware(['auth:sanctum', 'banned'])->group( function() {
         Route::post('/edit_site_global_data', 'edit_site_global_data');
 
         Route::post('/add_site_local_data', 'add_site_local_data');

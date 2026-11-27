@@ -49,11 +49,8 @@
                 v-if="filter_spot != 'All' && selected_region_data?.name"
                 :title="selected_region_data.name"
                 :description="selected_region_data.text"
-            >
-                <template #map-button>
-                    <RegionMapModal v-if="selected_region_data.map" :region="selected_region_data" />
-                </template>
-            </region-list-header>
+                :region="selected_region_data"
+            />
 
             <listSearchBar v-model="search" :count="searching ? search_results.length : null" :placeholder="$t('guide.list_search.outdoor')" />
 
@@ -108,11 +105,8 @@
                                                 <region-list-header
                                                     :title="region.region?.['name'] != 'other' ? region.region?.name : 'Other'"
                                                     :description="region.region?.text"
-                                                >
-                                                    <template #map-button>
-                                                        <RegionMapModal v-if="region.region?.map" :region="region.region" />
-                                                    </template>
-                                                </region-list-header>
+                                                    :region="region.region"
+                                                />
                                             </div>
                                             <div class="col-md-12 cards_block">
                                                 <outdoorCard  
@@ -129,11 +123,8 @@
                                             <region-list-header
                                                 :title="region.region?.['name'] != 'other' ? region.region?.name : 'Other'"
                                                 :description="region.region?.text"
-                                            >
-                                                <template #map-button>
-                                                    <RegionMapModal v-if="region.region?.map" :region="region.region" />
-                                                </template>
-                                            </region-list-header>
+                                                :region="region.region"
+                                            />
                                             <div class="list-view-container">
                                                 <outdoorHorizontalCard
                                                     v-for="outdoor in (region.spots || [])"
@@ -246,7 +237,6 @@
     import routesAutersModal from '../../items/climbing_routes/items/modals/statistic_modals/RoutesAutersListModal.vue'
     import mostPopularRoutesModal from '../../items/climbing_routes/items/modals/statistic_modals/MostPopularRoutesModal.vue'
     import ViewControlsComponent from '../../items/ViewControlsComponent.vue'
-    import RegionMapModal from '../../items/modals/RegionMapModalComponent.vue'
     import RegionListHeader from '../../items/RegionListHeaderComponent.vue'
     import listSearchBar from '../../items/ListSearchBarComponent.vue'
     import { search_items, only_search_changed } from '../../../../services/guide/listSearch.js'
@@ -301,7 +291,6 @@
             routesAutersModal,
             mostPopularRoutesModal,
             ViewControlsComponent,
-            RegionMapModal,
             RegionListHeader
         },
         mounted() {

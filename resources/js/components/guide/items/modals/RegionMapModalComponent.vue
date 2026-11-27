@@ -63,13 +63,19 @@
 
     .region-map-content {
         width: 100%;
-        min-height: 400px;
     }
 
-    .region-map-content :deep(iframe),
+    /* fills the modal on any screen: 70% of the viewport height (not a fixed 600px) */
+    .region-map-content :deep(iframe) {
+        display: block;
+        width: 100% !important;
+        height: 70vh !important;
+        min-height: 320px;
+        aspect-ratio: auto;
+        border: none;
+    }
     .region-map-content :deep(img) {
         width: 100%;
-        height: 600px;
-        border: none;
+        height: auto;
     }
 </style>

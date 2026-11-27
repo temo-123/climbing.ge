@@ -16,6 +16,7 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Indoor gym opening hours (every day / per weekday / status) | [guide/indoor_gym_hours.md](guide/indoor_gym_hours.md) |
 | Climber points & active-climbers list | [guide/climber_points.md](guide/climber_points.md) |
 | Mountaineering route page: mountain massif card | [guide/mount_massif_card.md](guide/mount_massif_card.md) |
+| Map info for the mobile app: `map_info` (place / My Maps / text, roadmap vs satellite, coordinates) parsed from the `map` embed on articles, mounts, events | [guide/map_info.md](guide/map_info.md) |
 | Article right menu: sections built from the page's subtitles, current-section highlight | [guide/article_right_menu.md](guide/article_right_menu.md) |
 | Article pages: Text / Cards view switch | [guide/article_view_switch.md](guide/article_view_switch.md) |
 | Outdoor / ice sectors: Full / Tiles / Table / Tabs views, whole-row route click | [guide/sector_views.md](guide/sector_views.md) |
@@ -34,6 +35,7 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Training app: paid categories (Pro / Elite) — locked trainings, entitlements & tiers, free trial, web checkout (TBC / Keepz), Google Play verify + RTDN webhook (renewals), admin price categories & payments | [training/paid_categories.md](training/paid_categories.md) |
 | Shop online payment: TBC / Keepz gateway switch, checkout payment step, callback & status, stock on failure | [shop/online_payment.md](shop/online_payment.md) |
 | Donations: online payment (TBC / Keepz), bank-transfer tab, guest donations, admin list | [global/donations.md](global/donations.md) |
+| Service maps: one map embed per service (guide / shop / blog / summit / films) in site global data, shown on each About us page; admin-only save | [global/service_maps.md](global/service_maps.md) |
 | Order placement: one service for checkout / manual / legacy orders, stock, buyer linking, test suite | [shop/order_placement.md](shop/order_placement.md) |
 | Shop dashboard order & revenue charts | [shop/order_statistics.md](shop/order_statistics.md) |
 | Gear rental (admin): rental warehouses, gear with prices per period and stock, rentals with renter + ID card photo (upload / camera, private), user link, return / overdue, price list on linked shop services | [shop/gear_rental.md](shop/gear_rental.md) |

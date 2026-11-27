@@ -19,17 +19,18 @@ class RegionController extends Controller
     {
         $data = [];
         if($request -> lang == 'ka'){
-            $regions = Region::select('id', 'ka_name', 'ka_text')->get();
+            $regions = Region::select('id', 'ka_name', 'ka_text', 'map')->get();
 
             foreach ($regions as $region) {
-                array_push($data, ['id'=>$region->id,'name'=>$region->ka_name, 'text'=>$region->ka_text]);
+                // map: the region's embed (indoor / outdoor list "Show map" button)
+                array_push($data, ['id'=>$region->id,'name'=>$region->ka_name, 'text'=>$region->ka_text, 'map'=>$region->map]);
             }
         }
         else{
-            $regions = Region::select('id', 'us_name', 'us_text')->get();
+            $regions = Region::select('id', 'us_name', 'us_text', 'map')->get();
 
             foreach ($regions as $region) {
-                array_push($data, ['id'=>$region->id,'name'=>$region->us_name, 'text'=>$region->us_text]);
+                array_push($data, ['id'=>$region->id,'name'=>$region->us_name, 'text'=>$region->us_text, 'map'=>$region->map]);
             }
         }
 

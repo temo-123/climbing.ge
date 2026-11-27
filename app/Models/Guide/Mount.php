@@ -6,6 +6,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class Mount extends Model
 {
+    // map_info for the mobile app (parsed `map` embed) — docs/FUNCTIONS_DOCS/guide/map_info.md
+    use \App\Models\Concerns\HasMapInfo;
+
     public $table = 'mounts';
 
     // Real PHP property (not an Eloquent attribute) so setting it doesn't get

@@ -2,7 +2,7 @@
 // convenience, nothing breaks when storage is blocked). Article pages call
 // remember_viewed(); RecentlyViewedComponent reads the list.
 const KEY = 'cg_recently_viewed';
-const MAX = 8;
+export const MAX = 8;
 
 // category → [router path prefix, public image folder]
 export const CATEGORY_PATHS = {
@@ -26,6 +26,20 @@ export function remember_viewed({ category, url_title, title, image }) {
     const list = read_viewed().filter(i => !(i.category === category && i.url_title === url_title));
     list.unshift({ category, url_title, title, image: image || null, at: Date.now() });
     try { localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX))); } catch (e) {}
+}
+
+// patch one stored entry (e.g. fill in an image that older versions didn't save)
+export function update_viewed(category, url_title, patch) {
+    const list = read_viewed().map(i => (i.category === category && i.url_title === url_title) ? { ...i, ...patch } : i);
+    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+    return list;
+}
+
+// drop one entry (the article was removed / unpublished)
+export function drop_viewed(category, url_title) {
+    const list = read_viewed().filter(i => !(i.category === category && i.url_title === url_title));
+    try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+    return list;
 }
 
 export function forget_viewed() {

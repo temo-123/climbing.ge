@@ -114,6 +114,16 @@
             </div>
         </div>
 
+        <!-- ── All summits on one map (OpenStreetMap) ── -->
+        <div class="h-recent-work" v-if="!loading && summits.length">
+            <div class="container">
+                <h2 class="index_h2" id="summits_map">{{ $t('summit.map.index_title') }}</h2>
+                <div class="bar"><i class="fa fa-map-marker"></i></div>
+                <h3 class="article_list_short_description">{{ $t('summit.summit_map_description') }}</h3>
+                <summitsMap :summits="summits" />
+            </div>
+        </div>
+
         <!-- ── QR Scanner overlay ── -->
         <div v-if="isScanning" class="qr-scanner-overlay" @click="closeScanner">
             <div class="scanner-container" @click.stop>
@@ -149,9 +159,10 @@ import { Html5QrcodeScanner } from 'html5-qrcode';
 import metaData from '../items/MetaDataComponent.vue';
 import how_summit_works from '../items/how_summit_works.vue'
 import SummitCard from '../items/cards/SummitCardComponent.vue'
+import summitsMap from '../items/SummitsMapComponent.vue'
 
 export default {
-    components: { metaData, how_summit_works, SummitCard },
+    components: { metaData, how_summit_works, SummitCard, summitsMap },
     data() {
         return {
             summits: [],

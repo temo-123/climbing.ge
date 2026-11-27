@@ -28,6 +28,8 @@
             </div>
         </div>
 
+        <div class="container"><serviceMap service="summit" /></div>
+
         <legalLinks />
 
         <messageComponent />
@@ -46,12 +48,14 @@
     import metaData from '../items/MetaDataComponent.vue'
     import messageComponent from '../../global_components/MessageComponent.vue'
     import legalLinks from '../../global_components/LegalLinksComponent.vue'
+    import serviceMap from '../../global_components/ServiceMapComponent.vue'
 
     import how_summit_works from '../items/how_summit_works.vue'
 
     export default {
         name: 'AboutUsPage',
         components: {
+            serviceMap,
             legalLinks,
             metaData, 
             messageComponent,

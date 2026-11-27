@@ -157,7 +157,7 @@
                 category: this.article_prop.global_data.category,
                 url_title: this.article_prop.global_data.url_title,
                 title: this.article_prop.locale_data.title,
-                image: this.article_prop.image,
+                image: this.article_prop.global_data.image,
             })
             
             // Check for sector and route parameters from navigation

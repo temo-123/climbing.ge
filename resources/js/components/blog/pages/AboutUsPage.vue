@@ -16,6 +16,8 @@
       </div>
     </main>
 
+    <div class="container"><serviceMap service="blog" /></div>
+
     <legalLinks />
 
     <messageComponent />
@@ -32,10 +34,12 @@
   import metaData from '../items/MetaDataComponent'
   import messageComponent from '../../global_components/MessageComponent.vue'
   import legalLinks from '../../global_components/LegalLinksComponent.vue'
+  import serviceMap from '../../global_components/ServiceMapComponent.vue'
 
   export default {
     name: 'AboutUsPage',
     components: {
+        serviceMap,
       legalLinks,
       metaData,
       messageComponent,

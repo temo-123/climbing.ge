@@ -23,6 +23,8 @@
                             <p v-if="this.$globalSiteData.data.email">{{ $t('shop.seller.email') }} - {{ this.$globalSiteData.data.email }}</p>
                             <p v-if="this.$globalSiteData.data.number">{{ $t('common.phone_number') }} - {{ this.$globalSiteData.data.number }}</p>
 
+                            <serviceMap service="guide" />
+
                             <hr>
 
                             <h2>{{ $t('guide.donation.support_title') }}</h2>
@@ -73,6 +75,7 @@
     import servicesListComponent from '../../global_components/ServicesListComponent.vue'
     import messageComponent from '../../global_components/MessageComponent'
     import legalLinks from '../../global_components/LegalLinksComponent.vue'
+    import serviceMap from '../../global_components/ServiceMapComponent.vue'
     import metaData from '../items/MetaDataComponent'
     import RoutesAutersModal from '../items/climbing_routes/items/modals/statistic_modals/RoutesAutersListModal.vue'
     
@@ -83,6 +86,7 @@
 
     export default {
         components: {
+            serviceMap,
             legalLinks,
             metaData,
             messageComponent,

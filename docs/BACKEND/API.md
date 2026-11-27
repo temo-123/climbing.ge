@@ -117,6 +117,9 @@ Password must be **RSA-encrypted** by the client using the server's public key.
 | GET | `/api/get_site_data/get_site_global_data` | No | Global site settings |
 | GET | `/api/get_site_data/get_site_locale_data/{lang}` | No | Locale-specific site data |
 | GET | `/api/get_site_data/get_site_locale_data_for_site/{lang}` | No | Site data for frontend use |
+| POST | `/api/set_site_data/edit_site_global_data` | Yes (`site_data` edit) | Email, phone, map, per-service About-us maps (`guide_map` … `films_map`) |
+| POST | `/api/set_site_data/add_site_local_data`, `edit_site_local_data/{id}/{lang}` | Yes (`site_data` edit) | Site texts |
+| GET | `/api/set_site_data/site_data_counts` | Yes | Guide dashboard counts |
 | GET | `/api/get_site_social_links/get_site_social_links` | No | Social media links |
 | POST | `/api/search/suggest` | No | Live search suggest (locale-aware, ≥ 2 chars) |
 | POST | `/api/guide/search` | No | Full guide search with locale + fuzzy support |

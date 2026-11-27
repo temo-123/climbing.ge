@@ -10,7 +10,11 @@ class Site extends Model
 {
     use Notifiable;
 
-    protected $fillable = ['us_info_id', 'ka_info_id', 'email', 'number', 'map', 'ad'];
+    // map = the old general map (left as is); *_map = one embed per service,
+    // shown on that service's About us page
+    const SERVICE_MAPS = ['guide_map', 'shop_map', 'blog_map', 'summit_map', 'films_map'];
+
+    protected $fillable = ['us_info_id', 'ka_info_id', 'email', 'number', 'map', 'guide_map', 'shop_map', 'blog_map', 'summit_map', 'films_map'];
 
     public function getLocaleData($locale)
     {

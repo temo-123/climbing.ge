@@ -126,6 +126,32 @@
 
 .article_loader { display: block; margin-left: auto; margin-right: auto; }
 .article_map { text-align: center; margin: 1.5rem 0; }
+.cg-index-map { margin: 1rem 0 3rem; }
+
+// Every pasted map embed (Google Maps / My Maps — articles, events, regions,
+// mountains, site / service maps, admin) is adaptive: the full width of its box,
+// height from an aspect ratio instead of the embed's fixed width/height
+// attributes (600×450 etc.). Taller on narrow screens so the map stays usable.
+// A component that needs a fixed box (modal, small preview) sets its own
+// :deep(iframe) height — the scoped selector is more specific and wins.
+iframe[src*="google.com/maps"],
+iframe[src*="openstreetmap.org"] {
+    display: block;
+    width: 100% !important;
+    max-width: 100%;
+    height: auto !important;
+    aspect-ratio: 16 / 9;
+    border: 0;
+    border-radius: var(--cg-r, 10px);
+}
+@media (max-width: 767.98px) {
+    iframe[src*="google.com/maps"],
+    iframe[src*="openstreetmap.org"] { aspect-ratio: 4 / 3; }
+}
+@media (max-width: 575.98px) {
+    iframe[src*="google.com/maps"],
+    iframe[src*="openstreetmap.org"] { aspect-ratio: 1 / 1; }
+}
 .article_404 { width: 40%; display: block; margin: 0 auto 2rem; border-radius: var(--cg-r-lg); }
 
 .size {

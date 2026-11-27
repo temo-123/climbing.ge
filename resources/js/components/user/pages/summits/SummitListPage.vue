@@ -150,7 +150,7 @@
                     <p class="text-muted small mb-2">{{ $t('admin.summits.map_click_hint') }}</p>
                     <l-map
                         ref="gpsMap"
-                        style="width: 100%; height: 320px; border-radius: 8px;"
+                        style="width: 100%; height: min(320px, 55vh); min-height: 220px; border-radius: 8px;"
                         :zoom="map_picker_zoom"
                         :center="map_picker_center"
                         :use-global-leaflet="false"
