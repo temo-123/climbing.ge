@@ -17,6 +17,7 @@ use App\Models\Guide\Article_comment_user;
 use App\Models\Guide\Article_comment_complaint;
 
 use App\Services\CommentService;
+use App\Services\ArticleCommentAnswerService;
 use App\Services\PermissionService;
 use App\Services\UserBlockService;
 
@@ -28,38 +29,77 @@ class CommentController extends Controller
     {
         if ($auth = PermissionService::authorize('comment', 'show')) return $auth;
 
-        if(Comment::count() > 0){
-            $all_comments = Comment::latest()->get();
-
-            $comments = [];
-            foreach ($all_comments as $comment) {
-                
-                array_push($comments, [
-                    'comment' => $comment, 
-                    'global_article' => $comment->article,
-                ]);
-            }
-            
-            return $comments;
-        }
+        return self::list_rows(Comment::latest('id')->get());
     }
 
     public function get_user_comments()
     {
         $user = auth('sanctum')->user();
+        if (!$user) return [];
 
-        $comments = [];
-        foreach ($user->article_comments as $comment) {
-            $comments[] = [
+        return self::list_rows($user->article_comments()->latest('article_comments.id')->get());
+    }
+
+    /**
+     * Rows for the dashboard comment tables (admin "all" + "my comments").
+     * Keeps the old keys (comment / global_article / locale_article) for the
+     * mobile app and adds what the tables were missing: article title, date,
+     * reply relation, author — docs/FUNCTIONS_DOCS/guide/article_comments.md.
+     */
+    public static function list_rows($comments): array
+    {
+        $ids = $comments->pluck('id')->all();
+        if (!$ids) return [];
+
+        $articles = Article::with(['global_article_us:id,title', 'global_article_ka:id,title'])
+            ->whereIn('id', $comments->pluck('article_id')->unique()->all())
+            ->get()->keyBy('id');
+
+        // reply → parent and parent → reply count
+        $parent_of = Article_comment_answer::whereIn('answer_id', $ids)->pluck('comment_id', 'answer_id');
+        $answers_count = Article_comment_answer::whereIn('comment_id', $ids)
+            ->selectRaw('comment_id, COUNT(*) n')->groupBy('comment_id')->pluck('n', 'comment_id');
+        $parents = Comment::whereIn('id', $parent_of->values()->unique()->all())->get(['id', 'name', 'surname', 'text'])->keyBy('id');
+
+        $authors = \Illuminate\Support\Facades\DB::table('article_comment_user as cu')
+            ->join('users as u', 'u.id', '=', 'cu.user_id')
+            ->whereIn('cu.comment_id', $ids)
+            ->get(['cu.comment_id', 'u.id', 'u.name', 'u.surname', 'u.image'])
+            ->keyBy('comment_id');
+
+        $rows = [];
+        foreach ($comments as $comment) {
+            $article = $articles[$comment->article_id] ?? null;
+            $parent = isset($parent_of[$comment->id]) ? ($parents[$parent_of[$comment->id]] ?? null) : null;
+            $author = $authors[$comment->id] ?? null;
+
+            $comment->unsetRelation('pivot');
+            $comment->makeHidden(['pivot']);
+
+            $rows[] = [
                 'id' => $comment->id,
                 'comment' => $comment,
                 // the article may be gone (deleted spot) — that used to be a 500 for the whole list
-                'locale_article' => $comment->article?->us_article,
-                'global_article' => $comment->article,
+                'locale_article' => $article?->global_article_us,
+                'global_article' => $article?->withoutRelations(),
+                'article_title' => $article ? ($article->global_article_us->title ?? $article->global_article_ka->title ?? $article->url_title) : null,
+                'created_date' => optional($comment->created_at ?? $comment->updated_at)->format('Y-m-d H:i'),
+                'is_answer' => (bool) $parent,
+                'reply_to' => $parent ? [
+                    'id' => $parent->id,
+                    'name' => trim($parent->name . ' ' . $parent->surname),
+                    'text' => \Illuminate\Support\Str::limit((string) $parent->text, 120),
+                ] : null,
+                'answers_count' => (int) ($answers_count[$comment->id] ?? 0),
+                'author' => $author ? ['id' => $author->id, 'name' => $author->name, 'surname' => $author->surname, 'image' => $author->image] : null,
+                'is_guest' => !$author,
+                'status' => $comment->admin_hidden ? 'admin_hidden'
+                    : ($comment->deleted_reason !== null ? 'removed'
+                    : ((int) $comment->published === 1 ? 'published' : ($author ? 'hidden' : 'unconfirmed'))),
             ];
         }
 
-        return $comments;
+        return $rows;
     }
 
     public static function get_article_comments(Request $request)
@@ -114,11 +154,27 @@ class CommentController extends Controller
 
     public function create_comment(Request $request)
     {
-        // a climber the parent comment's author blocked can't answer it
-        if (!empty($request->answer_array['answer']) && ($viewer = UserBlockService::viewer())) {
-            $parent_author_id = Article_comment_user::where('comment_id', $request->answer_array['comment_id'] ?? 0)->value('user_id');
-            if ($parent_author_id && UserBlockService::has_blocked($parent_author_id, $viewer->id)) {
-                return response()->json(['message' => "You can't reply to this comment", 'code' => 'blocked'], 403);
+        // mobile / older clients may leave answer_array out — that used to be a 500 after the insert
+        $is_answer = (bool) data_get($request->answer_array, 'answer');
+        $parent = null;
+        $replied_to = null;
+
+        if ($is_answer) {
+            $target_id = (int) data_get($request->answer_array, 'comment_id');
+            $parent = ArticleCommentAnswerService::resolve_parent($target_id, $request->article_id);
+            if (!$parent) {
+                return response()->json(['message' => 'This comment can no longer be answered', 'code' => 'parent_missing'], 422);
+            }
+            $replied_to = $target_id !== $parent->id ? Comment::find($target_id) : null;
+
+            // a climber the parent comment's author blocked can't answer it
+            if ($viewer = UserBlockService::viewer()) {
+                $author_ids = Article_comment_user::whereIn('comment_id', array_filter([$parent->id, $replied_to?->id]))->pluck('user_id');
+                foreach ($author_ids as $author_id) {
+                    if (UserBlockService::has_blocked($author_id, $viewer->id)) {
+                        return response()->json(['message' => "You can't reply to this comment", 'code' => 'blocked'], 403);
+                    }
+                }
             }
         }
 
@@ -127,23 +183,14 @@ class CommentController extends Controller
         if ($return instanceof \Illuminate\Http\JsonResponse) {
             return $return;
         }
+        // banned / too many violations / validation: a plain message, nothing was saved
+        if (!is_array($return)) {
+            return $return;
+        }
 
-        if($request->answer_array['answer']){
-            $new_answer = new Article_comment_answer;
-            $new_answer['answer_id'] = $return['new_comment_id'];
-            $new_answer['comment_id'] = $request->answer_array['comment_id'];
-            $new_answer->save();
-
-            $comment = Comment::where("id", '=', $new_answer['comment_id'])->first();
-            $article = Article::where("id", '=', $comment['article_id'])->first();
-            $us_article = $article->global_article_us;
-            
-            $info = [
-                'us_article_title' => $us_article['title'],
-                'url_title' => $article->url_title,
-                'category' => $article->category
-            ];
-            Notification::route('mail', $comment->email)->notify(new CommentAnswerNotification($info));
+        if ($is_answer) {
+            // links the reply and mails the parent's author (now, or after a guest confirms their e-mail)
+            ArticleCommentAnswerService::attach($return['new_comment_id'], $parent, $replied_to);
         }
 
         return $return['message'];

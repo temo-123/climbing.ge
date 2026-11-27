@@ -64,6 +64,19 @@ It replaces the browser's `datetime-local` field, which can't block arbitrary da
 
 Data: the `schedule` key of `GET get_tour/get_tour_prices/{tour_id}` → `{all_year, seasons, durations, start_weekdays, lead_days, max_persons}`.
 
+## Shop: tour page and tour cards (Nov 27 2026)
+
+The schedule used to reach only the booking calendar. The tour page and the tour cards still showed the free-text `locale_tours.duration` ("4 days", often empty or out of date), and the season wasn't shown anywhere. So a winter-only tour with 1–3 day options looked like an all-year tour with no duration.
+
+- Every public tour payload has `schedule` = `TourScheduleService::summary()` → `{all_year, seasons, durations, durations_set}`: `get_tour/get_tour/{lang}/{url_title}`, `get_tours`, `get_all_tours`, `get_tours_for_index`, `get_similar_tours`.
+- `durations_set` is true when the durations come from the Season & duration tab (`fixed` / `range`) or the price list. When it's false (the 1–7 default), the page and cards fall back to the free-text duration.
+- JS: `schedule_summary()` + `durations_label()` in `services/shop/tourSchedule.js` ("1–3 days", "2, 3, 5 days", "1 Dec – 15 Mar").
+- **Tour page:** "Duration - 1–3 days" and "Season - 1 Jan – 15 Mar", or "Runs all year".
+- **Cards** (shop `items/cards/TourCardComponent.vue`, guidebook `shop_items_for_guide/cards/TourCardComponent.vue`): a clock chip with the duration and a calendar chip with the season (only when it isn't all year).
+- The reservation form is keyed by tour id. Opening a similar tour from a tour page reuses the page, and the form used to keep the previous tour's season, durations and prices.
+
+Test: `TourReservationFlowTest::test_tour_page_and_lists_carry_the_season_and_duration_schedule`.
+
 ## Admin: Season & duration tab
 
 Edit tour → **Season & duration** (5th tab). It is saved separately with **Save season & duration**.

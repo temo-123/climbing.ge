@@ -28,7 +28,9 @@ class TourService extends LocaleContentService
             array_push($respoince, [
                 "global_data"=>$tour['global_data'],
                 "locale_data"=>$tour['locale_data'],
-                "image"=>$image
+                "image"=>$image,
+                // season + duration from the Season & duration tab (TourScheduleService::summary)
+                "schedule"=>TourScheduleService::summary($tour['global_data']),
             ]);
         }
 
@@ -51,6 +53,7 @@ class TourService extends LocaleContentService
             "users"        => $tour_users,
             "user"         => $tour_users->first(),
             "tour_images"  => $tour['global_data']->tour_images,
+            "schedule"     => TourScheduleService::summary($tour['global_data']),
         ]);
 
         return $locale_tour[0];

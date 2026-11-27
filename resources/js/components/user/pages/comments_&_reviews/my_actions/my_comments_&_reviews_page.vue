@@ -72,14 +72,24 @@ export default {
                         id: 1,
                         table_name: this.$t('user.my_comments.tab_guide_comments'),
                         tab_data: {
-                            data: (response.data || []).map(item => ({ ...item, _row_class: item.comment?.admin_hidden ? 'table-danger' : (item.comment?.published == 0 ? 'table-warning' : '') })),
+                            data: (response.data || []).map(item => {
+                                const text = String(item.comment?.text || '');
+                                return {
+                                    ...item,
+                                    id: item.comment?.id ?? item.id,
+                                    _text: text.length > 80 ? text.slice(0, 80) + '…' : text,
+                                    _reply_to: item.reply_to ? '↳ ' + (item.reply_to.name || ('#' + item.reply_to.id)) : '—',
+                                    _row_class: item.comment?.admin_hidden ? 'table-danger' : (item.comment?.published == 0 ? 'table-warning' : ''),
+                                };
+                            }),
                             tab: {
                                 head: [
                                     this.$t('common.id'),
-                                    this.$t('common.name'),
-                                    this.$t('common.email'),
-                                    this.$t('user.my_comments.col_published'),
+                                    this.$t('user.my_comments.col_date'),
+                                    this.$t('user.my_comments.col_text'),
+                                    this.$t('user.my_comments.col_reply_to'),
                                     this.$t('user.my_comments.col_article'),
+                                    this.$t('user.my_comments.col_published'),
                                     this.$t('user.my_comments.col_read_more'),
                                     this.$t('user.my_comments.col_hide'),
                                     this.$t('common.edit'),
@@ -87,16 +97,17 @@ export default {
                                 ],
                                 body: [
                                     ["data", ["comment", "id"]],
-                                    ["data", [["comment", "name"], ["comment", "surname"]]],
-                                    ["data", ["comment", "email"]],
+                                    ["data", ["created_date"]],
+                                    ["data", ["_text"]],
+                                    ["data", ["_reply_to"]],
+                                    ["data", ["article_title"]],
                                     ["data", ["comment", "published"], "bool"],
-                                    ["data", ["global_article", "url_title"]],
                                     ["action_fun_id", "show_comment_modal", "btn btn-info btn-sm", '<i class="fa fa-eye"></i>', ["comment", "id"]],
                                     ["action_fun_id", "toggle_comment", "btn btn-warning btn-sm", '<i class="fa fa-eye-slash"></i>', ["comment", "id"]],
                                     ["action_fun_id", "edit_comment_modal", "btn btn-primary btn-sm", '<i class="fa fa-pencil"></i>', ["comment", "id"]],
                                     ["action_fun_id", "del_comment", "btn btn-danger btn-sm", '<i class="fa fa-trash"></i>', ["comment", "id"]],
                                 ],
-                                perm: [["no"], ["no"], ["no"], ["no"], ["no"], ["no"], ["no"], ["no"], ["no"]],
+                                perm: [["no"], ["no"], ["no"], ["no"], ["no"], ["no"], ["no"], ["no"], ["no"], ["no"]],
                             },
                         },
                     });
@@ -153,9 +164,10 @@ export default {
             return tab ? tab.tab_data.data.find(r => r.id == id) || null : null;
         },
         on_show_comment(id) {
-            axios.get("/set_article/set_guide_comment/get_actyve_comment/" + id)
-                .then(r => this.$refs.show_comment_modal.show_modal(r.data))
-                .catch(e => console.log(e));
+            // from the row: get_actyve_comment is admin-only (comment.show), so a climber got a 403 / empty modal
+            const tab = this.data_for_tab.find(t => t.id === 1);
+            const row = tab && tab.tab_data.data.find(r => r.id == id);
+            if (row) this.$refs.show_comment_modal.show_modal(row.comment, row);
         },
         on_toggle_comment(id) {
             const row = this.find_comment_row(id);

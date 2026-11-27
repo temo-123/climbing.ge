@@ -35,3 +35,23 @@ One white card for writing, then the thread. Nothing blocks with `alert()`: erro
 - The public list (`get_article_comments`) no longer sends `email` — not for guest commenters, not for answers. The comment object no longer carries a nested `answers` relation either; answers come only in the top-level `answers` array.
 - With a token, comments and answers by climbers the viewer blocked are left out, and a blocked climber can't answer the blocker's comments (`403 { code: "blocked" }`) — [../user/user_blocks.md](../user/user_blocks.md).
 - reCAPTCHA uses `verifySmart()` (web + mobile key), so the mobile app can comment.
+
+## Structure, replies and reply mail (Nov 27 2026)
+
+**Storage.** A comment is one `article_comments` row. The author link is `article_comment_user` (registered authors only, guests are matched by `email`). A reply is an ordinary `article_comments` row plus a link `article_comment_answers` (`comment_id` = top-level comment, `answer_id` = reply). Threads stay one level deep: a reply to a reply (possible from the mobile app) is attached to the **top-level** comment, but the mail goes to the person who was actually answered.
+
+**Saving** (`CommentService::create_comment`, shared with product feedbacks):
+- Saved through Eloquent (`save()`), not `insertGetId()` — that skipped `created_at`, so every comment had `created_at = NULL`: no date in the thread / dashboard modals and **0 in the dashboard "new comments (7 days)" tile and chart** (`DashboardOverviewController` counts by `created_at`).
+- Only `data.name / surname / email / text` (+ `stars / have_product` for feedbacks) are taken from the request. `published`, `admin_hidden`, `deleted_*`, ids used to be writable from the request (a guest could self-publish). `published` = 1 for signed-in / registered e-mails, 0 for unconfirmed guests.
+- A banned / over-the-limit commenter gets the plain message back (used to be a 500 when `answer_array.answer` was set). A user without a role row no longer crashes the ban check.
+
+**Replies** (`Api\Guide\CommentController::create_comment` → `App\Services\ArticleCommentAnswerService`):
+- `answer_array` is optional (`{answer: true, comment_id}`); a missing one is a top-level comment.
+- The target must exist, be published, not removed and be on the same article, else `422 { code: "parent_missing" }`. Blocked check covers both the top-level author and the answered reply's author (`403 { code: "blocked" }`).
+- **Reply mail** (`CommentAnswerNotification`, `emails/comment/comment_answer_notificatione`): sent to the answered comment's author — the **current account e-mail** for registered authors (the copy on the comment can be stale), the comment's e-mail for guests. It names who replied and quotes both texts, and links via `ArticleResolver::url()`. It's not sent when you reply to yourself. A guest's reply is sent only after the guest confirms their e-mail (`CommentService::confirm_email` → `notify_published_answers`), because before that the reply isn't visible. A mail failure is logged and never fails the request. It's still muted by "turn off all notification e-mails" (`MailGuardService`).
+
+**Dashboard lists** (`get_all_comments` — admin, `get_user_comments` — "My comments"; both built by `CommentController::list_rows`). They keep `comment / global_article / locale_article` and add `article_title`, `created_date`, `is_answer`, `reply_to {id, name, text}`, `answers_count`, `author {id, name, surname, image}`, `is_guest` and `status` (`published | hidden | unconfirmed | admin_hidden | removed`). Tables show date, text excerpt, reply-to and article title. The eye modal is filled from the row; "My comments" used to call the admin-only `get_actyve_comment` → 403 / empty modal.
+
+**Schema** (`2026_11_27_190000_fix_article_comment_structure`): `article_comment_user.comment_id` FK is now `ON DELETE CASCADE` (it was `NO ACTION`, so a registered author's self-delete / bulk delete failed with a 500), `article_comment_answers.answer_id` is unique (a reply has one parent), and `article_comments.created_at` is indexed for the dashboard counts.
+
+Tests: `tests/Feature/ArticleCommentAnswerTest.php`.

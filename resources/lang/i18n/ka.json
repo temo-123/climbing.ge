@@ -1856,7 +1856,19 @@
             "how_did_you_like_route_label": "როგორ მოგეწონათ ეს მარშრუტი?",
             "what_do_you_think_route_label": "რას ფიქრობთ ამ მარშრუტზე?",
             "make_feedback_placeholder": "დატოვეთ გამოხმაურება",
-            "edit_mtp_review_title": "MTP შეფასების რედაქტირება"
+            "edit_mtp_review_title": "MTP შეფასების რედაქტირება",
+            "col_text": "კომენტარი",
+            "col_date": "თარიღი",
+            "col_reply_to": "პასუხი",
+            "col_status": "სტატუსი",
+            "col_answers": "პასუხები",
+            "status_published": "გამოქვეყნებული",
+            "status_hidden": "დამალულია ავტორის მიერ",
+            "status_unconfirmed": "ელ-ფოსტის დადასტურების მოლოდინში",
+            "status_admin_hidden": "დამალულია ადმინის მიერ",
+            "status_removed": "წაშლილი",
+            "top_level": "—",
+            "guest": "სტუმარი"
         },
         "shop": {
             "add_product_brand_title": "ბრენდის დამატება",
@@ -5171,7 +5183,10 @@
             "confirm_hide_review": "დამალოს ეს შეფასება?",
             "review_hidden_by_admin": "ეს შეფასება დამალულია ადმინისტრატორის მიერ.",
             "confirm_show_review": "კვლავ გამოჩნდეს ეს შეფასება?",
-            "confirm_delete_review": "დარწმუნებული ხართ, რომ გსურთ ამ შეფასების წაშლა?"
+            "confirm_delete_review": "დარწმუნებული ხართ, რომ გსურთ ამ შეფასების წაშლა?",
+            "col_text": "კომენტარი",
+            "col_date": "თარიღი",
+            "col_reply_to": "პასუხი"
         },
         "cart": {
             "shopping_cart_title": "საყიდლების კალათა",

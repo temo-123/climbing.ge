@@ -15,6 +15,10 @@ class CommentAnswerNotification extends Notification implements ShouldQueue
     public $article_title;
     public $url_title;
     public $category;
+    public $url;
+    public $replier_name;
+    public $answer_text;
+    public $comment_text;
 
     // Sent by the supervisor queue worker, not inside the web request.
     public function viaQueues(): array
@@ -34,6 +38,10 @@ class CommentAnswerNotification extends Notification implements ShouldQueue
         $this->article_title = $info['us_article_title'];
         $this->url_title = $info['url_title'];
         $this->category = $info['category'];
+        $this->url = $info['url'] ?? null;
+        $this->replier_name = $info['replier_name'] ?? null;
+        $this->answer_text = $info['answer_text'] ?? null;
+        $this->comment_text = $info['comment_text'] ?? null;
     }
 
     /**
@@ -70,7 +78,10 @@ class CommentAnswerNotification extends Notification implements ShouldQueue
                 [
                     'article_title'=>$this->article_title,
                     // config(), not env(): env() is null after config:cache
-                    'url'=>rtrim((string) config('app.base_url_ssh'), '/').'/'.$this->category.'/'.$this->url_title,
+                    'url'=>$this->url ?: rtrim((string) config('app.base_url_ssh'), '/').'/'.$this->category.'/'.$this->url_title,
+                    'replier_name'=>$this->replier_name,
+                    'answer_text'=>$this->answer_text,
+                    'comment_text'=>$this->comment_text,
                     'unsubscribe_url'=>$unsubscribe_url,   // null for guest commenters
                     'manage_url'=>$manage_url,
                 ]

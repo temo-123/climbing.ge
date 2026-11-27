@@ -13,6 +13,10 @@ class Comment extends Model
 
     public $table = 'article_comments';
 
+    // GuestDataLinkingService::linkComments() uses update(['published' => 1]) — without
+    // $fillable that was silently discarded. Request input goes through CommentService's whitelist.
+    protected $fillable = ['name', 'surname', 'email', 'text', 'article_id', 'published'];
+
     // protected $fillable = [
     //     'id',
     //     'name',

@@ -1,9 +1,19 @@
 @component('mail::message')
 # Someone replied to your comment 💬
 
-Good news — there's a new answer to your comment on **“{{ $article_title }}”**.
+Good news — {{ !empty($replier_name) ? $replier_name : 'a climber' }} answered your comment on **“{{ $article_title }}”**.
 
-Hop over to see what they said and keep the conversation going.
+@if(!empty($comment_text))
+<p style="font-size:13px;color:#87939b;margin:0 0 4px;">You wrote:</p>
+<p style="font-size:14px;color:#87939b;font-style:italic;margin:0 0 14px;">“{{ $comment_text }}”</p>
+
+@endif
+@if(!empty($answer_text))
+<p style="font-size:13px;color:#87939b;margin:0 0 4px;">The reply:</p>
+<p style="font-size:15px;border-left:3px solid #e0e6ea;padding-left:12px;margin:0 0 18px;">{!! nl2br(e($answer_text)) !!}</p>
+
+@endif
+Hop over to see the whole thread and keep the conversation going.
 
 @component('mail::button', ['url' => $url])
 Read the reply

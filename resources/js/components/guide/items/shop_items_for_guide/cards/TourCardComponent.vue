@@ -17,8 +17,11 @@
                     <span v-if="tour_data.locale_data.location">
                         <i class="fa fa-map-marker" aria-hidden="true"></i> {{ tour_data.locale_data.location }}
                     </span>
-                    <span v-if="tour_data.locale_data.duration">
-                        <i class="fa fa-clock-o" aria-hidden="true"></i> {{ tour_data.locale_data.duration }}
+                    <span v-if="duration_text">
+                        <i class="fa fa-clock-o" aria-hidden="true"></i> {{ duration_text }}
+                    </span>
+                    <span v-if="sched.season">
+                        <i class="fa fa-calendar" aria-hidden="true"></i> {{ sched.season }}
                     </span>
                 </div>
 
@@ -29,6 +32,8 @@
 </template>
 
 <script>
+    import { schedule_summary } from '../../../../../services/shop/tourSchedule.js'
+
     export default {
         props: [
             'tour_data'
@@ -40,6 +45,16 @@
             };
         },
         computed: {
+            // season + duration from the Season & duration tab (TourScheduleService::summary)
+            sched() {
+                return schedule_summary(this.tour_data.schedule, this.$i18n.locale === 'ka' ? 'ka-GE' : 'en-GB');
+            },
+            duration_text() {
+                if (this.sched.duration) {
+                    return this.sched.duration === '1' ? this.$t('shop.tour.calc.one_day') : this.$t('shop.tour.calc.n_days', { n: this.sched.duration });
+                }
+                return (this.tour_data.locale_data && this.tour_data.locale_data.duration) || '';
+            },
             // plain href (not window.open) so crawlers follow guide → shop tour links
             tour_url() {
                 return this.MIX_APP_SSH + 'shop.' + this.MIX_SITE_URL

@@ -63,6 +63,24 @@ class TourScheduleService
         ];
     }
 
+    /**
+     * Season + duration for the tour page and the tour cards (the calendar gets public_schedule).
+     * `durations_set` = the durations come from the Season & duration tab or the price list.
+     * Without either, the page falls back to the free-text locale `duration`.
+     */
+    public static function summary(Tour $tour): array
+    {
+        $durations_set = in_array($tour->duration_mode, self::MODES, true)
+            || TourPriceService::rules($tour->id)->isNotEmpty();
+
+        return [
+            'all_year' => (bool) $tour->all_year || self::seasons($tour->id)->isEmpty(),
+            'seasons' => (bool) $tour->all_year ? [] : self::seasons($tour->id)->map->only(['from_month', 'from_day', 'to_month', 'to_day'])->values(),
+            'durations' => $durations_set ? self::durations($tour) : [],
+            'durations_set' => $durations_set,
+        ];
+    }
+
     /** Admin editor payload. */
     public static function admin_schedule(Tour $tour): array
     {

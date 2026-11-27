@@ -343,4 +343,31 @@ class TourReservationFlowTest extends TourTestCase
         $rows = collect($this->getJson('/api/set_tour/get_reservation/get_all_reservations')->assertOk()->json());
         $this->assertNotEmpty($rows->firstWhere('id', $r->id)['guide_name']);
     }
+
+    // ───────────── season & duration on the tour page / cards ─────────────
+
+    public function test_tour_page_and_lists_carry_the_season_and_duration_schedule(): void
+    {
+        $tour = $this->tour();
+        TourScheduleService::save($tour, ['all_year' => false, 'seasons' => [['from_month' => 12, 'from_day' => 1, 'to_month' => 3, 'to_day' => 15]], 'duration_mode' => 'range', 'duration_min' => 2, 'duration_max' => 4]);
+
+        $page = $this->getJson('/api/get_tour/get_tour/us/' . $tour->url_title)->assertOk();
+        $page->assertJsonPath('schedule.all_year', false)
+            ->assertJsonPath('schedule.seasons.0.from_month', 12)
+            ->assertJsonPath('schedule.durations', [2, 3, 4])
+            ->assertJsonPath('schedule.durations_set', true);
+
+        $row = collect($this->getJson('/api/get_tour/get_tours/us')->assertOk()->json())->firstWhere('id', $tour->id);
+        $this->assertSame([2, 3, 4], $row['schedule']['durations']);
+        $row = collect($this->getJson('/api/get_tour/get_tours_for_index/us')->assertOk()->json())->firstWhere('global_data.id', $tour->id);
+        $this->assertNotNull($row, 'published tour is in the index list');
+        $this->assertFalse($row['schedule']['all_year']);
+
+        // back to all year, durations from the price list (1, 2 days)
+        TourScheduleService::save($tour, ['all_year' => true, 'seasons' => []]);
+        $this->getJson('/api/get_tour/get_tour/us/' . $tour->url_title)
+            ->assertJsonPath('schedule.all_year', true)
+            ->assertJsonPath('schedule.seasons', [])
+            ->assertJsonPath('schedule.durations', [1, 2]);
+    }
 }

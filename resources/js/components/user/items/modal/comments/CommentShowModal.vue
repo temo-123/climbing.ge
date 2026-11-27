@@ -16,11 +16,26 @@
                     </tr>
                     <tr>
                         <th>{{ $t('common.date') }}</th>
-                        <td>{{ quick_comment.created_at }}</td>
+                        <td>{{ (row && row.created_date) || quick_comment.created_at || quick_comment.updated_at }}</td>
+                    </tr>
+                    <tr v-if="row && row.article_title">
+                        <th>{{ $t('admin.comments.col_article') }}</th>
+                        <td>{{ row.article_title }}</td>
+                    </tr>
+                    <tr v-if="row && row.reply_to">
+                        <th>{{ $t('admin.comments.col_reply_to') }}</th>
+                        <td>
+                            <strong>{{ row.reply_to.name }}</strong>
+                            <div class="text-muted small">{{ row.reply_to.text }}</div>
+                        </td>
+                    </tr>
+                    <tr v-if="row && row.answers_count">
+                        <th>{{ $t('admin.comments.col_answers') }}</th>
+                        <td>{{ row.answers_count }}</td>
                     </tr>
                     <tr>
                         <th>{{ $t('admin.articles.locale_form.text_label') }}</th>
-                        <td>{{ quick_comment.text }}</td>
+                        <td style="white-space: pre-line">{{ quick_comment.text }}</td>
                     </tr>
                 </tbody>
             </table>
@@ -49,14 +64,17 @@
         data(){
             return {
                 is_coment_model: false,
-                quick_comment: [],
+                quick_comment: {},
+                row: null,
             }
         },
         mounted(){
         },
         methods: {
-            show_modal(comment){
-                this.quick_comment = comment
+            // row = the enriched list row (article title, reply-to, date) when the caller has it
+            show_modal(comment, row = null){
+                this.quick_comment = comment || {}
+                this.row = row
                 this.is_coment_model = true
             },
             close_modal(){

@@ -1856,7 +1856,19 @@
             "how_did_you_like_route_label": "How did you like this route?",
             "what_do_you_think_route_label": "What do you think about this route?",
             "make_feedback_placeholder": "Make feedback",
-            "edit_mtp_review_title": "Edit MTP review"
+            "edit_mtp_review_title": "Edit MTP review",
+            "col_text": "Comment",
+            "col_date": "Date",
+            "col_reply_to": "Reply to",
+            "col_status": "Status",
+            "col_answers": "Replies",
+            "status_published": "Published",
+            "status_hidden": "Hidden by author",
+            "status_unconfirmed": "Waiting for e-mail confirmation",
+            "status_admin_hidden": "Hidden by admin",
+            "status_removed": "Removed",
+            "top_level": "—",
+            "guest": "Guest"
         },
         "shop": {
             "add_product_brand_title": "Add product brand",
@@ -5398,7 +5410,10 @@
             "confirm_hide_review": "Hide this review?",
             "review_hidden_by_admin": "This review was hidden by an admin.",
             "confirm_show_review": "Make this review visible again?",
-            "confirm_delete_review": "Are you sure you want to delete this review?"
+            "confirm_delete_review": "Are you sure you want to delete this review?",
+            "col_text": "Comment",
+            "col_date": "Date",
+            "col_reply_to": "Reply to"
         },
         "cart": {
             "shopping_cart_title": "Shopping Cart",

@@ -28,22 +28,18 @@ class CommentController extends Controller
     {
         $auth = PermissionService::authorize('comment', 'show');
         if ($auth) return $auth;
-        $user_id = auth()->user()->id;
 
-        $user = user::find($user_id);
+        $user = auth('sanctum')->user();
         if (!$user) return [];
 
-        $comments = [];
-        foreach ($user->article_comments as $comment) {
-            $comments[] = [
-                'id' => $comment->id,
-                'comment' => $comment,
-                'locale_article' => $comment->article->us_article,
-                'global_article' => $comment->article,
-            ];
-        }
+        return \App\Http\Controllers\Api\Guide\CommentController::list_rows($user->article_comments()->latest('article_comments.id')->get());
+    }
 
-        return $comments;
+    public function get_all_comments()
+    {
+        if ($auth = PermissionService::authorize('comment', 'show')) return $auth;
+
+        return \App\Http\Controllers\Api\Guide\CommentController::list_rows(Comment::latest('id')->get());
     }
 
     public function del_comment($id)

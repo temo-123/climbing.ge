@@ -19,8 +19,19 @@
             <div class="tour-detail" v-if="tour.locale_data.location">
                 <strong>{{ $t('shop.tour.location') }} - <span v-html="tour.locale_data.location"></span></strong>
             </div>
-            <div class="tour-detail" v-if="tour.locale_data.duration">
+            <!-- duration + season come from the Season & duration tab (TourScheduleService::summary);
+                 the free-text duration is only the fallback for tours without one -->
+            <div class="tour-detail" v-if="sched.duration">
+                <strong>{{ $t('shop.tour.duration') }} - <span>{{ sched.duration === '1' ? $t('shop.tour.calc.one_day') : $t('shop.tour.calc.n_days', { n: sched.duration }) }}</span></strong>
+            </div>
+            <div class="tour-detail" v-else-if="tour.locale_data.duration">
                 <strong>{{ $t('shop.tour.duration') }} - <span v-html="tour.locale_data.duration"></span></strong>
+            </div>
+            <div class="tour-detail" v-if="sched.season">
+                <strong>{{ $t('shop.tour.schedule.season') }} - <span>{{ sched.season }}</span></strong>
+            </div>
+            <div class="tour-detail" v-else-if="tour.schedule">
+                <strong>{{ $t('shop.tour.schedule.all_year') }}</strong>
             </div>
         </div>
 
@@ -38,7 +49,9 @@
         </div>
 
         <div class="tour-form-section">
+            <!-- keyed: a similar tour opened from this page reuses the page, the form must reload its schedule -->
             <tourMessageForm
+                :key="tour.global_data.id"
                 :tour_id_prop="tour.global_data.id"
             />
         </div>
@@ -82,6 +95,7 @@
     import tourMessageForm from '../../items/reservation_forms/TourMessageFormComponent.vue'
 
     import teamCardsSlider from '../../../global_components/TeamCardsSliderComponent.vue'
+    import { schedule_summary } from '../../../../services/shop/tourSchedule.js'
 
     export default {
         components: {
@@ -100,6 +114,11 @@
                 tours: [],
                 tour: null,
             };
+        },
+        computed: {
+            sched() {
+                return schedule_summary(this.tour && this.tour.schedule, this.$i18n.locale === 'ka' ? 'ka-GE' : 'en-GB');
+            },
         },
         watch: {
             '$route' (to, from) {

@@ -47,6 +47,7 @@ class TourController extends Controller
                 'image'       => $firstImage ? $firstImage->image : '',
                 'users'       => $users,
                 'user'        => $users->first() ?? null,
+                'schedule'    => \App\Services\TourScheduleService::summary($tour),
             ]);
         }
         return $returned_array;
@@ -73,6 +74,7 @@ class TourController extends Controller
                 'image'       => $firstImage ? $firstImage->image : '',
                 'users'       => $users,
                 'user'        => $users->first() ?? null,
+                'schedule'    => \App\Services\TourScheduleService::summary($tour),
             ]);
         }
         return $returned_array;

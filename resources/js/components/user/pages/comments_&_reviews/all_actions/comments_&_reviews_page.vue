@@ -64,19 +64,23 @@ export default {
                         id: 1,
                         table_name: this.$t('admin.comments.guidebook_comments_table'),
                         tab_data: {
-                            data: (response.data || []).map(item => ({ ...item, id: item.comment?.id, _row_class: item.comment?.admin_hidden ? 'table-danger' : (item.comment?.published == 0 ? 'table-warning' : '') })),
+                            data: (response.data || []).map(item => this.comment_row(item)),
                             tab: {
-                                head: [this.$t('common.id'), this.$t('common.name'), this.$t('common.email'), this.$t('admin.common.published'), this.$t('admin.comments.col_article'), this.$t('admin.comments.col_read_more'), this.$t('admin.comments.col_hide')],
+                                head: [this.$t('common.id'), this.$t('admin.comments.col_date'), this.$t('common.name'), this.$t('common.email'), this.$t('admin.comments.col_text'), this.$t('admin.comments.col_reply_to'), this.$t('admin.comments.col_article'), this.$t('admin.comments.col_status'), this.$t('admin.common.published'), this.$t('admin.comments.col_read_more'), this.$t('admin.comments.col_hide')],
                                 body: [
                                     ["data", ["comment", "id"]],
+                                    ["data", ["created_date"]],
                                     ["data", [["comment", "name"], ["comment", "surname"]]],
                                     ["data", ["comment", "email"]],
+                                    ["data", ["_text"]],
+                                    ["data", ["_reply_to"]],
+                                    ["data", ["article_title"]],
+                                    ["data", ["_status"]],
                                     ["data", ["comment", "published"], "bool"],
-                                    ["data", ["global_article", "url_title"]],
                                     ["action_fun_id", "show_comment_modal", "btn btn-info btn-sm", '<i class="fa fa-eye" aria-hidden="true"></i>', ["comment", "id"]],
                                     ["action_fun_id", "hide_comment", "btn btn-warning btn-sm", '<i class="fa fa-eye-slash" aria-hidden="true"></i>', ["comment", "id"]],
                                 ],
-                                perm: [["no"], ["no"], ["no"], ["no"], ["no"], ["no"], ["no"]],
+                                perm: [["no"], ["no"], ["no"], ["no"], ["no"], ["no"], ["no"], ["no"], ["no"], ["no"], ["no"]],
                             },
                         },
                     });
@@ -112,18 +116,32 @@ export default {
                 })
                 .catch((error) => console.log(error));
         },
+        // flat display fields for the table (rows from CommentController::list_rows)
+        comment_row(item) {
+            const c = item.comment || {};
+            const text = String(c.text || '');
+            return {
+                ...item,
+                id: c.id,
+                _text: text.length > 80 ? text.slice(0, 80) + '…' : text,
+                _reply_to: item.reply_to ? '↳ ' + (item.reply_to.name || ('#' + item.reply_to.id)) : this.$t('admin.comments.top_level'),
+                _status: this.$t('admin.comments.status_' + (item.status || 'published')) + (item.is_guest ? ' · ' + this.$t('admin.comments.guest') : ''),
+                _row_class: c.admin_hidden ? 'table-danger' : (c.published == 0 || c.published == null ? 'table-warning' : ''),
+            };
+        },
+        find_comment_row(id) {
+            const tab = this.data_for_tab.find(t => t.id === 1);
+            if (!tab) return null;
+            return tab.tab_data.data.find(r => r.id == id) || null;
+        },
         find_feedback_row(id) {
             const tab = this.data_for_tab.find(t => t.id === 2);
             if (!tab) return null;
             return tab.tab_data.data.find(r => r.id == id) || null;
         },
         on_show_comment(id) {
-            axios
-                .get("set_article/set_guide_comment/get_actyve_comment/" + id)
-                .then((response) => {
-                    this.$refs.show_comment_modal.show_modal(response.data);
-                })
-                .catch((error) => console.log(error));
+            const row = this.find_comment_row(id);
+            if (row) this.$refs.show_comment_modal.show_modal(row.comment, row);
         },
         on_admin_hide_comment(id) {
             axios

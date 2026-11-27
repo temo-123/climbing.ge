@@ -55,3 +55,25 @@ export function active_months(schedule) {
 }
 
 export { add_days, today };
+
+// "1–3" for a run of consecutive days, "2, 3, 5" otherwise (tour page + cards)
+export function durations_label(list) {
+    const d = [...new Set((list || []).map(Number).filter(n => n > 0))].sort((a, b) => a - b);
+    if (!d.length) return '';
+    if (d.length === 1) return String(d[0]);
+    const consecutive = d.every((n, i) => i === 0 || n === d[i - 1] + 1);
+    return consecutive ? `${d[0]}–${d[d.length - 1]}` : d.join(', ');
+}
+
+// season + duration line for the tour page and cards — summary = TourScheduleService::summary
+// returns { season: '1 Jan – 15 Mar' | '' (all year), all_year, duration: '1–3' | '', max_days }
+export function schedule_summary(summary, locale = 'en-GB') {
+    if (!summary) return { season: '', all_year: true, duration: '', max_days: 0 };
+    const durations = summary.durations_set ? (summary.durations || []) : [];
+    return {
+        season: season_ranges(summary, locale).join(', '),
+        all_year: !!summary.all_year,
+        duration: durations_label(durations),
+        max_days: durations.length ? Math.max(...durations.map(Number)) : 0,
+    };
+}

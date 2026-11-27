@@ -21,8 +21,12 @@
                           <span class="tourprice location" v-if="tour_data_prop.locale_data.location">
                             <i class="fa fa-map-marker" aria-hidden="true"></i> {{ tour_data_prop.locale_data.location }}
                           </span>
-                          <span class="tourprice duration" v-if="tour_data_prop.locale_data.duration">
-                            <i class="fa fa-clock-o" aria-hidden="true"></i> {{ tour_data_prop.locale_data.duration }}
+                          <!-- duration: from the Season & duration tab / price list, else the free text -->
+                          <span class="tourprice duration" v-if="duration_text">
+                            <i class="fa fa-clock-o" aria-hidden="true"></i> {{ duration_text }}
+                          </span>
+                          <span class="tourprice duration" v-if="sched.season">
+                            <i class="fa fa-calendar" aria-hidden="true"></i> {{ sched.season }}
                           </span>
                         </div>
                     </figcaption>
@@ -45,6 +49,8 @@
 </template>
 
 <script>
+import { schedule_summary } from '../../../../services/shop/tourSchedule.js'
+
 export default {
     components: {
         // lingallery,
@@ -57,6 +63,17 @@ export default {
             // image_num: 0,
             // image_length: 0,
         };
+    },
+    computed: {
+        sched() {
+            return schedule_summary(this.tour_data_prop.schedule, this.$i18n.locale === 'ka' ? 'ka-GE' : 'en-GB');
+        },
+        duration_text() {
+            if (this.sched.duration) {
+                return this.sched.duration === '1' ? this.$t('shop.tour.calc.one_day') : this.$t('shop.tour.calc.n_days', { n: this.sched.duration });
+            }
+            return (this.tour_data_prop.locale_data && this.tour_data_prop.locale_data.duration) || '';
+        },
     },
     mounted() {
         //

@@ -8,4 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 class Article_comment_answer extends Model
 {
     use HasFactory;
+
+    // comment_id = top-level comment, answer_id = the reply (both article_comments.id)
+    protected $fillable = ['comment_id', 'answer_id'];
 }

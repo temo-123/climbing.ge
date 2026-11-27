@@ -21,7 +21,10 @@ use App\Notifications\comments\AdminComplaintNotification;
 // use App\Notifications\comments\CommentEmailVarificationNotification;
 
 class CommentService extends EmailVarificationeService
-{   
+{
+    // request `data.*` keys a commenter may set (article comments + product feedbacks)
+    private const INPUT_FIELDS = ['name', 'surname', 'email', 'text', 'stars', 'have_product'];
+
     public static function create_comment($request, $comment_model, $comment_user_relation_modal, $prefix, $relatione_prefix)
     {
         /*
@@ -53,7 +56,7 @@ class CommentService extends EmailVarificationeService
             $auth = auth('sanctum')->user();
 
             if ($auth) {
-                if($auth->role[0]['slug'] == 'ban'){
+                if($auth->role->contains('slug', 'ban')){
                     return 'Your profile has been blocked. You cannot add a comment.';
                 }
             }
@@ -64,15 +67,20 @@ class CommentService extends EmailVarificationeService
                 }
             }
 
-            unset($data['is_verify_isset']);
+            // only what the commenter types — published / admin_hidden / deleted_* / ids
+            // used to be writable from the request (a guest could self-publish)
+            $data = array_intersect_key((array) $data, array_flip(self::INPUT_FIELDS));
+            $data['text'] = strip_tags((string) ($data['text'] ?? ''));
 
-            $data[$prefix.'_id'] = $request[$prefix.'_id'];
+            $new_comment = new $comment_model;
+            $new_comment->forceFill($data);
+            $new_comment[$prefix.'_id'] = $request[$prefix.'_id'];
+            $new_comment['published'] = $auth ? 1 : 0;
+            // Eloquent save, not insertGetId(): insertGetId skipped created_at, so every
+            // comment had created_at = NULL (no date in the thread, 0 on the dashboard)
+            $new_comment->save();
 
-            if ($auth) {
-                $data['published'] = 1;
-            }
-            
-            $activ_id = $comment_model::insertGetId($data);
+            $activ_id = $new_comment->id;
 
             if ($auth) {
                 // if user registred & authed created relation
@@ -366,10 +374,16 @@ class CommentService extends EmailVarificationeService
         $em['confirmed'] = 1;
         $em -> save();
 
+        $newly_published = [];
         foreach ($em->article_comments as $art_comm) {
+            if ((int) $art_comm['published'] !== 1 && $art_comm['deleted_reason'] === null && !$art_comm['admin_hidden']) {
+                $newly_published[] = $art_comm->id;
+            }
             $art_comm['published'] = 1;
             $art_comm -> save();
         }
+        // guest replies just went public → now tell the parent's author
+        \App\Services\ArticleCommentAnswerService::notify_published_answers($newly_published);
         foreach ($em->product_feedbacks as $prod_comm) {
             $prod_comm['published'] = 1;
             $prod_comm -> save();
