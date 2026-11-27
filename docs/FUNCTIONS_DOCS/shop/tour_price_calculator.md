@@ -32,7 +32,7 @@ Saving checks that `persons to ≥ persons from` and that two rules with the sam
 
 ## Admin: Prices tab
 
-Edit tour → **Prices** (4th tab), saved separately from the tour with **Save prices**, which replaces all of the tour's rules.
+Edit tour → **Prices** (4th tab). **Save prices** replaces all of the tour's rules. The tour's main **Save** button also saves this tab when it has unsaved changes (see *Saving from the main Save* in `tour_schedule.md`).
 
 - **Currency:** fixed to euro (badge).
 - **Rules table:** one row per rule with days, persons from, persons to (empty = "and more"), price, and "price is" (per person / per group). Each row has an example ("2 persons → 360 €"), plus duplicate and delete buttons. A row with a problem turns yellow, the first problem shows above Save, and Save is disabled until it's fixed.

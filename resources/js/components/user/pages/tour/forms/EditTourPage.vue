@@ -202,13 +202,14 @@
                         </div>
                     </form>
                 </div>
-                <!-- price calculator rules, saved on their own -->
-                <div class="row" v-if="tab_num == 4">
-                    <TourPricesEditor :tour_id="$route.params.id" />
+                <!-- price calculator rules + season / durations / start days / lead time.
+                     v-show (not v-if) so edits survive switching tabs; the main Save also
+                     saves them when they changed (each tab keeps its own Save button too) -->
+                <div class="row" v-show="tab_num == 4">
+                    <TourPricesEditor ref="prices_editor" :tour_id="$route.params.id" />
                 </div>
-                <!-- season, durations, start days, lead time — saved on their own -->
-                <div class="row" v-if="tab_num == 5">
-                    <TourScheduleEditor :tour_id="$route.params.id" />
+                <div class="row" v-show="tab_num == 5">
+                    <TourScheduleEditor ref="schedule_editor" :tour_id="$route.params.id" />
                 </div>
             </div>
         </div>
@@ -335,7 +336,20 @@
             },
 
             edit_tour() {
+                if (this.is_loading) return;
+
+                const prices = this.$refs.prices_editor;
+                const schedule = this.$refs.schedule_editor;
+
+                // a broken price row would fail after the tour text is already saved — stop first
+                if (prices && prices.dirty && prices.problem) {
+                    this.tab_num = 4;
+                    alert(prices.problem);
+                    return;
+                }
+
                 this.is_loading = true
+                this.error = []
 
                 if (this.change_url_title) {
                     this.data.global_tour.change_url_title = this.change_url_title
@@ -359,23 +373,42 @@
                 formData.append('notify_mode', this.notify_mode)
 
                 axios
-                .post('/set_tour/edit_tour/'+this.$route.params.tour_id,
+                .post('/set_tour/edit_tour/'+this.$route.params.id,
                     formData
                 )
-                .then(response => {
-                    this.go_back(true)
-                })
                 .catch(error => {
-                    if (error.response.status == 422) {
+                    if (error.response && error.response.status == 422) {
                         this.error = error.response.data.validation
                     }
                     else{
                         alert(error)
                     }
+                    throw error
                 })
-                .finally(
+                // then the Prices and Season & duration tabs, only when they changed.
+                // Prices first: the schedule's "price on request" hints read the price list.
+                .then(() => {
+                    const prices_changed = !!(prices && prices.dirty);
+                    return (prices_changed ? prices.submit({ toast: false }).catch(msg => { this.tab_num = 4; throw msg; }) : Promise.resolve())
+                        .then(() => {
+                            if (schedule && schedule.dirty) {
+                                return schedule.submit({ toast: false }).catch(msg => { this.tab_num = 5; throw msg; });
+                            }
+                            if (prices_changed && schedule) return schedule.reload_price_durations();
+                        })
+                        .catch(msg => {
+                            // the tour itself is saved; stay on the page so the tab can be fixed
+                            alert(msg);
+                            throw msg;
+                        });
+                })
+                .then(() => {
+                    this.go_back(true)
+                })
+                .catch(() => {})
+                .finally(() => {
                     this.is_loading = false
-                )
+                })
             },
 
 

@@ -100,7 +100,7 @@ class TourController extends Controller
             }
         }
         else{
-            return $article_editing;
+            return $tour_editing;
         }   
     }
 

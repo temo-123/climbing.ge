@@ -1,6 +1,7 @@
 <template>
     <!-- Tour edit → "Season & duration" tab: when the tour can be booked and for
-         how many days. Saved on its own. docs/FUNCTIONS_DOCS/shop/tour_schedule.md -->
+         how many days. Saved with its own button or by the tour's main Save (EditTourPage calls
+         submit() when `dirty`). docs/FUNCTIONS_DOCS/shop/tour_schedule.md -->
     <div class="cg-ts">
         <div v-if="loading" class="text-center py-4"><div class="spinner-border text-primary" role="status"></div></div>
 
@@ -104,7 +105,7 @@
 
             <div v-if="error" class="alert alert-danger py-2">{{ error }}</div>
             <div class="cg-ts__actions">
-                <button type="button" class="btn btn-primary" :disabled="saving" @click="save">
+                <button type="button" class="btn btn-primary" :disabled="saving" @click="save_click">
                     <span v-if="saving" class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
                     {{ $t('admin.tour_schedule.save') }}
                 </button>
@@ -125,8 +126,10 @@
         data() {
             return {
                 loading: true,
+                loaded: false,   // false when loading failed: never save over the stored schedule
                 saving: false,
                 error: '',
+                saved_json: '',  // last loaded / saved payload, for `dirty`
                 price_durations: [],
                 form: {
                     all_year: true,
@@ -152,6 +155,25 @@
                     return Array.from({ length: Math.min(max - min + 1, 60) }, (_, i) => min + i);
                 }
                 return [];
+            },
+            // what save_tour_schedule receives
+            payload() {
+                const f = this.form;
+                return {
+                    all_year: f.all_year,
+                    seasons: f.all_year ? [] : f.seasons.map(({ from_month, from_day, to_month, to_day }) => ({ from_month, from_day, to_month, to_day })),
+                    duration_mode: f.duration_mode,
+                    duration_days: f.duration_days,
+                    duration_min: f.duration_min,
+                    duration_max: f.duration_max,
+                    start_weekdays: f.start_weekdays,
+                    lead_days: f.lead_days || 0,
+                    max_persons: f.max_persons === '' || f.max_persons === null ? null : parseInt(f.max_persons, 10),
+                };
+            },
+            // unsaved changes (EditTourPage's main Save only sends the schedule then)
+            dirty() {
+                return this.loaded && JSON.stringify(this.payload) !== this.saved_json;
             },
             // offered durations without a price row → "price on request" in the form
             unpriced() {
@@ -183,7 +205,7 @@
             load() {
                 this.loading = true;
                 axios.get('/set_tour/get_tour_schedule/' + this.tour_id)
-                    .then(r => this.fill(r.data))
+                    .then(r => { this.fill(r.data); this.loaded = true; })
                     .catch(() => { this.error = this.$t('admin.tour_schedule.load_failed'); })
                     .finally(() => { this.loading = false; });
             },
@@ -200,29 +222,31 @@
                     lead_days: d.lead_days || 0,
                     max_persons: d.max_persons || '',
                 };
+                this.saved_json = JSON.stringify(this.payload);
             },
-            save() {
-                if (this.saving) return;
+            save_click() { this.submit().catch(() => {}); },
+            // returns a promise (rejects with the message) so the tour's main Save can wait for it
+            submit({ toast = true } = {}) {
+                if (!this.loaded) return Promise.reject(this.$t('admin.tour_schedule.load_failed'));
+                if (this.saving) return Promise.reject(this.$t('admin.tour_schedule.save_failed'));
                 this.saving = true;
                 this.error = '';
-                const f = this.form;
-                axios.post('/set_tour/save_tour_schedule/' + this.tour_id, {
-                    all_year: f.all_year,
-                    seasons: f.all_year ? [] : f.seasons.map(({ from_month, from_day, to_month, to_day }) => ({ from_month, from_day, to_month, to_day })),
-                    duration_mode: f.duration_mode,
-                    duration_days: f.duration_days,
-                    duration_min: f.duration_min,
-                    duration_max: f.duration_max,
-                    start_weekdays: f.start_weekdays,
-                    lead_days: f.lead_days || 0,
-                    max_persons: f.max_persons === '' || f.max_persons === null ? null : parseInt(f.max_persons, 10),
-                })
+                return axios.post('/set_tour/save_tour_schedule/' + this.tour_id, this.payload)
                     .then(r => {
                         this.fill(r.data);
-                        this.$bus.$emit('toast', { type: 'success', message: this.$t('admin.tour_schedule.saved') });
+                        if (toast) this.$bus.$emit('toast', { type: 'success', message: this.$t('admin.tour_schedule.saved') });
                     })
-                    .catch(e => { this.error = (e.response && e.response.data && e.response.data.message) || this.$t('admin.tour_schedule.save_failed'); })
+                    .catch(e => {
+                        this.error = (e.response && e.response.data && e.response.data.message) || this.$t('admin.tour_schedule.save_failed');
+                        throw this.error;
+                    })
                     .finally(() => { this.saving = false; });
+            },
+            // the price list changed (main Save): refresh "price on request" hints without touching the form
+            reload_price_durations() {
+                return axios.get('/set_tour/get_tour_schedule/' + this.tour_id)
+                    .then(r => { this.price_durations = (r.data.price_durations || []).map(Number); })
+                    .catch(() => {});
             },
         },
     };

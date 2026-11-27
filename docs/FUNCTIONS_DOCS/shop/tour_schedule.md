@@ -80,7 +80,15 @@ Test: `TourReservationFlowTest::test_tour_page_and_lists_carry_the_season_and_du
 
 ## Admin: Season & duration tab
 
-Edit tour → **Season & duration** (5th tab). It is saved separately with **Save season & duration**.
+Edit tour → **Season & duration** (5th tab). It has its own **Save season & duration** button.
+
+**Saving from the main Save (Nov 27 2026):** the **Prices** and **Season & duration** tabs used to be saved only with their own buttons. They were also mounted with `v-if`, so switching tabs threw away unsaved edits, and the main **Save** quietly ignored both. Now:
+- Both tabs stay mounted (`v-show`), so edits survive switching tabs.
+- Each editor tracks `dirty` (compared with what was last loaded or saved) and has `submit()`, which returns a promise. Its own button still works.
+- The main **Save** first checks the price rows. If a changed row is broken, it opens the Prices tab and stops before anything is saved. Otherwise it saves the tour, then the prices (if changed), then the season & duration (if changed), and only then goes back to the list. If the schedule didn't change but the prices did, it reloads `price_durations` so the "price on request" hints stay correct.
+- If a tab fails to save, that tab opens with the error and the page stays open. The tour text is already saved by then.
+- A tab whose data failed to load is never saved, so an empty form can't wipe the stored prices or schedule.
+- The edit request now goes to `edit_tour/{id}` (it used to send `undefined`, which only worked because the server reads the IDs from `data`). `TourController::edit_tour` now returns its own validation response instead of crashing on an undefined `$article_editing`.
 
 - **Season:**
   - an **All year / Only in periods** switch

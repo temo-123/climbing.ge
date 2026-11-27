@@ -1,7 +1,8 @@
 <template>
     <!-- Tour edit → "Prices" tab: the price rules of the calculator on the tour page.
          One row = duration (days) + group size (from–to, empty "to" = and more) + price
-         per person or per group. Saved on its own (Save prices), replaces all rules.
+         per person or per group. Saved with its own button or by the tour's main Save
+         (EditTourPage calls submit() when `dirty`); replaces all rules.
          docs/FUNCTIONS_DOCS/shop/tour_price_calculator.md -->
     <div class="cg-tp">
         <div class="cg-tp__head">
@@ -60,7 +61,7 @@
             <div class="cg-tp__actions">
                 <button type="button" class="btn btn-outline-primary btn-sm" @click="add_row"><i class="fa fa-plus" aria-hidden="true"></i> {{ $t('admin.tour_prices.add_row') }}</button>
                 <button type="button" class="btn btn-outline-secondary btn-sm" @click="add_day"><i class="fa fa-calendar-plus-o" aria-hidden="true"></i> {{ $t('admin.tour_prices.add_day') }}</button>
-                <button type="button" class="btn btn-primary ms-auto" :disabled="saving || !!problem" @click="save">
+                <button type="button" class="btn btn-primary ms-auto" :disabled="saving || !!problem" @click="save_click">
                     <span v-if="saving" class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
                     {{ $t('admin.tour_prices.save') }}
                 </button>
@@ -115,8 +116,10 @@
         data() {
             return {
                 loading: true,
+                loaded: false,   // false when loading failed: never save (would wipe the rules)
                 saving: false,
                 error: '',
+                saved_json: '[]', // last loaded / saved rules, for `dirty`
                 currency: 'EUR',
                 symbols: { GEL: '₾', USD: '$', EUR: '€' },
                 rows: [],
@@ -139,6 +142,10 @@
                     if (p) return this.$t('admin.tour_prices.row_n', { n: i + 1 }) + ': ' + p;
                 }
                 return '';
+            },
+            // unsaved changes (EditTourPage's main Save only sends the prices then)
+            dirty() {
+                return this.loaded && JSON.stringify(this.clean_rules) !== this.saved_json;
             },
             preview() {
                 const rules = this.clean_rules.filter(r => r.days > 0 && r.persons_min > 0 && !isNaN(r.price));
@@ -205,20 +212,30 @@
                     .then(r => {
                         this.currency = 'EUR';
                         this.rows = (r.data.rules || []).map(row_of);
+                        this.saved_json = JSON.stringify(this.clean_rules);
+                        this.loaded = true;
                     })
                     .catch(() => { this.error = this.$t('admin.tour_prices.load_failed'); })
                     .finally(() => { this.loading = false; });
             },
-            save() {
-                if (this.problem || this.saving) return;
+            save_click() { this.submit().catch(() => {}); },
+            // returns a promise (rejects with the message) so the tour's main Save can wait for it
+            submit({ toast = true } = {}) {
+                if (!this.loaded) return Promise.reject(this.$t('admin.tour_prices.load_failed'));
+                if (this.problem) return Promise.reject(this.problem);
+                if (this.saving) return Promise.reject(this.$t('admin.tour_prices.save_failed'));
                 this.saving = true;
                 this.error = '';
-                axios.post('/set_tour/save_tour_prices/' + this.tour_id, { currency: this.currency, rules: this.clean_rules })
+                return axios.post('/set_tour/save_tour_prices/' + this.tour_id, { currency: this.currency, rules: this.clean_rules })
                     .then(r => {
                         this.rows = (r.data.rules || []).map(row_of);
-                        this.$bus.$emit('toast', { type: 'success', message: this.$t('admin.tour_prices.saved') });
+                        this.saved_json = JSON.stringify(this.clean_rules);
+                        if (toast) this.$bus.$emit('toast', { type: 'success', message: this.$t('admin.tour_prices.saved') });
                     })
-                    .catch(e => { this.error = (e.response && e.response.data && e.response.data.message) || this.$t('admin.tour_prices.save_failed'); })
+                    .catch(e => {
+                        this.error = (e.response && e.response.data && e.response.data.message) || this.$t('admin.tour_prices.save_failed');
+                        throw this.error;
+                    })
                     .finally(() => { this.saving = false; });
             },
         },
