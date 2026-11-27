@@ -4987,6 +4987,7 @@
                 "open_panel": "Open my account"
             },
             "all_tours": "See all tours",
+            "from": "From {price}",
             "calc": {
                 "duration": "Tour duration",
                 "less": "Fewer persons",

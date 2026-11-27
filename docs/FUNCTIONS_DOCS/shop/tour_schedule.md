@@ -73,6 +73,7 @@ The schedule used to reach only the booking calendar. The tour page and the tour
 - JS: `schedule_summary()` + `durations_label()` in `services/shop/tourSchedule.js` ("1–3 days", "2, 3, 5 days", "1 Dec – 15 Mar").
 - **Tour page:** "Duration - 1–3 days" and "Season - 1 Jan – 15 Mar", or "Runs all year".
 - **Cards** (shop `items/cards/TourCardComponent.vue`, guidebook `shop_items_for_guide/cards/TourCardComponent.vue`): a clock chip with the duration and a calendar chip with the season (only when it isn't all year).
+- **Shop card layout:** the old hover-only black overlay is gone (touch screens never saw the details, and the title link was an `<a>` nested in another). The whole card is now one router link: 16:9 photo with a "From N" price badge (`shop.tour.from`) bottom-left and the duration chip bottom-right, then an always-visible body with the title (2 lines max), location + season, the short description (3 lines max) and a "Read More" button. Same look as the guidebook card.
 - The reservation form is keyed by tour id. Opening a similar tour from a tour page reuses the page, and the form used to keep the previous tour's season, durations and prices.
 
 Test: `TourReservationFlowTest::test_tour_page_and_lists_carry_the_season_and_duration_schedule`.
