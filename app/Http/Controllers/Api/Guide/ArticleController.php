@@ -237,6 +237,8 @@ class ArticleController extends Controller
                                                                             ->orWhere('published', '=', 1);
                                                                     })
                                                                 ->first();
+            // own map geometry (latitude/longitude are columns; features localized) — map_geometry.md
+            \App\Services\MapGeometryService::attach($global_article, (string) $request->lang);
             $article = ArticlesService::get_locale_article_in_page($global_article, $request->lang);
 
             return $article;

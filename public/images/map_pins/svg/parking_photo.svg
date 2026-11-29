@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs><filter id="sh-parking" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.6" flood-color="#000" flood-opacity=".38"/></filter></defs>
+  <circle cx="32" cy="32" r="28" fill="#364fc7" stroke="#ffc233" stroke-width="3" filter="url(#sh-parking)"/>
+  <g transform="translate(18.000 18.000) scale(1.1667)" fill="#fff">
+        <rect x="1.5" y="1.5" width="21" height="21" rx="5.5"/>
+        <path fill="#364fc7" fill-rule="evenodd" d="M7.8 5.5 H13.6 A4.7 4.7 0 0 1 13.6 14.9 H11.1 V18.8 H7.8 Z M11.1 8.4 V12 H13.3 A1.8 1.8 0 0 0 13.3 8.4 Z"/>
+  </g>
+</svg>

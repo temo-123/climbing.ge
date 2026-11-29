@@ -89,7 +89,9 @@ class OutdoorController extends Controller
             $locale = "us";
         }
 
-        $regions = Region::select('id', 'map', $locale . '_text', $locale . '_name')->get();
+        $regions = Region::select('id', 'map', 'latitude', 'longitude', $locale . '_text', $locale . '_name')->get();
+        // region map geometry for the "Show map" modals / app — map_geometry.md
+        \App\Services\MapGeometryService::attach($regions, $locale === 'ka' ? 'ka' : 'en');
 
         foreach ($regions as $region) {
             $region['text'] = $region[$locale . '_text'];

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs><filter id="sh-event" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.6" flood-color="#000" flood-opacity=".38"/></filter></defs>
+  <circle cx="32" cy="32" r="28" fill="#b07a17" stroke="#ffc233" stroke-width="3" filter="url(#sh-event)"/>
+  <g transform="translate(18.000 18.000) scale(1.1667)" fill="#fff">
+        <path d="M5.5 2.5 H18.5 V9 A6.5 6.5 0 0 1 5.5 9 Z"/>
+        <path d="M6 4.2 H2.8 V7 A4.4 4.4 0 0 0 7.2 11.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+        <path d="M18 4.2 H21.2 V7 A4.4 4.4 0 0 1 16.8 11.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+        <rect x="10.6" y="14.5" width="2.8" height="4"/>
+        <rect x="6.8" y="18.2" width="10.4" height="3.6" rx="1.2"/>
+  </g>
+</svg>

@@ -56,7 +56,7 @@ export default {
             loadSiteData() {
                 this.isLoading = true;
                 const lang = localStorage.getItem('lang') || 'us';
-                axios.get("/get_site_data/get_site_locale_data_for_site/" + lang).then((response) => {
+                axios.get("/get_site_data/get_site_locale_data_for_site/" + lang + "?map_features=0").then((response) => {
                     this.siteData.data = response.data.locale_data || {};
                     this.siteData.loaded = true;
                     this.globalSiteData.data = response.data.global_data || {};

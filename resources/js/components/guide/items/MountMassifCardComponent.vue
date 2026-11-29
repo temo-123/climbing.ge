@@ -17,7 +17,7 @@
             </div>
 
             <!-- maps are stored as a bare <iframe> (tag-only), so has_text() can't be used here -->
-            <div class="cg-massif__map" v-if="has_map || osm_summits.length">
+            <div class="cg-massif__map" v-if="has_map || has_osm">
                 <mount-summits-map-modal
                     :mount-id="global.id"
                     :title="locale.title"
@@ -82,7 +82,7 @@
                 <div v-if="current.key === 'weather'" class="cg-massif__embed" v-html="global.weather"></div>
                 <div v-else-if="current.key === 'map'">
                     <!-- both maps exist → switch between them -->
-                    <div v-if="has_map && osm_summits.length" class="cg-massif__map-switch" role="group" :aria-label="$t('guide.massif.tab_map')">
+                    <div v-if="has_map && has_osm" class="cg-massif__map-switch" role="group" :aria-label="$t('guide.massif.tab_map')">
                         <button
                             type="button"
                             class="cg-massif__map-btn"
@@ -103,7 +103,7 @@
                         </button>
                     </div>
                     <div v-if="shown_map === 'google'" class="cg-massif__map-embed" v-html="global.map"></div>
-                    <massif-osm-map v-else-if="shown_map === 'osm'" :summits="osm_summits" :url="summit_url" />
+                    <massif-osm-map v-else-if="shown_map === 'osm'" :summits="osm_summits" :features="massif_features" :url="summit_url" />
                 </div>
                 <div v-else class="cg-massif__text article_text_block" v-html="current.html"></div>
             </div>
@@ -181,7 +181,7 @@
                 if (this.has_text(this.locale.text))      t.push({ key: 'about',   icon: 'fa-info-circle', label: this.$t('guide.massif.tab_about'),   html: this.locale.text });
                 if (this.has_text(this.locale.best_time)) t.push({ key: 'season',  icon: 'fa-calendar',    label: this.$t('guide.massif.tab_season'),  html: this.locale.best_time });
                 if (this.has_text(this.locale.how_get))   t.push({ key: 'getting', icon: 'fa-car',         label: this.$t('guide.massif.tab_getting'), html: this.locale.how_get });
-                if (this.has_map || this.osm_summits.length) t.push({ key: 'map',     icon: 'fa-map-marker',  label: this.$t('guide.massif.tab_map'),     html: '' });
+                if (this.has_map || this.has_osm) t.push({ key: 'map',     icon: 'fa-map-marker',  label: this.$t('guide.massif.tab_map'),     html: '' });
                 if (this.has_text(this.locale.what_need)) t.push({ key: 'gear',    icon: 'fa-suitcase',    label: this.$t('guide.massif.tab_gear'),    html: this.locale.what_need });
                 if (this.has_text(this.global.weather))   t.push({ key: 'weather', icon: 'fa-cloud',       label: this.$t('guide.massif.tab_weather'), html: '' });
                 return t;
@@ -195,11 +195,18 @@
                 return this.summits.filter(s => s.latitude != null && s.longitude != null
                     && !isNaN(Number(s.latitude)) && !isNaN(Number(s.longitude)));
             },
+            // the massif's own map features (camps, approaches… — map_geometry.md)
+            massif_features() {
+                return (this.global && this.global.map_features) || [];
+            },
+            has_osm() {
+                return this.osm_summits.length > 0 || this.massif_features.length > 0;
+            },
             // which map the tab draws: the chosen one if it exists, else whichever exists
             shown_map() {
-                if (this.map_view === 'osm' && this.osm_summits.length) return 'osm';
+                if (this.map_view === 'osm' && this.has_osm) return 'osm';
                 if (this.has_map) return 'google';
-                return this.osm_summits.length ? 'osm' : null;
+                return this.has_osm ? 'osm' : null;
             },
             current() {
                 return this.tabs.find(t => t.key === this.active) || this.tabs[0] || null;

@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class Region extends Model
 {
+    // main pin (latitude / longitude) + map_features — docs/FUNCTIONS_DOCS/guide/map_geometry.md
+    use \App\Models\Concerns\HasMapFeatures;
+
     use HasFactory;
 
     protected $fillable = [

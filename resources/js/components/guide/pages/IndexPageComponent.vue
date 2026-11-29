@@ -14,7 +14,7 @@
 
         <whatWeDoComponent />
 
-        <div class="container h-recent-work" v-if="this.$globalSiteData.data.map && this.$globalSiteData.data.map != 'function map() { [native code] }'">
+        <div class="container h-recent-work" v-if="map_points_count !== 0 || (this.$globalSiteData.data.map && this.$globalSiteData.data.map != 'function map() { [native code] }')">
 
             <h2 class='index_h2'>{{ $t('guide.title.topo') }}</h2>
 
@@ -22,8 +22,11 @@
             
             <h3 class="article_list_short_description"> {{this.$siteData.data.topo_description}} </h3>
 
-            <!-- Georgia-wide climbing map (site global data); sized by the global adaptive map rule -->
-            <div class="cg-index-map" v-html="this.$globalSiteData.data.map"></div>
+            <!-- "Climbing map of Georgia": the site's Google map ($globalSiteData.data.map) and the same
+                 map on OpenStreetMap with article cards on the pins (GET /api/map/site,
+                 docs/FUNCTIONS_DOCS/guide/climbing_map.md); the plain embed only if that request fails -->
+            <climbingMapComponent class="cg-index-map" @loaded="map_points_count = $event" />
+            <div v-if="map_points_count === 0" class="cg-index-map" v-html="this.$globalSiteData.data.map"></div>
         </div>
 
         <div class="h-recent-work" v-if="lastNews != [] && lastNews.length != 0">
@@ -84,6 +87,7 @@
 </template>
 
 <script>
+    import { defineAsyncComponent } from 'vue'
     import recentlyViewed from '../items/RecentlyViewedComponent.vue'
     import indexGalleryComponent from '../items/galleries/IndexGalleryComponent'
     import techtipsComponent from '../items/TechtipsComponent'
@@ -97,6 +101,8 @@
     import specialArticleComponent from '../items/SpecialArticleComponent'
 
     import productsSliderComponent from '../items/shop_items_for_guide/ProductsSliderComponent'
+    // Leaflet is big — own chunk, like MountMassifOsmMapComponent
+    const climbingMapComponent = defineAsyncComponent(() => import('../items/maps/ClimbingMapComponent.vue'))
     import toursSliderComponent from '../items/shop_items_for_guide/ToursSliderComponent'
     import teamMembersSliderComponent from '../items/TeamMembersSliderComponent'
     import suportLocalBisnesIndexComponent from '../items/SuportLocalBisnesIndexComponent'
@@ -111,6 +117,8 @@
         ],
         data: function () {
             return {
+                // pins on the OpenStreetMap: null = loading, 0 = none (old Google embed shown)
+                map_points_count: null,
                 newses: [],
                 lastNews: [],
                 // products: [],
@@ -132,6 +140,7 @@
             whatWeDoComponent,
             specialArticleComponent,
             productsSliderComponent,
+            climbingMapComponent,
             toursSliderComponent,
             teamMembersSliderComponent,
             suportLocalBisnesIndexComponent,

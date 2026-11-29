@@ -56,6 +56,11 @@
                         </div>
                     </div>
                 </form>
+
+                    <!-- own map geometry: main pin + points / lines / areas (saved on its own, map_geometry.md) -->
+                    <div class="mt-3" v-if="$route.params.id">
+                        <mapFeaturesEditor model="region" :id="$route.params.id" />
+                    </div>
             </div>
             <div class="row" v-show="tab_num == 2">
                 <div class="jumbotron width_100">
@@ -107,6 +112,9 @@
 </template>
 
 <script>
+    import { defineAsyncComponent } from 'vue'
+    // Leaflet is big — own chunk
+    const mapFeaturesEditor = defineAsyncComponent(() => import('../../items/maps/MapFeaturesEditorComponent.vue'))
     // import { editor_config } from '../../../../mixins/editor/editor_config_mixin.js'
 
     // import { going } from '../../../../mixins/easy_navigation_mixin.js'
@@ -116,6 +124,7 @@
         //     editor_config
         // ],
         components: {
+            mapFeaturesEditor,
             // StackModal,
         },
         props: [

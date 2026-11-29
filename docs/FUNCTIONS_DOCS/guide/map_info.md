@@ -1,5 +1,7 @@
 # Map info (`map_info`) for the mobile app
 
+> Our own stored geometry (`latitude` / `longitude` + `map_features`) is in [map_geometry.md](map_geometry.md). `map_info` stays as the parsed embed, a fallback for records without it.
+
 The `map` column on articles, mounts and events holds a pasted Google embed `<iframe>` (sometimes only a place name on events). The web renders that HTML directly. The Expo mobile app can't use the raw HTML well, so every Article / Mount / Event JSON also carries a read-only **`map_info`**, parsed by `App\Services\MapEmbedService::parse()` (added through the `App\Models\Concerns\HasMapInfo` trait). `map` itself is unchanged, so the web is not affected.
 
 | `kind` | Source | Fields set |

@@ -85,6 +85,11 @@
                                 <input type="text" name="name" v-model="data.global_data.map"  class="form-control"> 
                             </div>
                         </div>
+
+                    <!-- own map geometry: main pin + points / lines / areas (saved on its own, map_geometry.md) -->
+                    <div class="mt-3" v-if="$route.params.id">
+                        <mapFeaturesEditor model="event" :id="$route.params.id" />
+                    </div>
     
                         <div class="form-group clearfix row">
                             <label for="name" class='col-md-4 control-label'>{{ $t('admin.events.no_concrete_day_label') }}</label>
@@ -243,6 +248,9 @@
 </template>
 
 <script>
+    import { defineAsyncComponent } from 'vue'
+    // Leaflet is big — own chunk
+    const mapFeaturesEditor = defineAsyncComponent(() => import('../../../items/maps/MapFeaturesEditorComponent.vue'))
     // import { editor_config } from '../../../../../mixins/editor/editor_config_mixin.js'
     // import { general_info } from '../../../../../mixins/general_info_mixin.js'
     // import GlobalInfoFormBlock from '../../../items/GlobalInfoFormBlockComponent.vue'
@@ -259,6 +267,7 @@
             // 'back_url',
         ],
         components: {
+            mapFeaturesEditor,
             // GlobalInfoFormBlock,
             moment,
             single_image_edit,

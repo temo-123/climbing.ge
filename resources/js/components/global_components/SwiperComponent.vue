@@ -730,13 +730,23 @@
     overflow: hidden;
   }
 
+  /* same hold-yellow pill as desktop (the old faint see-through fill left the
+     dark ink text unreadable on the photo); a bit smaller, 44px tap height */
   .slide_read_more_btn {
     margin-top: 14px;
-    padding: 9px 16px;
+    min-height: 44px;
+    padding: 10px 20px;
+    gap: 8px;
     font-size: 12.5px;
-    letter-spacing: 1.2px;
-    /* no hover on touch — a faint fill so it still reads as a button */
-    background: rgba(255,255,255,0.08);
+    letter-spacing: 1px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* no hover on touch — press feedback instead */
+  .slide_read_more_btn:active {
+    background: #fff;
+    border-color: #fff;
   }
 
   .progress_bars {

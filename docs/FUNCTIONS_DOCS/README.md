@@ -17,6 +17,8 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Climber points & active-climbers list | [guide/climber_points.md](guide/climber_points.md) |
 | Mountaineering route page: mountain massif card | [guide/mount_massif_card.md](guide/mount_massif_card.md) |
 | Map info for the mobile app: `map_info` (place / My Maps / text, roadmap vs satellite, coordinates) parsed from the `map` embed on articles, mounts, events | [guide/map_info.md](guide/map_info.md) |
+| Map geometry: own `latitude`/`longitude` + `map_features` (points / lines / areas) on articles, events, mounts, regions; Google import (`maps:import-google`), admin map editor, map API, Google / OpenStreetMap tabs | [guide/map_geometry.md](guide/map_geometry.md) |
+| Guidebook home "Climbing map of Georgia" + region "Show map": OpenStreetMap + Google tab of the same map, article / summit cards in the pin popups | [guide/climbing_map.md](guide/climbing_map.md) |
 | Article right menu: sections built from the page's subtitles, current-section highlight | [guide/article_right_menu.md](guide/article_right_menu.md) |
 | Article pages: Text / Cards view switch | [guide/article_view_switch.md](guide/article_view_switch.md) |
 | Outdoor / ice sectors: Full / Tiles / Table / Tabs views, whole-row route click | [guide/sector_views.md](guide/sector_views.md) |

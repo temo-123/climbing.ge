@@ -37,26 +37,31 @@
             </div>
 
             <div class="mount-map-osm" v-if="hasOsmData && (!map || activeTab === 'osm')">
+                <map-frame ref="frame" height="min(500px, 65vh)" :fit="bounds.length > 1 ? refit : null">
                 <l-map
-                    style="width: 100%; height: min(500px, 65vh); min-height: 260px; border-radius: 8px;"
+                    style="width: 100%; height: 100%;"
                     :zoom="mapZoom"
                     :center="mapCenter"
                     :use-global-leaflet="false"
+                    @ready="fit"
                 >
-                    <l-tile-layer
-                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                        attribution="&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors"
-                    />
+                    <map-base-layers />
+                    <!-- the massif's own features: camps, approaches… (map_geometry.md) -->
+                    <map-features-layer :features="features" />
                     <l-marker
                         v-for="summit in geoSummits"
                         :key="summit.id"
                         :lat-lng="[summit.latitude, summit.longitude]"
+                        :icon="summit_pin"
+                        @ready="m => m.setIcon(summit_pin)"
                     >
-                        <l-popup :options="{ maxWidth: 260, minWidth: 240 }">
-                            <summit-card :summit="summit" />
+                        <l-tooltip :options="{ direction: 'top' }">{{ summit.title }}<template v-if="summit.height"> · {{ summit.height }} m</template></l-tooltip>
+                        <l-popup :options="{ maxWidth: 260, minWidth: 250 }">
+                            <map-summit-card :summit="summit" :subtitle="title || null" />
                         </l-popup>
                     </l-marker>
                 </l-map>
+                </map-frame>
             </div>
 
             <div class="mount-map-summits">
@@ -81,16 +86,21 @@
 </template>
 
 <script>
-    import { LMap, LTileLayer, LMarker, LPopup } from '@vue-leaflet/vue-leaflet'
+    import { LMap, LMarker, LPopup, LTooltip } from '@vue-leaflet/vue-leaflet'
     import 'leaflet/dist/leaflet.css'
-    import SummitCard from '../../summit/items/cards/SummitCardComponent.vue'
+    import MapBaseLayers from '../maps/MapBaseLayersComponent.vue'
+    import MapFeaturesLayer from '../maps/MapFeaturesLayerComponent.vue'
+    import { all_coords } from '../../../services/guide/mapLinks'
+    import MapSummitCard from '../maps/MapSummitCardComponent.vue'
+    import MapFrame from '../maps/MapFrameComponent.vue'
+    import { summit_icon } from '../maps/mapPins'
 
     const GEORGIA_CENTER = [42.3154, 43.3569]
     const SUMMIT_BASE = (process.env.MIX_APP_SSH || 'http://') + (process.env.MIX_SUMMIT_URL || '')
 
     export default {
         name: 'MountSummitsMapModalComponent',
-        components: { LMap, LTileLayer, LMarker, LPopup, SummitCard },
+        components: { LMap, LMarker, LPopup, LTooltip, MapSummitCard, MapBaseLayers, MapFeaturesLayer, MapFrame },
         props: {
             mountId: {
                 type: [String, Number],
@@ -111,15 +121,22 @@
                 loading: false,
                 loaded: false,
                 summits: [],
-                activeTab: this.map ? 'google' : 'osm'
+                // massif map_features (GET /api/map/record/mount/{id}/{lang})
+                features: [],
+                // overview of several summits → OpenStreetMap first (same rule as the app)
+                activeTab: 'osm'
             }
         },
         computed: {
+            summit_pin() { return summit_icon() },
             geoSummits() {
                 return this.summits.filter(s => s.latitude != null && s.longitude != null)
             },
             hasOsmData() {
-                return this.geoSummits.length > 0
+                return this.geoSummits.length > 0 || this.features.length > 0
+            },
+            bounds() {
+                return all_coords(this.features, this.geoSummits.map(s => [s.latitude, s.longitude]))
             },
             mapCenter() {
                 if (this.geoSummits.length === 0) return GEORGIA_CENTER
@@ -149,7 +166,21 @@
                     this.get_summits()
                 }
             },
+            fit(map) {
+                this.leaflet = map
+                this.$refs.frame && this.$refs.frame.attach(map)
+                setTimeout(() => { map.invalidateSize(); this.refit(false) }, 300)
+            },
+            refit(animate = true) {
+                const map = this.leaflet
+                if (!map) return
+                if (this.bounds.length > 1) map.fitBounds(this.bounds, { padding: [30, 30], maxZoom: 13, animate })
+                else if (this.bounds.length === 1) map.setView(this.bounds[0], 12, { animate })
+            },
             get_summits() {
+                axios.get('map/record/mount/' + this.mountId + '/' + (localStorage.getItem('lang') || 'en'))
+                    .then(response => { this.features = response.data.map_features || [] })
+                    .catch(() => {})
                 this.loading = true
                 axios.get('summit/list_filtered/' + this.mountId)
                     .then(response => { this.summits = response.data })

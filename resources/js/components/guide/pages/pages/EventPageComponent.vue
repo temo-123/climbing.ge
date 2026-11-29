@@ -53,9 +53,16 @@
                         </template>
                     </section>
 
-                    <section v-if="g.map" class="cg-ev-section">
+                    <section v-if="g.map || has_osm" class="cg-ev-section">
                         <h2 id="map">{{ $t('guide.article.title.locatione') }}</h2>
-                        <div class="cg-ev-map" v-html="g.map"></div>
+                        <!-- Google embed first; OpenStreetMap tab with our own geometry (map_geometry.md).
+                             A place name instead of an embed (some events) stays plain text -->
+                        <mapTabs v-if="has_embed || has_osm" class="cg-ev-map" :embed="has_embed ? g.map : ''" :has_osm="has_osm" first="google">
+                            <template #osm>
+                                <osmFeaturesMap :features="g.map_features || []" :main="main_pin" />
+                            </template>
+                        </mapTabs>
+                        <div v-else class="cg-ev-map" v-html="g.map"></div>
                     </section>
                 </div>
 
@@ -73,7 +80,7 @@
                         </dl>
                         <interestedButton v-if="status.key !== 'finished'" :event="g" variant="big" class="w-100" />
                         <p class="cg-ev-glance__hint" v-if="status.key !== 'finished'">{{ $t('guide.events.reminder_hint') }}</p>
-                        <a v-if="g.map" href="#map" class="btn btn-outline-secondary btn-sm w-100 mt-2" @click.prevent="jump('map')"><i class="fa fa-map-marker" aria-hidden="true"></i> {{ $t('guide.events.see_map') }}</a>
+                        <a v-if="g.map || has_osm" href="#map" class="btn btn-outline-secondary btn-sm w-100 mt-2" @click.prevent="jump('map')"><i class="fa fa-map-marker" aria-hidden="true"></i> {{ $t('guide.events.see_map') }}</a>
                     </div>
                 </aside>
             </div>
@@ -110,9 +117,13 @@
     import emptyPageComponent from '../../../global_components/EmptyPageComponent'
     import { event_status, range_label, has_time, to_date, fmt, intl_locale } from '../../../../services/guide/eventDates.js'
     import { interested, interested_count, load_interested } from '../../../../services/guide/interested.js'
+    import { defineAsyncComponent } from 'vue'
+    import mapTabs from '../../../global_components/maps/MapTabsComponent.vue'
+    // Leaflet is big — loaded when the OpenStreetMap tab opens
+    const osmFeaturesMap = defineAsyncComponent(() => import('../../../global_components/maps/OsmFeaturesMapComponent.vue'))
 
     export default {
-        components: { EventDates, articlePreloader, metaData, breadcrumb, interestedButton, eventCard, emptyPageComponent },
+        components: { EventDates, articlePreloader, metaData, breadcrumb, interestedButton, eventCard, emptyPageComponent, mapTabs, osmFeaturesMap },
         data() {
             return {
                 event: {},
@@ -128,6 +139,16 @@
             range() { return range_label(this.g, intl_locale(this.$i18n)); },
             time() { return has_time(this.g) ? fmt(to_date(this.g.start_data), intl_locale(this.$i18n), { hour: '2-digit', minute: '2-digit', hour12: false }) : ''; },
             count() { return this.interested.delta && interested_count(this.g); },
+            has_embed() { return /<(iframe|img)\b/i.test(String(this.g.map || '')); },
+            main_pin() {
+                if (this.g.latitude == null || this.g.longitude == null) return null;
+                return {
+                    lat: Number(this.g.latitude), lng: Number(this.g.longitude),
+                    title: this.event.locale_event && this.event.locale_event.title,
+                    image: this.g.image ? '/public/images/event_img/' + this.g.image : null,
+                };
+            },
+            has_osm() { return !!this.main_pin || (this.g.map_features || []).length > 0; },
         },
         mounted() {
             this.get_event();

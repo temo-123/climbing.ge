@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs><filter id="sh-ice" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.6" flood-color="#000" flood-opacity=".38"/></filter></defs>
+  <circle cx="32" cy="32" r="25.5" fill="#1c7ed6" stroke="#ffffff" stroke-width="2.5" filter="url(#sh-ice)"/>
+  <g transform="translate(19.250 19.250) scale(1.0625)" fill="#fff">
+        <rect x="1.5" y="2.5" width="21" height="3.6" rx="1.4"/>
+        <path d="M2.6 5.5 H7.2 L4.9 15.5 Z"/>
+        <path d="M7.8 5.5 H12.6 L10.2 21.5 Z"/>
+        <path d="M13.2 5.5 H17.6 L15.4 13.5 Z"/>
+        <path d="M18.2 5.5 H21.6 L19.9 18.5 Z"/>
+  </g>
+</svg>

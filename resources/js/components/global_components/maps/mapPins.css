@@ -1,0 +1,64 @@
+/* Teardrop pins (mapPins.js). divIcons live outside Vue components, so this is global. */
+.cg-pin {
+    background: none;
+    border: 0;
+}
+.cg-pin__in {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform-origin: 50% 100%;
+    transition: transform .12s ease;
+}
+.cg-pin__shape {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35));
+}
+.cg-pin__shape path {
+    fill: var(--pin);
+    stroke: #fff;
+    stroke-width: 2;
+}
+/* the glyph sits in the round head of the pin (centre 15,15 of 30×40) */
+.cg-pin__g {
+    position: absolute;
+    left: 50%;
+    top: 37.5%;
+    width: 58%;
+    aspect-ratio: 1;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    line-height: 1;
+    pointer-events: none;
+}
+.cg-pin__g svg {
+    width: 100%;
+    height: 100%;
+}
+.cg-pin__g .fa {
+    font-size: 13px;
+}
+.cg-pin--big .cg-pin__g .fa {
+    font-size: 15px;
+}
+.cg-pin__g b {
+    font-family: var(--cg-font-display, sans-serif);
+    font-weight: 800;
+    font-size: 15px;
+}
+.cg-pin--big .cg-pin__g b {
+    font-size: 17px;
+}
+.cg-pin:hover {
+    z-index: 1000 !important;
+}
+.cg-pin:hover .cg-pin__in {
+    transform: scale(1.15);
+}

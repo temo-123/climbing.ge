@@ -26,11 +26,22 @@
             </div>
         </div>
 
+        <!-- the general map's own geometry (guidebook home OpenStreetMap; saved on its own, map_geometry.md) -->
+        <div class="form-group clearfix" v-if="global_editing_data && global_editing_data.id">
+            <div class="col-8 offset-md-2">
+                <mapFeaturesEditor model="site" :id="global_editing_data.id" />
+            </div>
+        </div>
+
     </form>
 </template>
     
 <script>
+    import { defineAsyncComponent } from 'vue'
+    // Leaflet is big — own chunk
+    const mapFeaturesEditor = defineAsyncComponent(() => import('../../../../items/maps/MapFeaturesEditorComponent.vue'))
     export default {
+        components: { mapFeaturesEditor },
         props: {
             global_data_prop: null,
             // validation messages from the save request, by field

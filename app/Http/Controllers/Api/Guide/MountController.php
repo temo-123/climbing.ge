@@ -76,16 +76,22 @@ class MountController extends Controller
             $massif['summits'] = Summit::where('mount_id', $mounts_system->id)
                 ->where('published', 1)
                 ->orderByDesc('height')
-                ->get(['id', 'title', 'ka_title', 'url_title', 'height', 'latitude', 'longitude'])
+                ->get(['id', 'title', 'ka_title', 'url_title', 'height', 'latitude', 'longitude', 'image'])
                 ->map(fn ($s) => [
                     'id'        => $s->id,
                     'title'     => ($is_ka && $s->ka_title) ? $s->ka_title : $s->title,
                     'url_title' => $s->url_title,
                     'height'    => $s->height,
+                    'image'     => $s->image,
                     'latitude'  => $s->latitude !== null ? (float) $s->latitude : null,
                     'longitude' => $s->longitude !== null ? (float) $s->longitude : null,
                 ])
                 ->values();
+
+            // own map geometry of the massif (latitude/longitude + localized features) — map_geometry.md
+            if (($massif['global_data'] ?? null) instanceof Mount) {
+                \App\Services\MapGeometryService::attach($massif['global_data'], $is_ka ? 'ka' : 'en');
+            }
 
             return $massif;
         }

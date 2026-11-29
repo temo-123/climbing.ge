@@ -168,6 +168,13 @@ class SiteDataController extends Controller
         // Get global data
         $globalData = Site::first();
 
+        // the home "Climbing map of Georgia" geometry (latitude / longitude are columns) for the
+        // mobile app — docs/FUNCTIONS_DOCS/guide/map_geometry.md. The website boots with
+        // ?map_features=0: its home map reads GET /api/map/site instead.
+        if ($globalData && $request->query('map_features') !== '0') {
+            \App\Services\MapGeometryService::attach($globalData, $lang === 'ka' ? 'ka' : 'en');
+        }
+
         // Get all locale data grouped by locale using the service
         $allLocaleData = \App\Services\Abstract\LocaleSiteService::getGroupedByLocale();
         

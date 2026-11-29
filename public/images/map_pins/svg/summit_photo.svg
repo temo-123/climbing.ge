@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs><filter id="sh-summit" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.6" flood-color="#000" flood-opacity=".38"/></filter></defs>
+  <circle cx="32" cy="32" r="28" fill="#6c45c4" stroke="#ffc233" stroke-width="3" filter="url(#sh-summit)"/>
+  <g transform="translate(18.000 18.000) scale(1.1667)" fill="#fff">
+        <rect x="5.4" y="2" width="2.4" height="19.5" rx="1.2"/>
+        <path d="M7.6 2.6 H20.8 L17 8.2 L20.8 13.8 H7.6 Z"/>
+        <rect x="2.5" y="19.8" width="8.2" height="2.4" rx="1.2"/>
+  </g>
+</svg>

@@ -24,6 +24,9 @@ use App\Models\Guide\Region;
 
 class Article extends Model
 {
+    // main pin (latitude / longitude) + map_features — docs/FUNCTIONS_DOCS/guide/map_geometry.md
+    use \App\Models\Concerns\HasMapFeatures;
+
     // map_info for the mobile app (parsed `map` embed) — docs/FUNCTIONS_DOCS/guide/map_info.md
     use \App\Models\Concerns\HasMapInfo;
 

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs><filter id="sh-crag" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.6" flood-color="#000" flood-opacity=".38"/></filter></defs>
+  <circle cx="32" cy="32" r="28" fill="#e8590c" stroke="#ffc233" stroke-width="3" filter="url(#sh-crag)"/>
+  <g transform="translate(18.000 18.000) scale(1.1667)" fill="#fff">
+        <path d="M0.8 22 L3.6 15.5 L6 16.2 L8.4 9.8 L10.6 10.6 L12.6 4 L15.6 2 L17.4 5.2 L15.6 8.6 L16.6 12.4 L15.4 16 L16.8 22 Z"/>
+        <path d="M19.4 6.4 L22.6 7.4 L21.8 10.6 L18.6 9.8 Z"/>
+        <path d="M18.6 13.4 L21.8 14 L21.2 17.2 L18 16.6 Z"/>
+        <circle cx="21.4" cy="20.4" r="1.6"/>
+  </g>
+</svg>

@@ -27,18 +27,21 @@
         </div>
         
         <!-- how get + map -->
-        <div v-if="has_text(locale.how_get) || has_map" class="cg-section">
+        <div v-if="has_text(locale.how_get) || has_map || has_osm" class="cg-section">
             <h2 id="how_to_get_there">{{ $t('guide.article.title.how get')}}</h2>
 
             <div v-if="has_text(locale.how_get)">
                 <span v-html="locale.how_get" class="article_text_block"></span>
             </div>
 
-            <!-- map -->
-            <div v-if="has_map">
-                <div class="article_map">
-                    <span v-html="this.article_prop.global_data.map"></span>
-                </div>
+            <!-- map: Google embed first (the place, directions, Street View); OpenStreetMap tab
+                 with our own geometry (map_geometry.md) -->
+            <div v-if="has_map || has_osm" class="article_map">
+                <mapTabs :embed="has_map ? article_prop.global_data.map : ''" :has_osm="has_osm" first="google">
+                    <template #osm>
+                        <osmFeaturesMap :features="map_features" :main="main_pin" />
+                    </template>
+                </mapTabs>
             </div>
         </div>
 
@@ -95,6 +98,10 @@
     import gearChecklist from './GearChecklistComponent.vue'
     import Donation from '../DonationComponent.vue'
     import IndoorHours from '../IndoorHoursComponent.vue'
+    import { defineAsyncComponent } from 'vue'
+    import mapTabs from '../../../global_components/maps/MapTabsComponent.vue'
+    // Leaflet is big — loaded when the OpenStreetMap tab opens
+    const osmFeaturesMap = defineAsyncComponent(() => import('../../../global_components/maps/OsmFeaturesMapComponent.vue'))
 
     export default {
         props: {
@@ -113,6 +120,8 @@
             LocalBisnesListComponentComponent,
             Donation,
             IndoorHours,
+            mapTabs,
+            osmFeaturesMap,
         },
         computed: {
             gear_checklist() {
@@ -133,6 +142,22 @@
             has_map() {
                 const map = this.article_prop.global_data && this.article_prop.global_data.map
                 return this.has_text(map) || /<(iframe|img|embed|object|video)\b/i.test(String(map || ''))
+            },
+            map_features() {
+                return (this.article_prop.global_data && this.article_prop.global_data.map_features) || []
+            },
+            // the page's own pin (crag / gym / route start) with the article photo
+            main_pin() {
+                const g = this.article_prop.global_data || {}
+                if (g.latitude == null || g.longitude == null) return null
+                return {
+                    lat: Number(g.latitude), lng: Number(g.longitude),
+                    title: this.locale.title,
+                    image: g.image ? '/public/images/' + g.category + '_img/' + g.image : null,
+                }
+            },
+            has_osm() {
+                return !!this.main_pin || this.map_features.length > 0
             },
             no_price_info() {
                 return this.article_prop.global_data.category == 'indoor' && this.article_prop.global_data.price_status === 'no_info'

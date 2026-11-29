@@ -69,6 +69,8 @@ class EventController extends Controller
         if ($event_count > 0) {
             $global_event = Event::where('url_title', '=', $request->url_title)->where('published', '=', 1)->first();
             $global_event->interested_count = Interested_event::where('event_id', $global_event->id)->count();
+            // own map geometry (latitude/longitude columns + localized features) — map_geometry.md
+            \App\Services\MapGeometryService::attach($global_event, $request->lang == 'ka' ? 'ka' : 'en');
 
             if($request->lang == 'ka'){
                 $local_event = $global_event->ka_event;

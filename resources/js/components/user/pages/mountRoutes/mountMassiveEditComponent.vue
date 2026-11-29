@@ -78,6 +78,11 @@
                             </div>
                         </div>
 
+                    <!-- own map geometry: main pin + points / lines / areas (saved on its own, map_geometry.md) -->
+                    <div class="mt-3" v-if="$route.params.id">
+                        <mapFeaturesEditor model="mount" :id="$route.params.id" />
+                    </div>
+
                         <div class="form-group row">
                             <label for="name" class='col-md-2 control-label'> {{ $t('admin.mount_routes.weather_label') }} </label>
                             <div class="col-md-10">
@@ -190,6 +195,9 @@
 </template>
 
 <script>
+    import { defineAsyncComponent } from 'vue'
+    // Leaflet is big — own chunk
+    const mapFeaturesEditor = defineAsyncComponent(() => import('../../items/maps/MapFeaturesEditorComponent.vue'))
     // import validator_alerts_component from '../../items/validator_alerts_component.vue'
     import notify_subscribers from '../../items/form/parts/NotifySubscribersComponent.vue'
     import published_item from '../../items/form/parts/PublishedValueComponent.vue'
@@ -200,6 +208,7 @@
             //
         ],
         components: {
+            mapFeaturesEditor,
             notify_subscribers,
             published_item,
             // validator_alerts_component

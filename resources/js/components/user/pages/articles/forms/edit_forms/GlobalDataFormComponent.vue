@@ -79,6 +79,13 @@
                         </div>
                     </div>
 
+                    <!-- own map geometry: main pin + points / lines / areas (saved on its own) -->
+                    <div class="form-group clearfix row" v-if="global_data_prop && global_data_prop.id && ['outdoor', 'ice', 'indoor', 'mount_route', 'other', 'spot_projects'].includes(category)">
+                        <div class="col-md-10 offset-md-2">
+                            <mapFeaturesEditor model="article" :id="global_data_prop.id" />
+                        </div>
+                    </div>
+
 
                     <div class="form-group clearfix row" v-if="this.category == 'outdoor' || this.category == 'ice'">
                         <label for="name" class='col-md-2 control-label'> {{ $t('admin.articles.global_form.weather_label') }} <small class="text-muted">({{ $t('admin.articles.global_form.optional') }})</small></label>
@@ -151,12 +158,16 @@
     // import StackModal from '@innologica/vue-stackable-modal'  //https://innologica.github.io/vue-stackable-modal/#sample-css
 
     import published_item from '../../../../items/form/parts/PublishedValueComponent.vue'
+    import { defineAsyncComponent } from 'vue'
+    // Leaflet is big — own chunk
+    const mapFeaturesEditor = defineAsyncComponent(() => import('../../../../items/maps/MapFeaturesEditorComponent.vue'))
     import weeklyHoursInput from '../../../../items/form/parts/WeeklyHoursInputComponent.vue'
     import { same_week } from '../../../../../../services/guide/gymHours.js'
     import { FRENCH_ALPINE_GRADES, RUSSIAN_ALPINE_GRADES } from '../../../../../../mixins/grade_chart_mixin.js'
 
     export default {
         components: {
+            mapFeaturesEditor,
             // StackModal,
             // SlickItem,
             // SlickList,

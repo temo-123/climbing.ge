@@ -288,17 +288,39 @@
                 </div>
             </div>
 
-            <!-- ── Photo gallery ── -->
+            <!-- ── Photo gallery: mosaic (newest first) — one big featured photo + even tiles,
+                 caption on hover / always on touch, "+N" tile opens the rest in the lightbox ── -->
             <div class="h-recent-work" v-if="ascentPhotos.length > 0">
                 <div class="container">
                     <h2 class="index_h2" style="font-size:180%">
-                        <i class="fa fa-camera"></i> Photos from the Summit
+                        <i class="fa fa-camera"></i> {{ $t('summit.summit_page.photos_title') }}
                     </h2>
-                    <div class="summit-photo-grid" style="margin-top:20px">
-                        <div v-for="p in ascentPhotos" :key="p.id" class="summit-photo-item cg-wm">
-                            <img loading="lazy" decoding="async" :src="'/public/images/summit_ascents_img/' + p.photo" :alt="p.name + ' ' + p.surname" @click="openPhotoLightbox(p)" />
-                            <div class="summit-photo-caption">{{ p.name }} · {{ formatDate(p.ascent_date) }}</div>
-                        </div>
+                    <p class="summit-gallery-sub">{{ $t('summit.summit_page.photos_sub', { n: ascentPhotos.length }) }}</p>
+
+                    <div class="summit-gallery" :class="galleryPhotos.length <= 4 ? 'summit-gallery--n' + galleryPhotos.length : null">
+                        <button
+                            v-for="(p, i) in galleryPhotos"
+                            :key="p.id"
+                            type="button"
+                            class="summit-gallery__item cg-wm"
+                            :class="{ 'is-featured': i === 0 && (galleryPhotos.length === 3 || galleryPhotos.length >= 5) }"
+                            :aria-label="$t('summit.summit_page.open_photo', { name: p.name })"
+                            @click="openPhotoLightbox(p)"
+                        >
+                            <img :loading="i < 3 ? 'eager' : 'lazy'" decoding="async" :src="'/public/images/summit_ascents_img/' + p.photo" :alt="p.name + ' ' + (p.surname || '')" />
+                            <span class="summit-gallery__caption">
+                                <span class="summit-gallery__avatar">{{ (p.name || '?').charAt(0) }}</span>
+                                <span class="summit-gallery__who">
+                                    <strong>{{ p.name }} {{ p.surname }}</strong>
+                                    <small>{{ formatDate(p.ascent_date) }}</small>
+                                </span>
+                            </span>
+                            <span class="summit-gallery__zoom" aria-hidden="true"><i class="fa fa-expand"></i></span>
+                            <!-- last tile: how many more -->
+                            <span v-if="i === galleryPhotos.length - 1 && morePhotos > 0" class="summit-gallery__more">
+                                +{{ morePhotos }}<small>{{ $t('summit.summit_page.more_photos') }}</small>
+                            </span>
+                        </button>
                     </div>
                 </div>
             </div>
@@ -332,10 +354,27 @@
                 @touchstart="handleLightboxTouchStart"
                 @touchend="handleLightboxTouchEnd"
             >
-                <span class="summit-lightbox-imgbox cg-wm"><img loading="lazy" decoding="async" :src="'/public/images/summit_ascents_img/' + lightboxPhoto.photo" /></span>
+                <span v-if="ascentPhotos.length > 1" class="summit-lightbox-counter">{{ lightboxIndex + 1 }} / {{ ascentPhotos.length }}</span>
+                <span class="summit-lightbox-imgbox cg-wm"><img :key="lightboxPhoto.id" decoding="async" :src="'/public/images/summit_ascents_img/' + lightboxPhoto.photo" :alt="lightboxPhoto.name + ' ' + (lightboxPhoto.surname || '')" /></span>
                 <div class="summit-lightbox-caption">
-                    {{ lightboxPhoto.name }} {{ lightboxPhoto.surname }} · {{ formatDate(lightboxPhoto.ascent_date) }}
-                    <span v-if="ascentPhotos.length > 1" class="summit-lightbox-counter">{{ lightboxIndex + 1 }} / {{ ascentPhotos.length }}</span>
+                    <span class="summit-gallery__avatar">{{ (lightboxPhoto.name || '?').charAt(0) }}</span>
+                    <a v-if="lightboxPhoto.user_id" :href="climberProfileUrl(lightboxPhoto.user_id)" class="summit-lightbox-who">{{ lightboxPhoto.name }} {{ lightboxPhoto.surname }}</a>
+                    <span v-else class="summit-lightbox-who">{{ lightboxPhoto.name }} {{ lightboxPhoto.surname }}</span>
+                    <span class="summit-lightbox-date">{{ formatDate(lightboxPhoto.ascent_date) }}</span>
+                </div>
+                <!-- thumbnails -->
+                <div v-if="ascentPhotos.length > 1" class="summit-lightbox-thumbs" ref="lightboxThumbs">
+                    <button
+                        v-for="(p, i) in ascentPhotos"
+                        :key="'t' + p.id"
+                        type="button"
+                        class="summit-lightbox-thumb"
+                        :class="{ 'is-active': i === lightboxIndex }"
+                        :aria-label="$t('summit.summit_page.open_photo', { name: p.name })"
+                        @click="openPhotoLightbox(p)"
+                    >
+                        <img loading="lazy" decoding="async" :src="'/public/images/summit_ascents_img/' + p.photo" alt="" />
+                    </button>
                 </div>
                 <button class="summit-lightbox-close" @click="lightboxPhoto = null">
                     <i class="fa fa-times"></i>
@@ -449,8 +488,17 @@ export default {
                 }
             })
         },
+        // every ascent photo (lightbox + thumbnails); the mosaic shows the first ones
         ascentPhotos() {
-            return this.allAscents.filter(a => a.photo).slice(0, 12)
+            return this.allAscents.filter(a => a.photo)
+        },
+        // tile counts that always fill whole rows (featured 2×2 + 4 or 8 tiles); the rest is "+N"
+        galleryPhotos() {
+            const n = this.ascentPhotos.length
+            return this.ascentPhotos.slice(0, n <= 4 ? n : (n < 9 ? 5 : 9))
+        },
+        morePhotos() {
+            return this.ascentPhotos.length - this.galleryPhotos.length
         },
         availableYears() {
             const years = [...new Set(
@@ -551,6 +599,12 @@ export default {
         openPhotoLightbox(photo) {
             this.lightboxPhoto = photo
             this.lightboxIndex = this.ascentPhotos.findIndex(p => p.id === photo.id)
+            // keep the active thumbnail in view
+            this.$nextTick(() => {
+                const strip = this.$refs.lightboxThumbs
+                const el = strip && strip.children[this.lightboxIndex]
+                if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' })
+            })
         },
         nextLightboxPhoto() {
             if (!this.ascentPhotos.length) return
@@ -783,46 +837,143 @@ export default {
 .summit-top-climber-name { flex: 1; }
 .summit-top-climber-count { color: var(--cg-muted); font-size: 12px; }
 
-/* ── Photo grid ──
-   Flexbox "justified row" gallery: each photo keeps its natural aspect
-   ratio at a shared row height and rows fill left-to-right, top-to-bottom
-   — so photos stay in the order the data is in (newest ascent first),
-   unlike a CSS-column masonry which reads column-by-column instead. */
-.summit-photo-grid {
-    display: flex;
-    flex-wrap: wrap;
+/* ── Photo gallery: mosaic ──
+   6-column grid, square-ish tiles; the newest photo is featured (2×2).
+   Small counts get their own layouts so there are no holes. */
+.summit-gallery-sub {
+    margin: -6px 0 18px;
+    text-align: center;
+    color: var(--cg-muted);
+    font-size: .95rem;
+}
+.summit-gallery {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    grid-auto-rows: minmax(150px, 13vw);
+    grid-auto-flow: dense;
     gap: 10px;
 }
-.summit-photo-item {
-    border-radius: 6px;
-    overflow: hidden;
+.summit-gallery--n1 { grid-template-columns: 1fr; grid-auto-rows: minmax(260px, 42vw); max-width: 880px; margin: 0 auto; }
+.summit-gallery--n2,
+.summit-gallery--n4 { grid-template-columns: repeat(2, 1fr); grid-auto-rows: minmax(200px, 24vw); }
+.summit-gallery--n3 { grid-template-columns: repeat(3, 1fr); grid-auto-rows: minmax(160px, 17vw); }
+.summit-gallery__item {
     position: relative;
-    cursor: pointer;
-    flex-grow: 1;
-}
-.summit-photo-item img {
     display: block;
-    aspect-ratio: 16 / 9;
-    height: auto;
-    width: 100%;
-    object-fit: cover;
-    transition: transform 0.2s;
+    padding: 0;
+    border: 0;
+    border-radius: var(--cg-r);
+    overflow: hidden;
+    background: var(--cg-chalk);
+    cursor: zoom-in;
+    box-shadow: var(--cg-shadow-sm);
+    isolation: isolate;
 }
-.summit-photo-item:hover img { transform: scale(1.04); }
-.summit-photo-caption {
+.summit-gallery__item.is-featured { grid-column: span 2; grid-row: span 2; }
+.summit-gallery__item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform .45s var(--cg-ease), filter .3s;
+}
+.summit-gallery__item:hover img,
+.summit-gallery__item:focus-visible img { transform: scale(1.06); }
+.summit-gallery__item:focus-visible { outline: 3px solid var(--cg-accent); outline-offset: 2px; }
+
+/* caption: gradient + avatar initial + name / date, slides up on hover */
+.summit-gallery__caption {
     position: absolute;
-    bottom: 0; left: 0; right: 0;
-    background: rgba(0,0,0,0.55);
+    left: 0; right: 0; bottom: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 28px 12px 10px;
+    background: linear-gradient(to top, rgba(10, 18, 22, .78), rgba(10, 18, 22, 0));
     color: #fff;
-    font-size: 11px;
-    padding: 4px 6px;
+    text-align: left;
+    transform: translateY(35%);
+    opacity: 0;
+    transition: transform .3s var(--cg-ease), opacity .3s;
+}
+.summit-gallery__item:hover .summit-gallery__caption,
+.summit-gallery__item:focus-visible .summit-gallery__caption,
+.summit-gallery__item.is-featured .summit-gallery__caption { transform: none; opacity: 1; }
+.summit-gallery__avatar {
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--cg-accent);
+    color: var(--cg-accent-contrast);
+    font-weight: 800;
+    font-size: .8rem;
+    line-height: 28px;
+    text-align: center;
+    text-transform: uppercase;
+    border: 2px solid rgba(255, 255, 255, .85);
+}
+.summit-gallery__who { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.summit-gallery__who strong { font-size: .88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.summit-gallery__who small { font-size: .75rem; opacity: .85; }
+.summit-gallery__item.is-featured .summit-gallery__who strong { font-size: 1rem; }
+
+.summit-gallery__zoom {
+    position: absolute;
+    top: 10px; right: 10px;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .9);
+    color: var(--cg-ink);
+    display: flex; align-items: center; justify-content: center;
+    font-size: .8rem;
+    opacity: 0;
+    transform: scale(.8);
+    transition: opacity .25s, transform .25s var(--cg-ease);
+}
+.summit-gallery__item:hover .summit-gallery__zoom { opacity: 1; transform: none; }
+
+/* "+N more" over the last tile */
+.summit-gallery__more {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10, 18, 22, .58);
+    color: #fff;
+    font-family: var(--cg-font-display);
+    font-size: 2rem;
+    font-weight: 800;
+    transition: background .25s;
+}
+.summit-gallery__more small { font-family: var(--cg-font-body); font-size: .8rem; font-weight: 600; opacity: .9; }
+.summit-gallery__item:hover .summit-gallery__more { background: rgba(10, 18, 22, .42); }
+
+@media (max-width: 991.98px) {
+    .summit-gallery { grid-auto-rows: minmax(110px, 18vw); }
+}
+@media (max-width: 575.98px) {
+    .summit-gallery,
+    .summit-gallery--n3 { grid-template-columns: repeat(2, 1fr); grid-auto-rows: 42vw; gap: 8px; }
+    .summit-gallery--n1 { grid-template-columns: 1fr; grid-auto-rows: 62vw; }
+    .summit-gallery__item.is-featured { grid-column: span 2; grid-row: span 1; }
+    /* no hover on touch: captions always visible */
+    .summit-gallery__caption { transform: none; opacity: 1; padding: 22px 8px 7px; }
+    .summit-gallery__avatar { width: 22px; height: 22px; line-height: 22px; font-size: .7rem; }
+}
+@media (hover: none) {
+    .summit-gallery__caption { transform: none; opacity: 1; }
 }
 
 /* ── Lightbox ── */
 .summit-lightbox {
     position: fixed;
     inset: 0;
-    background: rgba(0,0,0,0.88);
+    background: rgba(8, 14, 18, 0.94);
+    backdrop-filter: blur(4px);
     z-index: 9999;
     display: flex;
     align-items: center;
@@ -842,34 +993,79 @@ export default {
 }
 .summit-lightbox-inner img {
     max-width: 100%;
-    max-height: 80vh;
-    border-radius: 6px;
+    max-height: 72vh;
+    border-radius: 10px;
+    box-shadow: 0 20px 50px -15px rgba(0, 0, 0, .7);
+    animation: summit-lb-in .25s var(--cg-ease);
     display: block;
     margin: 0 auto;
 }
+@keyframes summit-lb-in { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: none; } }
 .summit-lightbox-caption {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
     color: #fff;
-    font-size: 13px;
-    margin-top: 10px;
+    font-size: 14px;
+    margin-top: 14px;
 }
+.summit-lightbox-who { color: #fff; font-weight: 700; text-decoration: none; }
+a.summit-lightbox-who:hover { color: var(--cg-hold); }
+.summit-lightbox-date { color: rgba(255, 255, 255, .65); }
 .summit-lightbox-counter {
-    margin-left: 8px;
-    color: rgba(255,255,255,0.6);
+    position: absolute;
+    top: -34px;
+    left: 0;
+    padding: 2px 10px;
+    border-radius: 2rem;
+    background: rgba(255, 255, 255, .12);
+    color: rgba(255, 255, 255, .85);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .04em;
 }
+.summit-lightbox-thumbs {
+    display: flex;
+    gap: 6px;
+    justify-content: safe center;
+    max-width: min(90vw, 760px);
+    margin: 14px auto 0;
+    padding: 4px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+.summit-lightbox-thumb {
+    flex: 0 0 56px;
+    height: 42px;
+    padding: 0;
+    border: 2px solid transparent;
+    border-radius: 6px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, .08);
+    opacity: .55;
+    transition: opacity .2s, border-color .2s;
+}
+.summit-lightbox-thumb img { width: 100%; height: 100%; object-fit: cover; max-height: none; border-radius: 0; box-shadow: none; animation: none; }
+.summit-lightbox-thumb:hover { opacity: .9; }
+.summit-lightbox-thumb.is-active { opacity: 1; border-color: var(--cg-hold); }
 .summit-lightbox-close {
     position: absolute;
-    top: -12px;
-    right: -12px;
-    background: #fff;
+    top: -40px;
+    right: 0;
+    background: rgba(255, 255, 255, .14);
+    color: #fff;
     border: none;
     border-radius: 50%;
-    width: 28px;
-    height: 28px;
+    width: 34px;
+    height: 34px;
     cursor: pointer;
-    font-size: 14px;
-    line-height: 28px;
+    font-size: 15px;
+    line-height: 34px;
     padding: 0;
+    transition: background .2s;
 }
+.summit-lightbox-close:hover { background: rgba(255, 255, 255, .3); }
 .summit-lightbox-nav {
     position: absolute;
     top: 50%;

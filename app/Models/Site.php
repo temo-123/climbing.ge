@@ -10,6 +10,9 @@ class Site extends Model
 {
     use Notifiable;
 
+    // `map` (home "Climbing map of Georgia") → main pin + map_features — docs/FUNCTIONS_DOCS/guide/map_geometry.md
+    use \App\Models\Concerns\HasMapFeatures;
+
     // map = the old general map (left as is); *_map = one embed per service,
     // shown on that service's About us page
     const SERVICE_MAPS = ['guide_map', 'shop_map', 'blog_map', 'summit_map', 'films_map'];

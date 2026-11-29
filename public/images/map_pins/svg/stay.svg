@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <defs><filter id="sh-stay" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.6" stdDeviation="1.6" flood-color="#000" flood-opacity=".38"/></filter></defs>
+  <circle cx="32" cy="32" r="25.5" fill="#2f9e44" stroke="#ffffff" stroke-width="2.5" filter="url(#sh-stay)"/>
+  <g transform="translate(19.250 19.250) scale(1.0625)" fill="#fff">
+        <path d="M12 2.5 L13.4 4.6 L22.5 19.8 H1.5 L10.6 4.6 Z"/>
+        <path fill="#2f9e44" d="M12 10.5 L8.6 19.9 H15.4 Z"/>
+        <rect x="0.8" y="19.4" width="22.4" height="2.6" rx="1.3"/>
+  </g>
+</svg>

@@ -4,6 +4,13 @@ use Illuminate\Support\Facades\Route;
 
 Route::group(['namespace'=>'Api\User\Admin\Guide', 'middleware'=>['auth:sanctum', 'banned']], function() {
 
+    // map editor: main pin + features of an article / region / mount / event (map_geometry.md)
+    Route::controller(MapFeatureController::class)->prefix('set_map')->group( function() {
+        Route::get('/features/{model}/{id}', 'show')->where('model', 'article|region|mount|event|site');
+        Route::post('/features/{model}/{id}', 'save')->where('model', 'article|region|mount|event|site');
+        Route::post('/import/{model}/{id}', 'import')->where('model', 'article|region|mount|event|site')->middleware('throttle:20,1');
+    });
+
     Route::controller(ArticleController::class)->prefix('set_article')->group( function() {
         Route::post('/add_article/{category}', 'add_article');
         Route::post('/edit_article/{article_id}', 'edit_article');

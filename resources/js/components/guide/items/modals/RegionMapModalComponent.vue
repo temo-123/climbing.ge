@@ -11,7 +11,15 @@
             :save-button="false"
             @close="show = false"
         >
-            <div class="region-map-content">
+            <!-- OpenStreetMap first + spot cards of this region, Google tab = its embed (map_geometry.md);
+                 the plain embed only when the map has nothing at all -->
+            <climbingMap
+                v-if="region.id && osm_count !== 0"
+                :region="Number(region.id)"
+                height="60vh"
+                @loaded="osm_count = $event"
+            />
+            <div v-else class="region-map-content">
                 <span v-html="region.map"></span>
             </div>
         </StackModal>
@@ -19,8 +27,14 @@
 </template>
 
 <script>
+    import { defineAsyncComponent } from 'vue'
+
+    // Leaflet is big — loaded when the modal opens
+    const climbingMap = defineAsyncComponent(() => import('../maps/ClimbingMapComponent.vue'))
+
     export default {
         name: 'RegionMapModalComponent',
+        components: { climbingMap },
         props: {
             region: {
                 type: Object,
@@ -29,8 +43,14 @@
         },
         data() {
             return {
-                show: false
+                show: false,
+                // pins of this region: null = loading, 0 = none (Google embed shown)
+                osm_count: null,
             }
+        },
+        watch: {
+            // a card opens the spot page — close the modal behind it
+            '$route'() { this.show = false },
         }
     }
 </script>

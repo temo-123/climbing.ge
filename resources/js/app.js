@@ -255,7 +255,7 @@ app.mixin({
             
             const lang = localStorage.getItem('lang') || 'us';
             axios
-                .get("get_site_data/get_site_locale_data_for_site/" + lang)
+                .get("get_site_data/get_site_locale_data_for_site/" + lang + "?map_features=0")
                 .then((response) => {
                     this.$siteData.data = response.data.locale_data;
                     this.$siteData.loaded = true;
@@ -609,7 +609,7 @@ app.mount("#app");
     const lang = localStorage.getItem('lang') || 'us';
     if (!app.config.globalProperties.$siteData.loaded) {
         axios
-            .get("get_site_data/get_site_locale_data_for_site/" + lang)
+            .get("get_site_data/get_site_locale_data_for_site/" + lang + "?map_features=0")
             .then((response) => {
                 app.config.globalProperties.$siteData.data = response.data.locale_data;
                 app.config.globalProperties.$siteData.loaded = true;

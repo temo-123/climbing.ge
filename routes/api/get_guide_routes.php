@@ -65,6 +65,17 @@ Route::group(['namespace'=>'Api\Guide'], function() {
         Route::get('/get_local_regions/{lang}', 'get_local_regions');
     });
 
+    // own map geometry: whole-category maps + the home "Climbing map of Georgia"
+    // (docs/FUNCTIONS_DOCS/guide/map_geometry.md)
+    Route::controller(MapController::class)->prefix('map')->group( function() {
+        Route::get('/category/{category}/{lang}', 'category');
+        Route::get('/regions/{lang}', 'regions');
+        // home page: the site's general map (sites.map) + article pins
+        Route::get('/site/{lang}', 'site');
+        // one record's pin + features (mount "Show map" modal etc.)
+        Route::get('/record/{model}/{id}/{lang}', 'record')->where('model', 'article|region|mount|event');
+    });
+
     Route::controller(EventController::class)->prefix('get_event')->group( function() {
         Route::get('/get_event_on_index_page/{lang}', 'get_event_on_index_page');
 
