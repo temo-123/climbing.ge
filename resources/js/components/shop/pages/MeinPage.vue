@@ -31,6 +31,9 @@
             </div>
         </div>
         
+        <!-- donation products: own block, kept out of every catalog list (same slider as the guidebook home) -->
+        <productsSliderComponent />
+
         <div class="row" v-if="tours.length > 0">
             <h2 class="index_h2">{{ $t('shop.title.tours') }}</h2>
 
@@ -86,6 +89,7 @@
 import catalogItem from '../items/cards/CatalogItemComponent'
 import ServiceItem from '../items/cards/ServiceItemComponent'
 import tourItem from '../items/cards/TourCardComponent'
+import productsSliderComponent from '../../guide/items/shop_items_for_guide/ProductsSliderComponent'
 
 import swiperComponent from '../../global_components/SwiperComponent.vue'
 
@@ -98,6 +102,7 @@ export default {
         ServiceItem,
         metaData,
         tourItem,
+        productsSliderComponent,
         swiperComponent,
         emptyPageComponent,
     },

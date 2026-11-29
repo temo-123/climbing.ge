@@ -5135,7 +5135,8 @@
             "reviews_n": "{n} reviews",
             "details": "Details",
             "reviews": "Reviews",
-            "similar": "Similar products"
+            "similar": "Similar products",
+            "category_label": "Product category"
         },
         "rental": {
             "prices_title": "Gear rental prices",

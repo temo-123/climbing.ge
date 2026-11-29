@@ -13,6 +13,13 @@ class Product extends Model
 
     public function slugSegments(): array { return ['product']; }
 
+    // donation products live only in their own block (shop home + guidebook home,
+    // get_donation_products) — never in catalog / sale / category / similar lists
+    public function scopeWithoutDonations($query)
+    {
+        return $query->where(fn ($q) => $q->where('sale_type', '!=', 'donation')->orWhereNull('sale_type'));
+    }
+
     /**
      * Public URLs of the product's photos, main photo first: the cheapest option that has
      * photos, then the other options'. Photos live in option_images

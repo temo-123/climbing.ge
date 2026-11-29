@@ -2,6 +2,10 @@
 
 Products with `sale_type = donation` (admin product form → sale type "Donation").
 
+## Where they're listed — only their own block
+
+Donation products are **never** in the shop's product lists: `Product::scopeWithoutDonations()` is applied to `get_products_for_index` (shop home grid), `get_local_products` (catalog + every category / subcategory / brand filter), `get_local_saled_products` (Sale page + navbar sale link) and `get_similar_product`. They're shown only through `GET get_product/get_donation_products/{lang}` in `ProductsSliderComponent` (`guide/items/shop_items_for_guide/`), which is on the guidebook home **and** the shop home (`shop/pages/MeinPage.vue`, between the products grid and the tours). Shop search (`POST shop/search`) still finds them by name. On the shop, the slider's cards (`go_to_service`) navigate inside the shop SPA (locale kept) instead of opening a new tab.
+
 ## Stock and delivery — like "produced by order"
 
 `ProductService::MADE_TO_ORDER_SALE_TYPES = ['produced_by_order', 'donation']` (`is_made_to_order()`; frontend `services/shop/saleTypes.js`). When the general warehouse has **none** of the option, the product is still orderable: no stock cap in the cart, nothing taken from stock at checkout (the team makes it after the order), the made-to-order delivery time (`delivery_produced_by_order_*` coefficients), the "made to order" badge on the product page and checkout. When the warehouse **has** stock it's sold from stock with the normal delivery time — same as produced_by_order. Also in `NEVER_OUT_OF_STOCK_SALE_TYPES`.
@@ -15,7 +19,7 @@ Shared in `resources/sass/components/_donation.scss`: tokens `--cg-donate` (hold
 | Cart (`cartPageComponent`) | donation rows: soft band + yellow left edge, yellow ring on the photo, badge + "helps bolt new routes" line |
 | Checkout review (`orderDeclorationPage`) | same band + badge; the quote line has `is_donation` |
 | Shop product page (`ProductPage`) | badge above the title; under the price a panel with the animated bolter (`<cg-scene name="bolter">`, `public/images/scenes/bolter.svg`: drill buzz, rock dust, leaning on the rope; still with reduced motion) + what the money does |
-| Guidebook home, donation slider (`ProductsSliderComponent` → `shop_items_for_guide/cards/CatalogItemComponent`) | yellow top edge and frame, soft info area, bolt badge instead of the green one, "every purchase helps bolt new routes", **Support** button; never shown "out of stock"; the section's ⚠ bar icon is the bolt sign |
+| Guidebook home + shop home, donation slider (`ProductsSliderComponent` → `shop_items_for_guide/cards/CatalogItemComponent`) | yellow top edge and frame, soft info area, bolt badge instead of the green one, "every purchase helps bolt new routes", **Support** button; never shown "out of stock"; the section's ⚠ bar icon is the bolt sign |
 
 ## Donation details after checkout
 

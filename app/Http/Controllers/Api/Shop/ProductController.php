@@ -39,7 +39,7 @@ class ProductController extends Controller
 
     public function get_products_for_index(Request $request)
     {
-        $global_products = Product::latest('id')->where('published', '=', 1)->get();
+        $global_products = Product::latest('id')->where('published', '=', 1)->withoutDonations()->get();
         $products = ProductService::get_locale_product_use_locale($global_products, $request->lang);
 
         return $products;
@@ -110,9 +110,11 @@ class ProductController extends Controller
     public function get_local_products(Request $request)
     {
         // Outlet products are exclusive to the dedicated outlet page — kept
-        // out of the main catalog (see get_outlet_products below).
+        // out of the main catalog (see get_outlet_products below). Donation
+        // products have their own block on the shop home (get_donation_products).
         $global_products = Product::latest('id')
             ->where('published', '=', 1)
+            ->withoutDonations()
             ->where(function ($query) {
                 $query->where('sale_type', '!=', 'outlet')->orWhereNull('sale_type');
             })
@@ -169,6 +171,7 @@ class ProductController extends Controller
     {
         // Get products that have at least one option with a discount, and are published
         $global_products = Product::where('published', '=', 1)
+            ->withoutDonations()
             ->where(fn ($q) => $q
                 ->whereHas('product_options', fn ($o) => $o->where('discount', '>', 0))
                 ->orWhereHas('combinations', fn ($c) => $c->where('discount', '>', 0)))   // discounted combinations too
@@ -245,7 +248,7 @@ class ProductController extends Controller
 
         // 1 — same subcategory
         if ($this_product->subcategory_id) {
-            $sub = Product::where('published', 1)
+            $sub = Product::where('published', 1)->withoutDonations()
                 ->where('subcategory_id', $this_product->subcategory_id)
                 ->whereNotIn('id', $excluded)
                 ->inRandomOrder()
@@ -258,7 +261,7 @@ class ProductController extends Controller
         // 2 — same brand (fill remaining slots)
         if ($pool->count() < $target && $this_product->brand_id) {
             $need  = $target - $pool->count();
-            $brand = Product::where('published', 1)
+            $brand = Product::where('published', 1)->withoutDonations()
                 ->where('brand_id', $this_product->brand_id)
                 ->whereNotIn('id', $excluded)
                 ->inRandomOrder()
@@ -271,7 +274,7 @@ class ProductController extends Controller
         // 3 — random published (final fallback)
         if ($pool->count() < $target) {
             $need   = $target - $pool->count();
-            $latest = Product::where('published', 1)
+            $latest = Product::where('published', 1)->withoutDonations()
                 ->whereNotIn('id', $excluded)
                 ->inRandomOrder()
                 ->limit($need)

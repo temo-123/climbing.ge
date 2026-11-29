@@ -283,6 +283,15 @@ class ProductService extends LocaleContentService
             ]);
         }
 
+        // category + subcategory for the product page breadcrumb (links to the filtered catalog)
+        $subcategory = $product['global_data']->product_subcategory;
+        $category = $subcategory ? $subcategory->category : null;
+        $name_field = $locale === 'ka' ? 'ka_name' : 'us_name';
+        $product_data[0]['category'] = [
+            'category'    => $category ? ['id' => $category->id, 'name' => $category->$name_field ?: $category->us_name] : null,
+            'subcategory' => $subcategory ? ['id' => $subcategory->id, 'name' => $subcategory->$name_field ?: $subcategory->us_name] : null,
+        ];
+
         return $product_data[0];
     }
 

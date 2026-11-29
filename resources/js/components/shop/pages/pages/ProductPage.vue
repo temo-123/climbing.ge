@@ -42,7 +42,21 @@
                         <div class="col-md-6 product-info-panel">
                             <div class="product-header">
                                 <div class="product-title-section">
-                                    <breadcrumb />
+                                    <!-- Home › Category › Subcategory — each opens the catalog filtered to it -->
+                                    <nav v-if="product.category && product.category.subcategory" class="pd-category" :aria-label="$t('shop.product_page.category_label')">
+                                        <ol class="breadcrumb">
+                                            <li class="breadcrumb-item">
+                                                <router-link :to="{ name: 'catalog', params: { locale: $locale_param() } }"><i class="fa fa-home" aria-hidden="true"></i> {{ $t('guide.breadcrumb home') }}</router-link>
+                                            </li>
+                                            <li class="breadcrumb-item" v-if="product.category.category">
+                                                <router-link :to="{ name: 'catalog', params: { locale: $locale_param() }, query: { category_id: product.category.category.id } }">{{ product.category.category.name }}</router-link>
+                                            </li>
+                                            <li class="breadcrumb-item">
+                                                <router-link :to="{ name: 'catalog', params: { locale: $locale_param() }, query: { category_id: product.category.category ? product.category.category.id : undefined, subcategory_id: product.category.subcategory.id } }">{{ product.category.subcategory.name }}</router-link>
+                                            </li>
+                                        </ol>
+                                    </nav>
+                                    <breadcrumb v-else />
                                     <span v-if="isDonation" class="cg-donate-badge mb-2"><cg-bolt-icon /> {{ $t('shop.donation.badge') }}</span>
                                     <h1 class="product-page-title">{{ product.locale_product.title }}</h1>
                                 </div>
@@ -748,6 +762,11 @@ import { is_made_to_order } from '../../../../services/shop/saleTypes.js'
         margin-bottom: 12px;
     }
     .product-title-section { flex: 1; }
+
+    /* category › subcategory breadcrumb above the title */
+    .pd-category .breadcrumb { margin-bottom: 4px; font-size: .9rem; flex-wrap: wrap; }
+    .pd-category .breadcrumb-item a { color: var(--cg-accent); font-weight: 600; text-decoration: none; }
+    .pd-category .breadcrumb-item a:hover { text-decoration: underline; }
 
     .product-page-title {
         font-size: 1.75em;

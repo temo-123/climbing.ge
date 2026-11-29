@@ -124,6 +124,12 @@
         },
         methods: {
             go_to_service(service){
+                // also used on the shop home (donation slider) — stay in the shop SPA there
+                if (this.$router && this.$router.hasRoute('product')) {
+                    const loc = this.$route.params.locale;
+                    this.$router.push((loc ? '/' + loc : '') + '/' + service)
+                    return
+                }
                 window.open(this.MIX_APP_SSH + 'shop.' + this.MIX_SITE_URL + '/' + service)
             },
             product_quick_view(product_id){
