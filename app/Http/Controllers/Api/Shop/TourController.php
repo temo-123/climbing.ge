@@ -80,9 +80,28 @@ class TourController extends Controller
         return $returned_array;
     }
 
+    // guidebook article category => tour_categories ids shown on that article page
+    // (ice articles cover ice + mixed climbing)
+    const ARTICLE_TOUR_CATEGORIES = [
+        'outdoor'     => [1], // Rock Climbing
+        'ice'         => [4], // Ice Climbing
+        'mount_route' => [3], // Mountain Climbing
+    ];
+
+    // ?article_category=outdoor|ice|mount_route narrows the list to matching tours;
+    // if that category has no published tours (or none is given) all published tours are returned
     public function get_tours_for_index(Request $request){
-        $global_tours = Tour::where("published", "=", 1)->get();
-        return $tours = TourService::get_tours_use_locale($global_tours, $request->lang);
+        $category_ids = self::ARTICLE_TOUR_CATEGORIES[$request->query('article_category')] ?? null;
+
+        $global_tours = collect();
+        if ($category_ids) {
+            $global_tours = Tour::where("published", "=", 1)->whereIn('category_id', $category_ids)->get();
+        }
+        if ($global_tours->isEmpty()) {
+            $global_tours = Tour::where("published", "=", 1)->get();
+        }
+
+        return TourService::get_tours_use_locale($global_tours, $request->lang);
     }
 
     function get_user_tours(){

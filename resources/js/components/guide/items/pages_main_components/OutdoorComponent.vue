@@ -75,7 +75,7 @@
         </div>
 
         <!-- "Climb It With a Local Guide" — right under the comments (same as mountaineering pages) -->
-        <toursSliderComponent :article="true" />
+        <toursSliderComponent :article="true" :category="article_prop.global_data.category" />
 
         <SimilarArticles 
             :article_id="this.article_prop.global_data.id" 

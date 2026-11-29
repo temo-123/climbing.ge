@@ -29,6 +29,8 @@
         props: {
             // article pages get "climb it with a guide" wording instead of the index heading
             article: { type: Boolean, default: false },
+            // article category (outdoor / ice / mount_route) — API returns matching tours, or all if none
+            category: { type: String, default: null },
         },
         components: {
             tourCard
@@ -51,7 +53,9 @@
         methods: {
             get_tours(){
                 axios
-                .get('/get_tour/get_tours_for_index/' + (localStorage.getItem('lang') || 'en'))
+                .get('/get_tour/get_tours_for_index/' + (localStorage.getItem('lang') || 'en'), {
+                    params: this.category ? { article_category: this.category } : {},
+                })
                 .then(response => {
                     this.tours = response.data.slice(0, 9);
                 })

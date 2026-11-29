@@ -84,7 +84,7 @@
             />
 
             <!-- "Climb It With a Local Guide" — right under the comments (same as outdoor pages) -->
-            <toursSliderComponent :article="true" />
+            <toursSliderComponent :article="true" category="mount_route" />
 
             <SimilarArticles 
                 :article_id="this.mount_route.global_data.id" 
