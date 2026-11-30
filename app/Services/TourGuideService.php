@@ -196,7 +196,17 @@ class TourGuideService
     {
         $rels = User_tour::where('user_id', $user->id)->get()->keyBy('tour_id');
         // also tours where I only have reservations in charge (not in the tour's guide list)
-        $tours = Tour::with('us_tour:id,title', 'ka_tour:id,title')->whereIn('id', self::guide_tour_ids($user->id))->get()->map(fn ($t) => [
+        $ids = self::guide_tour_ids($user->id);
+        $today_ymd = now()->toDateString();
+        // tours table columns: category, how many guides, my upcoming trips per tour
+        $categories = Tour_category::get(['id', 'us_name', 'ka_name'])->keyBy('id');
+        $guide_counts = User_tour::whereIn('tour_id', $ids)->selectRaw('tour_id, COUNT(*) as n')->groupBy('tour_id')->pluck('n', 'tour_id');
+        $my_upcoming = Tour_reservation::where('guide_id', $user->id)->whereIn('tour_id', $ids)->where('check_in', '>=', $today_ymd)
+            ->selectRaw('tour_id, COUNT(*) as n')->groupBy('tour_id')->pluck('n', 'tour_id');
+        $tours = Tour::with('us_tour:id,title', 'ka_tour:id,title')->whereIn('id', $ids)->get()->map(fn ($t) => [
+            'category' => ($c = $categories->get($t->category_id)) ? ['us' => $c->us_name, 'ka' => $c->ka_name] : null,
+            'guides_count' => (int) ($guide_counts[$t->id] ?? 0),
+            'my_upcoming' => (int) ($my_upcoming[$t->id] ?? 0),
             'id' => $t->id,
             'url_title' => $t->url_title,
             'us_title' => optional($t->us_tour)->title ?: $t->url_title,
@@ -208,22 +218,7 @@ class TourGuideService
         ])->values();
 
         $titles = $tours->mapWithKeys(fn ($t) => [$t['id'] => ['us' => $t['us_title'], 'ka' => $t['ka_title']]]);
-        $since = now()->subDays(60)->toDateString();
-        // only reservations with a date (old rows from before the date field are left out)
-        $rows = Tour_reservation::where('guide_id', $user->id)
-            ->whereNotNull('check_in')->where('check_in', '>=', $since)
-            ->orderBy('check_in')->get();
-        $today = now()->toDateString();
-        $reservations = $rows->map(fn ($r) => [
-            'id' => $r->id, 'tour_id' => $r->tour_id, 'tour' => $titles[$r->tour_id] ?? null,
-            'name' => $r->name, 'email' => $r->email, 'phone' => $r->phone,
-            'check_in' => $r->check_in, 'days' => $r->days, 'persons' => $r->persons, 'tour_language' => $r->tour_language,
-            'price_total' => $r->price_total, 'price_currency' => $r->price_currency,
-            'verified' => (int) $r->verificate === 1, 'completed' => (bool) $r->completed_at,
-            'commission_amount' => $r->commission_amount, 'commission_percent' => $r->commission_percent, 'commission_paid' => (bool) $r->commission_paid_at,
-            'upcoming' => $r->check_in >= $today,
-            'text' => $r->text,
-        ])->values();
+        $reservations = self::guide_reservations($user->id, null, $titles);
 
         $owed = Tour_reservation::where('guide_id', $user->id)->whereNotNull('commission_percent')->whereNull('commission_paid_at')->get(['commission_amount', 'price_currency']);
         return [
@@ -241,11 +236,36 @@ class TourGuideService
     }
 
     /**
-     * Guide page → tour details modal: everything a guide needs to know about a tour they
-     * guide (texts in both languages, schedule, prices, co-guides, photos), also for
-     * unpublished tours that have no public page. Read-only.
+     * Reservations in a guide's charge for the Guide page and the tour details modal: only
+     * dated ones from the last 60 days on (old rows from before the date field are left out).
+     * Guest contacts / message are hidden by the frontend until the guest confirms.
      */
-    public static function guide_tour(Tour $tour): array
+    public static function guide_reservations($user_id, $tour_id = null, $titles = null)
+    {
+        $since = now()->subDays(60)->toDateString();
+        $today = now()->toDateString();
+        return Tour_reservation::where('guide_id', $user_id)
+            ->when($tour_id, fn ($q) => $q->where('tour_id', $tour_id))
+            ->whereNotNull('check_in')->where('check_in', '>=', $since)
+            ->orderBy('check_in')->get()
+            ->map(fn ($r) => [
+                'id' => $r->id, 'tour_id' => $r->tour_id, 'tour' => $titles[$r->tour_id] ?? null,
+                'name' => $r->name, 'email' => $r->email, 'phone' => $r->phone,
+                'check_in' => $r->check_in, 'days' => $r->days, 'persons' => $r->persons, 'tour_language' => $r->tour_language,
+                'price_total' => $r->price_total, 'price_currency' => $r->price_currency,
+                'verified' => (int) $r->verificate === 1, 'completed' => (bool) $r->completed_at,
+                'commission_amount' => $r->commission_amount, 'commission_percent' => $r->commission_percent, 'commission_paid' => (bool) $r->commission_paid_at,
+                'upcoming' => $r->check_in >= $today,
+                'text' => $r->text,
+            ])->values();
+    }
+
+    /**
+     * Guide page → tour details modal: everything a guide needs to know about a tour they
+     * guide (texts in both languages, schedule, prices, co-guides, photos, the reservations
+     * of this tour in my charge), also for unpublished tours that have no public page. Read-only.
+     */
+    public static function guide_tour(Tour $tour, ?User $me = null): array
     {
         $locale = fn ($l) => $l ? $l->only(['title', 'short_description', 'text', 'duration', 'location']) : null;
         $category = Tour_category::find($tour->category_id, ['id', 'us_name', 'ka_name']);
@@ -268,6 +288,7 @@ class TourGuideService
             'currency' => TourPriceService::currency($tour),
             'prices' => TourPriceService::rules($tour->id)->values(),
             'guides' => $guides,
+            'my_reservations' => $me ? self::guide_reservations($me->id, $tour->id) : [],
             'public_url' => (int) $tour->published === 1 ? rtrim(env('APP_SSH') . env('SHOP_URL'), '/') . '/tour/' . $tour->url_title : null,
         ];
     }

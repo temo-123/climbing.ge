@@ -121,6 +121,17 @@
                         </section>
                     </aside>
                 </div>
+
+                <section class="gt__card gt__res">
+                    <h4><i class="fa fa-calendar" aria-hidden="true"></i> {{ $t('admin.guide_tour.my_reservations') }} <span class="gt__count">{{ (tour.my_reservations || []).length }}</span></h4>
+                    <p v-if="!(tour.my_reservations || []).length" class="gt__muted mb-0">{{ $t('admin.guide_tour.no_reservations') }}</p>
+                    <tabsComponent
+                        v-else
+                        :table_data="reservations_table"
+                        :selection_functions="false"
+                        @update="reload"
+                    />
+                </section>
             </template>
         </div>
     </stack-modal>
@@ -130,15 +141,18 @@
 import { money } from '../../../../../services/shop/tourPrice.js'
 import { schedule_summary } from '../../../../../services/shop/tourSchedule.js'
 import { get_auth_user } from '../../../../../services/authUser.js'
+import tabsComponent from '../../../items/data_table/TabsComponent.vue'
 
 export default {
     name: 'GuideTourDetailsModal',
+    components: { tabsComponent },
     data() {
         return {
             is_modal_show: false,
             loading: false,
             error: '',
             tour: null,
+            tour_id: null,
             photo: 0,
             lang: 'us',
             me_id: null,
@@ -163,6 +177,69 @@ export default {
             // 2024-09-01 is a Sunday → index 0 = Sunday, same as Date.getDay()
             return wd.map(d => new Date(2024, 8, 1 + d).toLocaleDateString(this.locale, { weekday: 'short' })).join(', ');
         },
+        // admin table (TabsComponent) of this tour's reservations in my charge (last 60 days on).
+        // Guest contacts only after the guest confirmed — same rule as the Guide page.
+        reservations_table() {
+            const rows = ((this.tour && this.tour.my_reservations) || []).map(r => ({
+                id: r.id,
+                check_in: String(r.check_in || '').slice(0, 10),
+                name: r.name || '',
+                contact: r.verified ? [r.phone, r.email].filter(Boolean).join(' · ') : this.$t('admin.guide_tour.after_confirm'),
+                persons: r.persons,
+                days: r.days || '',
+                language_label: r.tour_language ? this.$t('shop.tour.lang.' + r.tour_language) : '',
+                price_label: r.price_total !== null && r.price_total !== undefined ? money(r.price_total, r.price_currency) : this.$t('shop.tour.calc.on_request'),
+                fee_label: r.commission_percent
+                    ? (r.commission_amount !== null && r.commission_amount !== undefined ? money(r.commission_amount, r.price_currency) : r.commission_percent + '%') + ' · ' + (r.commission_paid ? this.$t('admin.tour_fee.paid') : this.$t('admin.tour_fee.unpaid'))
+                    : '',
+                message: r.verified ? (r.text || '') : '',
+                verified: r.verified,
+                completed: r.completed,
+                upcoming: r.upcoming,
+            }));
+            return [{
+                id: 1,
+                table_name: this.$t('admin.guide_tour.my_reservations'),
+                tab_data: {
+                    data: rows,
+                    tab: {
+                        head: [
+                            this.$t('common.id'),
+                            this.$t('admin.tour.check_in_col'),
+                            this.$t('common.name'),
+                            this.$t('admin.guide_tour.contact'),
+                            this.$t('admin.tour.persons_col'),
+                            this.$t('admin.tour_schedule.days_unit'),
+                            this.$t('shop.tour.lang.label'),
+                            this.$t('shop.tour.calc.total'),
+                            this.$t('admin.tour_fee.fee'),
+                            this.$t('admin.guide_tour.message'),
+                            this.$t('admin.tour.verified_col'),
+                            this.$t('admin.tour_fee.completed'),
+                        ],
+                        body: [
+                            ['data', ['id']],
+                            ['data', ['check_in']],
+                            ['data', ['name']],
+                            ['data', ['contact']],
+                            ['data', ['persons']],
+                            ['data', ['days']],
+                            ['data', ['language_label']],
+                            ['data', ['price_label']],
+                            ['data', ['fee_label']],
+                            ['data', ['message']],
+                            ['data', ['verified'], 'bool'],
+                            ['data', ['completed'], 'bool'],
+                        ],
+                        perm: [['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no']],
+                        row_marks: [
+                            { field: ['verified'], when: 'false', class: 'table-warning', label: this.$t('admin.tour.row_unverified') },
+                            { field: ['upcoming'], when: 'false', class: 'cg-row-muted', label: this.$t('admin.guide_tour.past_trips') },
+                        ],
+                    },
+                },
+            }];
+        },
         my_role() {
             const g = this.tour && this.me_id ? this.tour.guides.find(x => String(x.user.id) === String(this.me_id)) : null;
             if (!g) return '';
@@ -171,10 +248,14 @@ export default {
     },
     methods: {
         show_modal(tour_id) {
-            Object.assign(this, { is_modal_show: true, loading: true, error: '', tour: null, photo: 0, lang: this.$i18n.locale === 'ka' ? 'ka' : 'us' });
+            Object.assign(this, { is_modal_show: true, loading: true, error: '', tour: null, tour_id, photo: 0, lang: this.$i18n.locale === 'ka' ? 'ka' : 'us' });
             get_auth_user().then(r => { this.me_id = r && r.data && r.data.id; }).catch(() => {});
-            axios.get('/set_tour/get_guide_tour/' + tour_id)
-                .then(res => { this.tour = res.data; })
+            this.reload();
+        },
+        reload() {
+            if (!this.tour_id) return;
+            axios.get('/set_tour/get_guide_tour/' + this.tour_id)
+                .then(res => { this.tour = res.data; this.error = ''; })
                 .catch(() => { this.error = this.$t('admin.tour.failed_load_data'); })
                 .finally(() => { this.loading = false; });
         },
@@ -229,6 +310,8 @@ export default {
 .gt__avatar { flex: 0 0 38px; height: 38px; border-radius: 50%; background-size: cover; background-position: center; background-color: var(--cg-line); }
 .gt__contact { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .15rem; }
 .gt__muted { color: var(--cg-stone); }
+.gt__res { margin-top: 1rem; }
+.gt__count { padding: 0 .45rem; border-radius: 999px; background: var(--cg-chalk-2, #eee); color: var(--cg-ink); font-size: .72rem; letter-spacing: 0; }
 @media (max-width: 991.98px) {
     .gt__grid { grid-template-columns: 1fr; }
 }

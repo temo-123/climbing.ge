@@ -105,15 +105,16 @@ Rules:
 
 **Guide page** `/guide_page` (route `guidePage`, menu group "Tour guide" (right after Shop Dashboard) → "My tour guide page", `tour_guide › show`, `GET set_tour/get_guide_panel`):
 - cards: upcoming trips, my tours (general of N), fees to pay
-- my tours (`TourGuideService::guide_tour_ids`): tours I guide **plus tours where I'm only in charge of a reservation** (badge "Reservations in my charge", `in_charge_only`), with a ★ General / Helper badge. Clicking a tour (or a reservation's tour name) opens the **tour details modal** (`user/pages/tour/modal/GuideTourDetailsModal.vue`, `GET set_tour/get_guide_tour/{id}`). It also works for unpublished tours, which have no public page. Guides normally lack `tour › show`, so they can't open the tour editor. The modal is read-only:
+- **my tours table** — the shared admin table (`TabsComponent`, rows flattened in `tours_table`, no bulk selection) (`TourGuideService::guide_tour_ids`), columns: #id, tour (click → details), category, my role, published ✓/✗, guides count, my upcoming trips (reservations in my charge from today), 👁 Tour details. General-guide rows are accented. Rows: tours I guide **plus tours where I'm only in charge of a reservation** (badge "Reservations in my charge", `in_charge_only`), with a ★ General / Helper badge. Clicking a tour (or a reservation's tour name) opens the **tour details modal** (`user/pages/tour/modal/GuideTourDetailsModal.vue`, `GET set_tour/get_guide_tour/{id}`). It also works for unpublished tours, which have no public page. Guides normally lack `tour › show`, so they can't open the tour editor. The modal is read-only:
   - EN / KA switch for the texts (falls back to English), category, unpublished badge, my role (★ General / Helper)
   - photos with thumbnails, short description and full text
   - facts: location, duration, season, start weekdays, booking lead days, max group size
   - the price list (days × group size, per person / per group / on request)
   - the tour's guides with ★ and phone / email
+  - **My reservations on this tour** (`my_reservations` = `TourGuideService::guide_reservations($me, $tour)`, same 60-day window as the page) in the shared admin table: #, date, guest, contact (only after the guest confirms), persons, days, language, price, fee, message (only after confirmation), confirmed ✓/✗, completed ✓/✗. Unconfirmed rows are yellow, past trips muted.
   - "Open the tour page" link, only when the tour is published
 - my reservations, upcoming as cards: date, tour, guest, persons, days, language, price, fee. Guest contacts and message appear **only after the guest confirms**.
-- past reservations (60 days) in a folded table with completed and fee status
+- past reservations (60 days) in a folded admin table (`TabsComponent`) with completed and fee status
 - only reservations with a date are listed
 
 "My tours reservations" (`get_user_reservations`) works for any logged-in guide without admin permissions; the guide mails link there.

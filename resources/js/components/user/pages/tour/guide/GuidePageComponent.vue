@@ -38,16 +38,13 @@
                     <section class="gp__panel">
                         <h2><i class="fa fa-compass" aria-hidden="true"></i> {{ $t('admin.guide_page.my_tours') }}</h2>
                         <p v-if="!data.tours.length" class="gp__muted">{{ $t('admin.guide_page.no_tours') }}</p>
-                        <div class="gp__tours">
-                            <button v-for="t in data.tours" :key="t.id" type="button" class="gp__tour" @click="show_tour(t.id)">
-                                <strong>{{ tour_title(t) }}</strong>
-                                <span v-if="t.is_main" class="gp__badge">★ {{ $t('admin.tour_guides.general') }}</span>
-                                <span v-else-if="t.in_charge_only" class="gp__badge is-helper">{{ $t('admin.guide_page.in_charge_only') }}</span>
-                                <span v-else class="gp__badge is-helper">{{ $t('admin.guide_page.helper') }}</span>
-                                <small v-if="!t.published" class="gp__muted">{{ $t('admin.tour.rd_unpublished') }}</small>
-                                <small class="gp__tour-more"><i class="fa fa-eye" aria-hidden="true"></i> {{ $t('admin.guide_tour.details_btn') }}</small>
-                            </button>
-                        </div>
+                        <tabsComponent
+                            v-if="data.tours.length"
+                            :table_data="tours_table"
+                            :selection_functions="false"
+                            @update="load"
+                            @show_tour="show_tour"
+                        />
                     </section>
 
                     <section class="gp__panel">
@@ -84,21 +81,12 @@
 
                         <details v-if="past.length" class="gp__past">
                             <summary>{{ $t('admin.guide_page.past', { n: past.length }) }}</summary>
-                            <div class="table-responsive">
-                                <table class="table table-sm mb-0">
-                                    <tbody>
-                                        <tr v-for="r in past" :key="r.id">
-                                            <td class="text-nowrap">{{ String(r.check_in || '').slice(0, 10) }}</td>
-                                            <td>{{ r.tour ? tour_title(r.tour) : '#' + r.tour_id }}</td>
-                                            <td>{{ r.name }}</td>
-                                            <td>{{ r.completed ? '✓ ' + $t('admin.tour_fee.completed') : '' }}</td>
-                                            <td class="text-nowrap">
-                                                <span v-if="r.commission_percent" :class="r.commission_paid ? 'text-success' : 'text-danger'">{{ money(r.commission_amount, r.price_currency) }} · {{ r.commission_paid ? $t('admin.tour_fee.paid') : $t('admin.tour_fee.unpaid') }}</span>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
+                            <tabsComponent
+                                :table_data="past_table"
+                                :selection_functions="false"
+                                @update="load"
+                                @show_tour="show_tour"
+                            />
                         </details>
                     </section>
                 </template>
@@ -112,15 +100,102 @@
     import breadcrumb from '../../../items/BreadcrumbComponent.vue'
     import { money } from '../../../../../services/shop/tourPrice.js'
     import guideTourDetailsModal from '../modal/GuideTourDetailsModal.vue'
+    import tabsComponent from '../../../items/data_table/TabsComponent.vue'
 
     export default {
         name: 'GuidePageComponent',
-        components: { breadcrumb, guideTourDetailsModal },
+        components: { breadcrumb, guideTourDetailsModal, tabsComponent },
         data() { return { loading: true, error: '', data: null }; },
         computed: {
             locale() { return this.$i18n.locale === 'ka' ? 'ka-GE' : 'en-GB'; },
             upcoming() { return ((this.data && this.data.reservations) || []).filter(r => r.upcoming); },
             past() { return ((this.data && this.data.reservations) || []).filter(r => !r.upcoming).reverse(); },
+            // admin table (TabsComponent): rows flattened to display fields
+            tours_table() {
+                const rows = ((this.data && this.data.tours) || []).map(t => ({
+                    id: t.id,
+                    title: this.tour_title(t),
+                    category_label: t.category ? (this.$i18n.locale === 'ka' ? (t.category.ka || t.category.us) : t.category.us) : '',
+                    role_label: t.is_main ? '★ ' + this.$t('admin.tour_guides.general') : (t.in_charge_only ? this.$t('admin.guide_page.in_charge_only') : this.$t('admin.guide_page.helper')),
+                    is_main: t.is_main,
+                    published: t.published,
+                    guides_count: t.guides_count,
+                    my_upcoming: t.my_upcoming,
+                }));
+                return [{
+                    id: 1,
+                    table_name: this.$t('admin.guide_page.my_tours'),
+                    tab_data: {
+                        data: rows,
+                        tab: {
+                            head: [
+                                this.$t('common.id'),
+                                this.$t('admin.guide_page.col_tour'),
+                                this.$t('admin.guide_page.col_category'),
+                                this.$t('admin.guide_page.col_role'),
+                                this.$t('admin.guide_page.published'),
+                                this.$t('admin.guide_page.col_guides'),
+                                this.$t('admin.guide_page.col_my_upcoming'),
+                                this.$t('admin.guide_tour.details_btn'),
+                            ],
+                            body: [
+                                ['data', ['id']],
+                                ['data_action_id', ['title'], 'show_tour'],
+                                ['data', ['category_label']],
+                                ['data', ['role_label']],
+                                ['data', ['published'], 'bool'],
+                                ['data', ['guides_count']],
+                                ['data', ['my_upcoming']],
+                                ['action_fun_id', 'show_tour', 'btn btn-sm btn-primary', '<i class="fa fa-eye" aria-hidden="true"></i>'],
+                            ],
+                            perm: [['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no']],
+                            row_marks: [
+                                { field: ['is_main'], when: 'true', class: 'cg-row-accent', label: this.$t('admin.tour_guides.general') },
+                            ],
+                        },
+                    },
+                }];
+            },
+            past_table() {
+                const rows = this.past.map(r => ({
+                    id: r.id,
+                    tour_id: r.tour_id,
+                    check_in: String(r.check_in || '').slice(0, 10),
+                    tour_title: r.tour ? this.tour_title(r.tour) : '#' + r.tour_id,
+                    name: r.name,
+                    persons: r.persons,
+                    completed: r.completed,
+                    fee_label: this.fee_label(r),
+                }));
+                return [{
+                    id: 1,
+                    table_name: this.$t('admin.guide_page.past', { n: rows.length }),
+                    tab_data: {
+                        data: rows,
+                        tab: {
+                            head: [
+                                this.$t('common.id'),
+                                this.$t('admin.tour.check_in_col'),
+                                this.$t('admin.guide_page.col_tour'),
+                                this.$t('common.name'),
+                                this.$t('admin.tour.persons_col'),
+                                this.$t('admin.tour_fee.completed'),
+                                this.$t('admin.tour_fee.fee'),
+                            ],
+                            body: [
+                                ['data', ['id']],
+                                ['data', ['check_in']],
+                                ['data', ['tour_title']],
+                                ['data', ['name']],
+                                ['data', ['persons']],
+                                ['data', ['completed'], 'bool'],
+                                ['data', ['fee_label']],
+                            ],
+                            perm: [['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no']],
+                        },
+                    },
+                }];
+            },
             fees_owed() {
                 const f = (this.data && this.data.stats.fees_owed) || {};
                 const parts = Object.keys(f).map(c => money(f[c], c));
@@ -128,13 +203,21 @@
             },
         },
         mounted() {
-            axios.get('/set_tour/get_guide_panel')
-                .then(r => { this.data = r.data; })
-                .catch(() => { this.error = this.$t('admin.tour_guides.failed'); })
-                .finally(() => { this.loading = false; });
+            this.load();
         },
         methods: {
+            load() {
+                axios.get('/set_tour/get_guide_panel')
+                    .then(r => { this.data = r.data; this.error = ''; })
+                    .catch(() => { this.error = this.$t('admin.tour_guides.failed'); })
+                    .finally(() => { this.loading = false; });
+            },
             money(v, c) { return money(v, c); },
+            fee_label(r) {
+                if (!r.commission_percent) return '';
+                const amount = r.commission_amount !== null && r.commission_amount !== undefined ? money(r.commission_amount, r.price_currency) : r.commission_percent + '%';
+                return amount + ' · ' + (r.commission_paid ? this.$t('admin.tour_fee.paid') : this.$t('admin.tour_fee.unpaid'));
+            },
             show_tour(id) { this.$refs.guideTourDetailsModal.show_modal(id); },
             tour_title(t) { return (this.$i18n.locale === 'ka' ? (t.ka_title || t.ka) : (t.us_title || t.us)) || t.us_title || t.us || ''; },
             parse(v) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; },
@@ -159,15 +242,9 @@
 .gp__panel h2 { display: flex; align-items: center; gap: .45rem; margin: 0 0 .75rem; font-size: .85rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--cg-stone); }
 .gp__panel h2 .fa { color: var(--cg-accent-dark); }
 .gp__muted { color: var(--cg-muted); }
-.gp__tours { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .6rem; }
-.gp__tour { display: flex; flex-direction: column; gap: .25rem; padding: .7rem .85rem; border: 1px solid var(--cg-line); border-radius: var(--cg-r-sm, .5rem); color: var(--cg-ink-2); text-decoration: none; }
-.gp__tour:hover { border-color: var(--cg-accent); }
-.gp__tour { background: var(--cg-surface, #fff); text-align: left; cursor: pointer; }
-.gp__tour strong { color: var(--cg-ink); }
-.gp__tour-more { color: var(--cg-accent); font-weight: 600; }
 .gp__tour-link { padding: 0; border: 0; background: none; color: var(--cg-ink); font-weight: 700; text-align: left; cursor: pointer; }
 .gp__tour-link:hover { color: var(--cg-accent); text-decoration: underline; }
-.gp__badge { align-self: flex-start; padding: 0 .5rem; border-radius: 999px; background: #ffc233; color: #5a4300; font-size: .72rem; font-weight: 800; }
+.gp__badge { display: inline-block; white-space: nowrap; align-self: flex-start; padding: 0 .5rem; border-radius: 999px; background: #ffc233; color: #5a4300; font-size: .72rem; font-weight: 800; }
 .gp__badge.is-helper { background: var(--cg-chalk-2); color: var(--cg-stone); }
 .gp__res { display: flex; flex-direction: column; gap: .55rem; }
 .gp__item { display: grid; grid-template-columns: 64px 1fr auto; gap: .85rem; align-items: center; padding: .7rem .85rem; border: 1px solid var(--cg-line); border-radius: var(--cg-r-sm, .5rem); }

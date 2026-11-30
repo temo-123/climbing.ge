@@ -133,7 +133,7 @@ class TourController extends Controller
         if (!TourGuideService::guide_tour_ids(Auth::id())->contains((int) $tour->id) && !PermissionService::checkPermission('tour', 'show')) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
-        return response()->json(TourGuideService::guide_tour($tour));
+        return response()->json(TourGuideService::guide_tour($tour, Auth::user()));
     }
 
     // "Manage tour & guides" modal: guides (general first) + open reservations each
