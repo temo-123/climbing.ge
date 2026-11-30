@@ -70,6 +70,14 @@ class TourReservationController extends Controller
         return response()->json(TourReservationService::dashboard_stats());
     }
 
+    // Guide page / My tours reservations → the same dashboard, only reservations in my charge
+    function get_guide_reservation_stats(){
+        $auth = PermissionService::authorizeAny([['tour_guide', 'show'], ['tour_reservation', 'show']]);
+        if ($auth) return $auth;
+
+        return response()->json(TourReservationService::dashboard_stats((int) Auth::id()));
+    }
+
     // details modal: row + tour + guides + linked accounts (TourReservationService::admin_details)
     function get_reservation(Request $request){
         $auth = PermissionService::authorize('tour_reservation', 'show');

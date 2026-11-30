@@ -30,6 +30,7 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Option combinations sold as variants: listed even without own options, "c<id>" in cart / checkout, own price, stock = scarcest component, order lines + stock release | [shop/option_combinations.md](shop/option_combinations.md) |
 | Donation products: made-to-order stock & delivery, donation details form after checkout, admin Donations tab + order details table | [shop/donation_products.md](shop/donation_products.md) |
 | Product reviews: rating summary, star breakdown, write-review modal | [shop/product_reviews.md](shop/product_reviews.md) |
+| Shop header Products mega menu: full-width panel with every category + subcategory, counts, cover photos, category search; accordion on phones | [shop/products_mega_menu.md](shop/products_mega_menu.md) |
 | Order complete mail + order review page (delivery review for admins, product reviews) | [shop/order_review.md](shop/order_review.md) |
 | Admin orders: buyer info in list & details modal | [shop/admin_order_buyer_info.md](shop/admin_order_buyer_info.md) |
 | Order details: price breakdown, delivery card, invoice PDF | [shop/order_details_invoice.md](shop/order_details_invoice.md) |

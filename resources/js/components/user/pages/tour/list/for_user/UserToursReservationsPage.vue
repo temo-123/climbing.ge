@@ -9,12 +9,18 @@
                     <breadcrumb />
                 </div>
             </div>
+            <!-- same dashboard as the admin reservations page, only reservations in my charge -->
+            <div class="row">
+                <div class="col-sm-12">
+                    <reservationsDashboard mine ref="dashboard" @open="show_details" />
+                </div>
+            </div>
             <div class="row">
                 <div class="col-sm-12">
                     <tabsComponent
                         :table_data="this.data_for_tab"
                         :selection_functions="false"
-                        @update="get_reservations"
+                        @update="refresh"
                         @show_details="show_details"
                         @show_tour_of="show_tour_of"
                     />
@@ -32,12 +38,14 @@
     import breadcrumb from '../../../../items/BreadcrumbComponent.vue'
     import guideReservationDetailsModal from '../../modal/GuideReservationDetailsModal.vue'
     import guideTourDetailsModal from '../../modal/GuideTourDetailsModal.vue'
+    import reservationsDashboard from '../for_admin/ReservationsDashboardComponent.vue'
     export default {
         components: {
             tabsComponent ,
             breadcrumb,
             guideReservationDetailsModal,
             guideTourDetailsModal,
+            reservationsDashboard,
         },
     
         data() {
@@ -122,6 +130,10 @@
                 .catch(
                     error => console.log(error)
                 );
+            },
+            refresh() {
+                this.get_reservations();
+                if (this.$refs.dashboard) this.$refs.dashboard.load();
             },
             show_details(id) {
                 this.$refs.reservationDetailsModal.show_modal(id);

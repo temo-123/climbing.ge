@@ -37,6 +37,7 @@ Route::group(['namespace'=>'Api\Shop'], function() {
 
         Route::controller(ProductCategoryController::class)->prefix('get_product_category')->group( function() {
             Route::get('/get_all_product_category', 'get_all_product_category');
+            Route::get('/get_category_menu', 'get_category_menu');
 
             Route::controller(ProductSubcategoryController::class)->prefix('get_subcategory')->group( function() {
                 Route::get('/get_all_subcategories', 'get_all_subcategories');

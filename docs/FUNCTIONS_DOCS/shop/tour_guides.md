@@ -46,7 +46,9 @@ A failing mail is logged (`Tour guide switch mail failed`) and never blocks the 
 
 ## Admin: "Manage tour & guides" modal
 
-Tours list → the guides column button. The list shows the general guide's name in its "General guide" column.
+Tours list (`AllToursListPage.vue`) → the 👥 button in the **"Manage tour & guides"** column (it was labelled "Guides"; it now carries the modal's name). All editing of guides and reservations is here. The list shows the general guide's name in its "General guide" column.
+
+Next to it, the 👁 **"Tour details"** column (`tour › show`) opens the read-only tour details modal (`GuideTourDetailsModal` with `admin`, the same modal as the Guide page, without "My reservations" and my role). It has no editing functions: guides → "Manage tour & guides", texts / prices → ✏ Edit.
 
 - **Guides:**
   - avatar, name, email / phone
@@ -89,6 +91,7 @@ Tours list → the guides column button. The list shows the general guide's name
 | GET | `set_tour/get_tour_open_reservations/{tour_id}` | `tour_reservation › show` |
 | POST | `set_tour/set_reservation/assign_guide/{reservation_id}` `{user_id, note?, notify_client?}` | `tour_reservation › edit`, returns fresh details |
 | GET | `set_tour/get_reservation/get_guide_reservation/{id}` | the guide in charge, or `tour_reservation › show`. Read-only details, guest contacts only after confirmation |
+| GET | `set_tour/get_reservation/get_guide_reservation_stats` | `tour_guide › show` or `tour_reservation › show`. The reservations dashboard (`TourReservationService::dashboard_stats($me)`) for **only the reservations in my charge**; tour names only for those tours |
 | GET | `set_tour/get_guide_tour/{tour_id}` | `tour_guide › show` **and** a guide of that tour or in charge of one of its reservations, or `tour › show`. Read-only tour details for the Guide page modal (`TourGuideService::guide_tour`) |
 
 ## Guide role & Guide page
@@ -105,7 +108,7 @@ Rules:
 - A reservation can be switched only to guides of its tour, as before.
 
 **Guide page** `/guide_page` (route `guidePage`, menu group "Tour guide" (right after Shop Dashboard) → "My tour guide page", `tour_guide › show`, `GET set_tour/get_guide_panel`):
-- cards: upcoming trips, my tours (general of N), fees to pay
+- **same structure as the admin reservations page:** at the top the reservations dashboard (`ReservationsDashboardComponent` with `mine` → `get_guide_reservation_stats`). It shows stat cards (upcoming, waiting, confirmed, expected revenue, unpaid fees, new in 7 days), the **month calendar of my trips** (click a trip → reservation details modal), the month chart and top tours. The "per guide" panel is hidden. It replaces the old three cards.
 - **my tours table** — the shared admin table (`TabsComponent`, rows flattened in `tours_table`, no bulk selection) (`TourGuideService::guide_tour_ids`), columns: #id, tour (click → details), category, my role, published ✓/✗, guides count, my upcoming trips (reservations in my charge from today), 👁 Tour details. General-guide rows are accented. Rows: tours I guide **plus tours where I'm only in charge of a reservation** (badge "Reservations in my charge", `in_charge_only`), with a ★ General / Helper badge. Clicking a tour (or a reservation's tour name) opens the **tour details modal** (`user/pages/tour/modal/GuideTourDetailsModal.vue`, `GET set_tour/get_guide_tour/{id}`). It also works for unpublished tours, which have no public page. Guides normally lack `tour › show`, so they can't open the tour editor. The modal is read-only:
   - EN / KA switch for the texts (falls back to English), category, unpublished badge, my role (★ General / Helper)
   - photos with thumbnails, short description and full text
@@ -114,13 +117,14 @@ Rules:
   - the tour's guides with ★ and phone / email
   - **My reservations on this tour** (`my_reservations` = `TourGuideService::guide_reservations($me, $tour)`, same 60-day window as the page) in the shared admin table: #, date, guest, contact (only after the guest confirms), persons, days, language, price, fee, message (only after confirmation), confirmed ✓/✗, completed ✓/✗. Unconfirmed rows are yellow, past trips muted.
   - "Open the tour page" link, only when the tour is published
-- my reservations, upcoming as cards: date, tour, guest, persons, days, language, price, fee. Guest contacts and message appear **only after the guest confirms**.
-- past reservations (60 days) in a folded admin table (`TabsComponent`) with completed and fee status
+- **my reservations table** (`reservations_table`, `TabsComponent`, no bulk selection): upcoming first, then past trips of the last 60 days. Columns: #, tour (click → tour details), check-in, days, persons, guest (click → reservation details modal), contact (**only after the guest confirms**), language, price, fee, confirmed ✓/✗, completed ✓/✗, 👁 details. Unconfirmed rows are yellow, past rows muted. It replaced the upcoming cards and the folded past table.
+- the tour details modal photo fills its 16:9 frame (max 420px high) and the thumbs fill theirs. `<site-img>` wraps the `<img>` in `div#image`, which the modal stretches with `:deep(#image)`.
 - only reservations with a date are listed
 
 "My tours reservations" (`/user_tours_reservations_list`, menu "Tour guide" → "My tours reservations", `GET set_tour/get_reservation/get_user_reservations`) works for any logged-in guide without admin permissions; the guide mails link there.
 - Rows: **only my reservations** — the ones where I'm the guide in charge (`guide_id` = me), on any tour. Other guides' reservations of the same tour are not listed (admins use "All tours reservations").
 - Guest email / phone / address / message are **null until the guest confirms** (unless I have `tour_reservation › show`), same rule as the Guide page.
+- The guide's reservations dashboard (cards + calendar, `mine`) above the table, as on the admin reservations page.
 - Admin table (`TabsComponent`, no bulk selection): #, tour (click → tour details modal), check-in, days, persons, guest (click → details), contact, language, price, fee, confirmed ✓/✗, completed ✓/✗, 👁 details. Rows: unconfirmed yellow, past muted.
 - **Reservation details modal** (`user/pages/tour/modal/GuideReservationDetailsModal.vue`, `GET set_tour/get_reservation/get_guide_reservation/{id}` → `TourGuideService::guide_reservation_details`). Allowed only for its guide in charge (`can_see_reservation`), or `tour_reservation › show`. Read-only:
   - status bar (waiting / confirmed / check-in passed / completed, with "in N days")

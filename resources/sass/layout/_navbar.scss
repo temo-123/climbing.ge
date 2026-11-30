@@ -465,15 +465,10 @@
     color: var(--cg-accent-dark) !important;
 }
 
-.cg-nav .cg-nav__mega {
-    max-height: min(70vh, 560px);
-    overflow-y: auto;
-}
 .cg-nav .cg-nav__search-menu {
     width: 340px;
     padding: .65rem;
 }
 @media (max-width: 1199.98px) {
-    .cg-nav .cg-nav__mega { max-height: none; }
     .cg-nav .cg-nav__search-menu { width: auto; }
 }

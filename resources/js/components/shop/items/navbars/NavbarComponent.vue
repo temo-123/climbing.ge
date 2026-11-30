@@ -10,20 +10,7 @@
 
             <nav class="cg-nav__menu" id="alignment-example">
                 <ul class="cg-nav__links">
-                    <li class="dropdown" :class="{ active: is_catalog_page }">
-                        <a class="dropdown-toggle" id="shopProductsDropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                            <span>{{ $t('shop.menu.products') }}</span>
-                        </a>
-                        <ul class="dropdown-menu cg-nav__mega" aria-labelledby="shopProductsDropdown">
-                            <li><router-link :class="{ active: is_all_products_active }" :to="{name: 'catalog', params: {locale: $locale_param()}}" exact><i class="fa fa-th-large fa-fw" aria-hidden="true"></i> {{ $t('shop.menu.all_products') }}</router-link></li>
-                            <li v-if="sale_products_count > 0"><router-link :class="{ active: this.$route.name == 'sale_products' }" :to="{name: 'sale_products', params: {locale: $locale_param()}}" exact><i class="fa fa-tag fa-fw" aria-hidden="true"></i> {{ $t('shop.menu.sale_products') }}</router-link></li>
-
-                            <li v-if="product_categories.length > 0"><hr class="dropdown-divider"></li>
-                            <li v-for="category in product_categories" :key="category.id">
-                                <router-link :class="{ active: is_category_active(category.id) }" :to="{name: 'catalog', params: {locale: $locale_param()}, query: {category_id: category.id}}">{{ category.us_name }}</router-link>
-                            </li>
-                        </ul>
-                    </li>
+                    <products-mega-menu :sale_count="sale_products_count" :outlet_count="outlet_products_count" />
                     <li v-if="outlet_products_count > 0"><router-link :to="{name: 'outlet_products', params: {locale: $locale_param()}}" exact><span>{{ $t('shop.menu.outlet_products') }}</span></router-link></li>
                     <li><router-link :to="{name: 'wall_price_colculator', params: {locale: $locale_param()}}" exact><span>{{ $t('shop.menu.climbing wall') }}</span></router-link></li>
                     <li><router-link :to="{name: 'services', params: {locale: $locale_param()}}" exact><span>{{ $t('shop.menu.services') }}</span></router-link></li>
@@ -47,6 +34,7 @@
 <script>
     // import search from './SearchComponent'
     import localeSwitcher from '../../../global_components/LocaleChangeComponent.vue'
+    import productsMegaMenu from './ProductsMegaMenuComponent.vue'
     import go_to_service_mixin from '../../../../mixins/go_to_service_mixin.js'
 
     export default {
@@ -64,7 +52,6 @@
                 // link to a page that would just render EmptyPageComponent.
                 sale_products_count: 0,
                 outlet_products_count: 0,
-                product_categories: [],
 
                 get activ_lang() {
                     return localStorage.getItem('lang') || 'en';
@@ -76,18 +63,10 @@
         },
         components: {
             localeSwitcher,
-        },
-        computed: {
-            is_catalog_page() {
-                return this.$route.name == 'catalog';
-            },
-            is_all_products_active() {
-                return this.$route.name == 'catalog' && !this.$route.query.category_id;
-            },
+            productsMegaMenu,
         },
         mounted() {
             this.check_sale_and_outlet_products();
-            this.get_product_categories();
         },
         watch: {
             '$route' (to, from) {
@@ -105,15 +84,6 @@
                 .get('/get_product/get_outlet_products/' + lang)
                 .then(response => { this.outlet_products_count = (response.data || []).length; })
                 .catch(() => {});
-            },
-            get_product_categories(){
-                axios
-                .get('/get_product/get_product_category/get_all_product_category')
-                .then(response => { this.product_categories = response.data || []; })
-                .catch(() => {});
-            },
-            is_category_active(category_id){
-                return this.$route.name == 'catalog' && Number(this.$route.query.category_id) === category_id;
             },
             open_navbar(){
                 this.is_open = !this.is_open

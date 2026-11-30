@@ -5231,6 +5231,23 @@
             "point_details": "After checkout you can tell us how to thank you (or stay anonymous)",
             "card_note": "Every purchase helps bolt new routes.",
             "support_btn": "Support"
+        },
+        "mega_menu": {
+            "title": "Shop by category",
+            "subtitle": "Every category and subcategory in one place",
+            "quick_title": "Browse",
+            "all_products_hint": "The whole catalog",
+            "sale_hint": "Discounted gear",
+            "outlet_hint": "Last pieces, lower prices",
+            "wall_hint": "Price your own wall",
+            "find": "Find a category…",
+            "clear": "Clear",
+            "view_all": "View all",
+            "nothing_found": "No category matches “{q}”",
+            "products_n": "{n} products",
+            "close": "Close menu",
+            "loading": "Loading categories…",
+            "empty": "No categories yet"
         }
     },
     "films": {

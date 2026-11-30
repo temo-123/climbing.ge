@@ -9,6 +9,7 @@ In the menu it lives in the **Shop dashboard** group, under "Shop dashboard" (it
 - `AllToursReservationsPage.vue` (page)
 - `TourReservationService::dashboard_stats()`
 - `GET set_tour/get_reservation/get_reservation_stats` (`tour_reservation.show`)
+- **Guide version:** `<reservationsDashboard mine>` on the Guide page and "My tours reservations" → `GET set_tour/get_reservation/get_guide_reservation_stats` (`tour_guide.show`) = `dashboard_stats($guide_id)`, only reservations where the guide is in charge; the "per guide" panel is hidden. See [tour_guides.md](tour_guides.md#guide-role--guide-page).
 
 ## Stat cards
 

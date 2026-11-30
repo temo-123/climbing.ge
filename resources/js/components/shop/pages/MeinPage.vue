@@ -19,7 +19,7 @@
             <div class="col-sm-12">
                 <section class="portfolio inner" id="portfolio" >
                     <div class="layout">
-                        <ul class="grid">
+                        <ul class="grid grid--four">
                             <catalogItem
                                 v-for="product in products"
                                 :key='product.id'
@@ -132,7 +132,7 @@ export default {
             axios
             .get('/get_product/get_products_for_index/' + (localStorage.getItem('lang') || 'en'))
             .then(response => {
-                this.products = response.data.slice(0, 3);
+                this.products = response.data.slice(0, 4);
             })
             .catch(error => {
                 
@@ -183,5 +183,10 @@ export default {
             background: var(--cg-accent);
             color: #fff;
         }
+    }
+
+    // index product block: 4 per row on desktop (shared .grid-tile is 3)
+    @media (min-width: 1024px) {
+        .grid--four :deep(.grid-tile) { width: 25%; }
     }
 </style>

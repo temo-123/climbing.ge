@@ -1,7 +1,8 @@
 <template>
     <!-- Tour reservations dashboard (above the reservations table): stat cards,
          a month calendar of reserved trips, reservations per month, top tours.
-         Data: set_tour/get_reservation/get_reservation_stats.
+         Data: set_tour/get_reservation/get_reservation_stats; with `mine` (Guide page,
+         My tours reservations) get_guide_reservation_stats — only reservations in my charge.
          docs/FUNCTIONS_DOCS/shop/tour_reservations_dashboard.md -->
     <div class="cg-rdb">
         <div v-if="loading" class="text-center py-4"><div class="spinner-border text-primary" role="status"></div></div>
@@ -89,7 +90,7 @@
                     </section>
 
                     <!-- open trips per guide in charge -->
-                    <section class="cg-rdb__panel">
+                    <section v-if="!mine" class="cg-rdb__panel">
                         <h3><i class="fa fa-compass" aria-hidden="true"></i> {{ $t('admin.tour_dashboard.by_guide') }}</h3>
                         <ul v-if="stats.by_guide && stats.by_guide.length" class="cg-rdb__guides">
                             <li v-for="g in stats.by_guide" :key="g.guide_id || 0">
@@ -129,6 +130,10 @@
     export default {
         name: 'ReservationsDashboardComponent',
         components: { GChart },
+        props: {
+            // guide's own dashboard: only the reservations they are in charge of
+            mine: { type: Boolean, default: false },
+        },
         emits: ['open'],
         data() {
             const t = new Date();
@@ -188,7 +193,7 @@
         methods: {
             load() {
                 this.loading = true;
-                axios.get('/set_tour/get_reservation/get_reservation_stats')
+                axios.get('/set_tour/get_reservation/' + (this.mine ? 'get_guide_reservation_stats' : 'get_reservation_stats'))
                     .then(r => { this.stats = r.data; })
                     .catch(e => console.log(e))
                     .finally(() => { this.loading = false; });

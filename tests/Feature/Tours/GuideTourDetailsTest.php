@@ -146,4 +146,34 @@ class GuideTourDetailsTest extends TourTestCase
         $this->getJson('/api/set_tour/get_reservation/get_guide_reservation/' . $r->id)->assertStatus(403);
         $this->getJson('/api/set_tour/get_reservation/get_guide_reservation/99999999')->assertStatus(404);
     }
+
+    // ───────────── guide dashboard (calendar) ─────────────
+
+    public function test_guide_dashboard_counts_and_calendar_only_my_reservations(): void
+    {
+        $tour = $this->tour();
+        $helper = $this->user(['name' => 'Helper']);
+        TourGuideService::add_guide($tour, $helper->id);
+        $mine = $this->reservation($tour, ['guide_id' => $helper->id, 'verificate' => 1]);
+        $theirs = $this->reservation($tour, ['guide_id' => TourGuideService::main_guide_id($tour->id)]);
+        Sanctum::actingAs($helper->fresh());
+
+        $res = $this->getJson('/api/set_tour/get_reservation/get_guide_reservation_stats')->assertOk();
+        $ids = array_column($res->json('calendar'), 'id');
+        $this->assertContains($mine->id, $ids);
+        $this->assertNotContains($theirs->id, $ids);
+        $this->assertSame(DB::table('tour_reservations')->where('guide_id', $helper->id)->count(), $res->json('totals.all'));
+        $this->assertSame([(string) $tour->id], array_map('strval', array_keys($res->json('tours'))), 'tour names only for my tours');
+
+        // the admin endpoint stays admin-only
+        $this->getJson('/api/set_tour/get_reservation/get_reservation_stats')->assertStatus(403);
+    }
+
+    public function test_guide_dashboard_needs_the_guide_role(): void
+    {
+        $user = $this->user(['name' => 'NoRole']);
+        DB::table('user_role')->where('user_id', $user->id)->delete();
+        Sanctum::actingAs($user->fresh());
+        $this->getJson('/api/set_tour/get_reservation/get_guide_reservation_stats')->assertStatus(403);
+    }
 }

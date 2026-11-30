@@ -185,16 +185,23 @@ class TourReservationService
      * (6 back … 6 ahead, by check-in), top tours, and a light list for the calendar.
      * "Upcoming" = check-in today or later. Money only counts confirmed reservations.
      */
-    public static function dashboard_stats(): array
+    /**
+     * Reservations dashboard (cards, calendar, month chart, per guide, top tours).
+     * $guide_id: only the reservations that guide is in charge of — the guide's own
+     * dashboard (Guide page / My tours reservations); tour names only for those tours.
+     */
+    public static function dashboard_stats(?int $guide_id = null): array
     {
-        $rows = Tour_reservation::get(['id', 'tour_id', 'guide_id', 'name', 'check_in', 'days', 'persons', 'tour_language', 'price_total', 'price_currency', 'verificate', 'created_at', 'completed_at', 'commission_percent', 'commission_amount', 'commission_paid_at']);
+        $rows = Tour_reservation::when($guide_id !== null, fn ($q) => $q->where('guide_id', $guide_id))->get(['id', 'tour_id', 'guide_id', 'name', 'check_in', 'days', 'persons', 'tour_language', 'price_total', 'price_currency', 'verificate', 'created_at', 'completed_at', 'commission_percent', 'commission_amount', 'commission_paid_at']);
         $fees = ['unpaid_count' => 0, 'unpaid' => [], 'paid' => [], 'to_complete' => 0];
         $guide_names = User::whereIn('id', $rows->pluck('guide_id')->filter()->unique())->get(['id', 'name', 'surname'])
             ->mapWithKeys(fn ($u) => [$u->id => trim($u->name . ' ' . $u->surname)]);
         $by_guide = [];
         $today = Carbon::today();
 
-        $tours = Tour::with('us_tour:id,title', 'ka_tour:id,title')->get(['id', 'url_title', 'us_tour_id', 'ka_tour_id'])
+        $tours = Tour::with('us_tour:id,title', 'ka_tour:id,title')
+            ->when($guide_id !== null, fn ($q) => $q->whereIn('id', $rows->pluck('tour_id')->unique()))
+            ->get(['id', 'url_title', 'us_tour_id', 'ka_tour_id'])
             ->mapWithKeys(fn ($t) => [$t->id => [
                 'us' => optional($t->us_tour)->title ?: $t->url_title,
                 'ka' => optional($t->ka_tour)->title ?: (optional($t->us_tour)->title ?: $t->url_title),

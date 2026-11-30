@@ -1,6 +1,7 @@
 <template>
-    <!-- Guide page → tour details (read-only): everything a guide needs about a tour they
-         guide, also for unpublished tours that have no public page.
+    <!-- Tour details (read-only): everything about a tour, also for unpublished tours that
+         have no public page. Guide page / My tours reservations, and the admin tours list
+         (`admin`: no "my reservations" / my role — editing is in "Manage tour & guides").
          GET /set_tour/get_guide_tour/{id} — docs/FUNCTIONS_DOCS/shop/tour_guides.md#guide-role--guide-page -->
     <stack-modal
         :show="is_modal_show"
@@ -21,7 +22,7 @@
                         <p>
                             <span v-if="category">{{ category }}</span>
                             <span v-if="!tour.published" class="gt__badge is-off">{{ $t('admin.tour.rd_unpublished') }}</span>
-                            <span v-if="my_role" class="gt__badge">{{ my_role }}</span>
+                            <span v-if="my_role && !admin" class="gt__badge">{{ my_role }}</span>
                         </p>
                     </div>
                     <div class="gt__head-actions">
@@ -37,11 +38,11 @@
 
                 <div class="gt__grid">
                     <div class="gt__main">
-                        <div v-if="tour.images.length" class="gt__photo cg-wm">
+                        <div v-if="tour.images.length" class="gt__photo">
                             <site-img :src="'/public/images/tour_img/' + tour.images[photo]" :alt="txt.title || tour.url_title" img_class="gt__photo-img" />
                         </div>
                         <div v-if="tour.images.length > 1" class="gt__thumbs">
-                            <button v-for="(img, i) in tour.images" :key="img" type="button" class="gt__thumb cg-wm" :class="{ 'is-on': i === photo }" @click="photo = i">
+                            <button v-for="(img, i) in tour.images" :key="img" type="button" class="gt__thumb" :class="{ 'is-on': i === photo }" @click="photo = i">
                                 <site-img :src="'/public/images/tour_img/' + img" alt="" />
                             </button>
                         </div>
@@ -122,7 +123,7 @@
                     </aside>
                 </div>
 
-                <section class="gt__card gt__res">
+                <section v-if="!admin" class="gt__card gt__res">
                     <h4><i class="fa fa-calendar" aria-hidden="true"></i> {{ $t('admin.guide_tour.my_reservations') }} <span class="gt__count">{{ (tour.my_reservations || []).length }}</span></h4>
                     <p v-if="!(tour.my_reservations || []).length" class="gt__muted mb-0">{{ $t('admin.guide_tour.no_reservations') }}</p>
                     <tabsComponent
@@ -147,6 +148,10 @@ import tabsComponent from '../../../items/data_table/TabsComponent.vue'
 export default {
     name: 'GuideTourDetailsModal',
     components: { tabsComponent },
+    props: {
+        // admin tours list: tour details only
+        admin: { type: Boolean, default: false },
+    },
     data() {
         return {
             is_modal_show: false,
@@ -288,12 +293,14 @@ export default {
 .gt__badge { display: inline-flex; align-items: center; gap: .25rem; padding: .1rem .5rem; border-radius: 999px; background: var(--cg-accent); color: #fff; font-size: .72rem; font-weight: 700; }
 .gt__badge.is-off { background: var(--cg-stone); }
 .gt__grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
-.gt__photo { position: relative; border-radius: var(--cg-r); overflow: hidden; aspect-ratio: 16 / 9; background: var(--cg-line); }
-.gt__photo :deep(img) { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gt__photo { position: relative; border-radius: var(--cg-r); overflow: hidden; aspect-ratio: 16 / 9; max-height: 420px; width: 100%; background: var(--cg-line); }
+/* <site-img> wraps the <img> in div#image (.cg-wm) with no height — stretch it over the
+   frame, else height: 100% on the img is ignored and the photo keeps its own ratio */
+.gt__photo :deep(#image), .gt__thumb :deep(#image) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gt__photo :deep(img), .gt__thumb :deep(img) { width: 100% !important; height: 100% !important; max-width: none; object-fit: cover; display: block; }
 .gt__thumbs { display: flex; gap: .4rem; margin-top: .5rem; overflow-x: auto; }
 .gt__thumb { position: relative; flex: 0 0 72px; height: 52px; padding: 0; border: 2px solid transparent; border-radius: 6px; overflow: hidden; background: none; }
 .gt__thumb.is-on { border-color: var(--cg-accent); }
-.gt__thumb :deep(img) { width: 100%; height: 100%; object-fit: cover; display: block; }
 .gt__lead { margin-top: 1rem; font-weight: 600; color: var(--cg-ink); }
 .gt__text { margin-top: .5rem; color: var(--cg-ink); }
 .gt__text :deep(h2), .gt__text :deep(h3) { font-size: 1.05rem; margin: 1rem 0 .4rem; }

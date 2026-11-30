@@ -18,6 +18,7 @@
                         @show_edit_category_modal="show_edit_category_modal"
                         @show_add_category_modal="show_add_category_modal"
 
+                        @show_tour_details="show_tour_details"
                         @show_user_change_modal="show_user_change_modal"
                         @del_tour="del_tour"
 
@@ -44,6 +45,9 @@
             ref="tour_guide_modal"
             @updated="get_all_tours_data"
         />
+
+        <!-- tour details, read-only (editing: "Manage tour & guides" + the edit page) -->
+        <guideTourDetailsModal ref="tour_details_modal" admin />
     </div>
 </template>
 
@@ -54,6 +58,7 @@
     import editTourCategoryModal from "../../../../items/modal/tab_modals/edit/EditTourCategoryModal"
     import addTourCategoryModal from "../../../../items/modal/tab_modals/add/AddTourCategoryModal"
     import tour_guide_modal from '../../../../items/modal/tab_modals/TourGuideRelationModalComponent.vue'
+    import guideTourDetailsModal from '../../modal/GuideTourDetailsModal.vue'
 
     export default {
         components:{
@@ -62,6 +67,7 @@
             tabsComponent,
             breadcrumb,
             tour_guide_modal,
+            guideTourDetailsModal,
         },
         data() {
             return {
@@ -126,7 +132,8 @@
                                 this.$t('admin.tour.url_title_col'),
                                 this.$t('admin.common.public'),
                                 this.$t('admin.tour_guides.general_col'),
-                                this.$t('admin.tour_guides.manage_col'),
+                                this.$t('admin.guide_tour.details_btn'),
+                                this.$t('admin.tour_guides.title'),
                                 this.$t('common.edit'),
                                 this.$t('common.delete'),
                             ],
@@ -135,6 +142,7 @@
                                 ['data', ['global_data', 'url_title']],
                                 ['data', ['global_data', 'published'], 'bool'],
                                 ['data', [['user', 'name'], ['user', 'surname']]],
+                                ['action_fun_id', 'show_tour_details', 'btn btn-info', '<i class="fa fa-eye" aria-hidden="true"></i>', ['global_data', 'id']],
                                 ['action_fun_id', 'show_user_change_modal', 'btn btn-secondary', '<i class="fa fa-users" aria-hidden="true"></i>', ['global_data', 'id']],
                                 ['action_router', 'tourEdit', 'btn btn-primary', '<i aria-hidden="true" class="fa fa-pencil"></i>', ['global_data', 'id']],
                                 ['action_fun_id', 'del_tour', 'btn btn-danger', '<i aria-hidden="true" class="fa fa-trash"></i>', ['global_data', 'id']],
@@ -144,6 +152,7 @@
                                 ['no'],
                                 ['no'],
                                 ['no'],
+                                ['tour', 'show'],
                                 ['tour', 'edit'],
                                 ['tour', 'edit'],
                                 ['tour', 'del'],
@@ -214,6 +223,10 @@
                         .then(() => this.get_all_tours_data())
                         .catch(error => console.log(error))
                 }
+            },
+            // read-only tour details (same modal as the Guide page, without "my reservations")
+            show_tour_details(tour_id) {
+                this.$refs.tour_details_modal.show_modal(tour_id)
             },
             // "Manage tour & guides" modal (title from the loaded list)
             show_user_change_modal(tour_id) {
