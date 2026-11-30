@@ -48,6 +48,7 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Tour price calculator: price rules per duration × group size, live calculator in the form, price saved with the reservation | [shop/tour_price_calculator.md](shop/tour_price_calculator.md) |
 | SEO dashboard: Search Console data + content quality list | [user/seo_dashboard.md](user/seo_dashboard.md) |
 | Complete your profile: social sign-up photo stored as a file, required-data form (non-closable for social sign-ups), no shop order with an incomplete profile | [user/profile_completion.md](user/profile_completion.md) |
+| Profile photo upload: 1:1 crop, square ≤ 1080 webp (resize mode 3), EXIF orientation, no upscaling, `app:fix-profile-images` for old 1920×1080 avatars | [user/profile_photo.md](user/profile_photo.md) |
 | Blocking users (App Store 1.2): block / unblock / list, blocked climbers' content left out of every public list for the blocker, no follow / reply | [user/user_blocks.md](user/user_blocks.md) |
 | Content reports (App Store 1.2): public report endpoint (guests too), moderator mail, admin page Content reports — hide / delete, ban, dismiss | [user/content_reports.md](user/content_reports.md) |
 | Turn off all notification emails: one switch + one-click unsubscribe link in every notification mail, enforced at send time | [user/notification_mute.md](user/notification_mute.md) |

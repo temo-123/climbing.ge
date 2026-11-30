@@ -87,7 +87,6 @@
                                     this.$t('admin.guide_tour.contact'),
                                     this.$t('shop.tour.lang.label'),
                                     this.$t('admin.tour.rd_price'),
-                                    this.$t('admin.tour_guides.guide_in_charge'),
                                     this.$t('admin.tour_fee.fee_col'),
                                     this.$t('admin.tour.verified_col'),
                                     this.$t('admin.tour_fee.completed'),
@@ -103,7 +102,6 @@
                                     ['data', ['contact_label']],
                                     ['data', ['language_label']],
                                     ['data', ['price_label']],
-                                    ['data', ['guide_name']],
                                     ['data', ['fee_label']],
                                     ['data', ['verificate'], 'bool'],
                                     ['data', ['completed'], 'bool'],
@@ -111,11 +109,9 @@
                                 ],
                                 'perm': [
                                     ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'],
-                                    ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'],
+                                    ['no'], ['no'], ['no'], ['no'], ['no'], ['no'],
                                 ],
-                                // accent = I'm the guide in charge
                                 'row_marks': [
-                                    { field: ['is_mine'], when: 'true', class: 'cg-row-accent', label: this.$t('admin.tour_guides.assigned_to_me') },
                                     { field: ['verificate'], when: 'false', class: 'table-warning', label: this.$t('admin.tour.row_unverified') },
                                     { field: ['is_past'], when: 'true', class: 'cg-row-muted', label: this.$t('admin.guide_tour.past_trips') },
                                 ],

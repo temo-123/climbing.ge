@@ -312,10 +312,10 @@ class TourGuideService
         ];
     }
 
-    /** May this user see this reservation as a guide? Guide of its tour, or in charge of it. */
+    /** May this user see this reservation as a guide? Only the guide in charge of it. */
     public static function can_see_reservation(Tour_reservation $r, $user_id): bool
     {
-        return (int) $r->guide_id === (int) $user_id || self::is_guide($r->tour_id, $user_id);
+        return (int) $r->guide_id === (int) $user_id;
     }
 
     /**

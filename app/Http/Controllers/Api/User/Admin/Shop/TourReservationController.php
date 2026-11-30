@@ -114,11 +114,9 @@ class TourReservationController extends Controller
     // "My tours reservations": any logged-in guide sees the reservations of the tours they
     // guide (no admin permission needed — plain guides open it from their emails)
     function get_user_reservations(){
-        // reservations of the tours I guide + the ones in my charge on other tours
-        // (is_mine = I'm the guide in charge)
-        $me = Auth::id();
-        $tour_ids = Auth::user()->tours()->pluck('tours.id');
-        $rows = Tour_reservation::where(fn ($q) => $q->whereIn('tour_id', $tour_ids)->orWhere('guide_id', $me))->latest('id')->get();
+        // only MY reservations: the ones where I'm the guide in charge (other guides'
+        // reservations of the same tour are not shown; admins have "All tours reservations")
+        $rows = Tour_reservation::where('guide_id', Auth::id())->latest('id')->get();
         if ($rows->isEmpty()) return [];
 
         // guest contacts / message only after the guest confirmed (as on the Guide page),

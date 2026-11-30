@@ -288,7 +288,7 @@ class TourReservationFlowTest extends TourTestCase
         $this->postJson("/api/set_tour/save_tour_prices/{$tour->id}", ['rules' => []])->assertForbidden();
     }
 
-    public function test_a_plain_guide_sees_only_reservations_of_their_own_tours(): void
+    public function test_a_plain_guide_sees_only_reservations_in_their_charge(): void
     {
         $guide = $this->user();
         $mine = $this->tour([], $guide);

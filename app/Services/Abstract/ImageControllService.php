@@ -203,6 +203,32 @@ class ImageControllService
      * @return resource|false the decoded GD image, or false if the type is
      *         unrecognized or GD failed to decode it (logged either way)
      */
+    /**
+     * Turns a JPEG upright according to its EXIF Orientation tag (1–8), like browsers and
+     * phones display it. Without this a portrait phone photo was saved lying on its side.
+     */
+    private static function apply_exif_orientation($image, string $inputFile)
+    {
+        if (!function_exists('exif_read_data')) return $image;
+        $exif = @exif_read_data($inputFile);
+        $orientation = (int) ($exif['Orientation'] ?? 1);
+        if ($orientation < 2 || $orientation > 8) return $image;
+
+        // mirror first (2, 4, 5, 7), then rotate (GD rotates counter-clockwise)
+        if (in_array($orientation, [2, 4, 5, 7], true)) {
+            imageflip($image, in_array($orientation, [4, 5], true) ? IMG_FLIP_VERTICAL : IMG_FLIP_HORIZONTAL);
+        }
+        $angle = [3 => 180, 4 => 0, 5 => 270, 6 => 270, 7 => 90, 8 => 90][$orientation] ?? 0;
+        if ($angle) {
+            $rotated = imagerotate($image, $angle, 0);
+            if ($rotated !== false) {
+                imagedestroy($image);
+                $image = $rotated;
+            }
+        }
+        return $image;
+    }
+
     private static function loadGdImage(string $inputFile)
     {
         $fileType = exif_imagetype($inputFile);
@@ -218,6 +244,10 @@ class ImageControllService
                 break;
             case IMAGETYPE_JPEG:
                 $image = imagecreatefromjpeg($inputFile);
+                // phone photos are stored sideways + an EXIF "rotate me" flag that GD ignores
+                if ($image !== false) {
+                    $image = ImageControllService::apply_exif_orientation($image, $inputFile);
+                }
                 break;
             case IMAGETYPE_PNG:
                 $image = imagecreatefrompng($inputFile);
@@ -433,7 +463,7 @@ class ImageControllService
      *
      * exemple -> convertImageToWebp('/home/paul/image.gif', 'image.webp', 90);
      */
-    private static function convertImageToWebp(string $inputFile, string $outputFile, int $quality = 80, int $resize): bool
+    private static function convertImageToWebp(string $inputFile, string $outputFile, int $quality = 80, int $resize = 1): bool
     {
         $dir = dirname($outputFile);
         if (!file_exists($dir)) {
@@ -450,7 +480,10 @@ class ImageControllService
         } elseif ($resize == 2) {
             ImageControllService::resize_image($image, $outputFile, $quality, 1920, 1080, false);
         } elseif ($resize == 3) {
-            ImageControllService::resize_image($image, $outputFile, $quality, 1080, 1080, true);
+            // square avatar: centred square crop, at most 1080px — never blown up past the
+            // photo's own size (a 600px photo stays 600px instead of a blurry 1080)
+            $side = min(1080, imagesx($image), imagesy($image));
+            ImageControllService::resize_image($image, $outputFile, $quality, $side, $side, true);
         } else {
             imagewebp($image, $outputFile, $quality);
         }

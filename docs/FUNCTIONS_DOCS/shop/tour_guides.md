@@ -75,7 +75,7 @@ Tours list → the guides column button. The list shows the general guide's name
 - **Dashboard:**
   - a **By guide (open trips)** panel with trips, confirmed and persons per guide in charge ("Nobody in charge" in orange)
   - calendar tooltips show 🧭 guide
-- **"My tours reservations"** (`get_user_reservations`): reservations of the tours I guide, with a Guide column and `is_mine`. Rows assigned to me are accented; unconfirmed rows are yellow.
+- **"My tours reservations"** (`get_user_reservations`): only the reservations in my charge (see [Guide role & Guide page](#guide-role--guide-page)). Unconfirmed rows are yellow.
 
 ## Endpoints
 
@@ -88,7 +88,7 @@ Tours list → the guides column button. The list shows the general guide's name
 | POST | `set_tour/handover_tour/{tour_id}` `{user_id, move_reservations, notify_clients}` | `tour › edit`, returns `moved` |
 | GET | `set_tour/get_tour_open_reservations/{tour_id}` | `tour_reservation › show` |
 | POST | `set_tour/set_reservation/assign_guide/{reservation_id}` `{user_id, note?, notify_client?}` | `tour_reservation › edit`, returns fresh details |
-| GET | `set_tour/get_reservation/get_guide_reservation/{id}` | guide of the tour or guide in charge, or `tour_reservation › show`. Read-only details, guest contacts only after confirmation |
+| GET | `set_tour/get_reservation/get_guide_reservation/{id}` | the guide in charge, or `tour_reservation › show`. Read-only details, guest contacts only after confirmation |
 | GET | `set_tour/get_guide_tour/{tour_id}` | `tour_guide › show` **and** a guide of that tour or in charge of one of its reservations, or `tour › show`. Read-only tour details for the Guide page modal (`TourGuideService::guide_tour`) |
 
 ## Guide role & Guide page
@@ -119,10 +119,10 @@ Rules:
 - only reservations with a date are listed
 
 "My tours reservations" (`/user_tours_reservations_list`, menu "Tour guide" → "My tours reservations", `GET set_tour/get_reservation/get_user_reservations`) works for any logged-in guide without admin permissions; the guide mails link there.
-- Rows: every reservation of the tours I guide **plus** reservations in my charge on other tours.
+- Rows: **only my reservations** — the ones where I'm the guide in charge (`guide_id` = me), on any tour. Other guides' reservations of the same tour are not listed (admins use "All tours reservations").
 - Guest email / phone / address / message are **null until the guest confirms** (unless I have `tour_reservation › show`), same rule as the Guide page.
-- Admin table (`TabsComponent`, no bulk selection): #, tour (click → tour details modal), check-in, days, persons, guest (click → details), contact, language, price, guide in charge, fee, confirmed ✓/✗, completed ✓/✗, 👁 details. Rows: mine accented, unconfirmed yellow, past muted.
-- **Reservation details modal** (`user/pages/tour/modal/GuideReservationDetailsModal.vue`, `GET set_tour/get_reservation/get_guide_reservation/{id}` → `TourGuideService::guide_reservation_details`). Allowed for a guide of the reservation's tour or its guide in charge (`can_see_reservation`), or `tour_reservation › show`. Read-only:
+- Admin table (`TabsComponent`, no bulk selection): #, tour (click → tour details modal), check-in, days, persons, guest (click → details), contact, language, price, fee, confirmed ✓/✗, completed ✓/✗, 👁 details. Rows: unconfirmed yellow, past muted.
+- **Reservation details modal** (`user/pages/tour/modal/GuideReservationDetailsModal.vue`, `GET set_tour/get_reservation/get_guide_reservation/{id}` → `TourGuideService::guide_reservation_details`). Allowed only for its guide in charge (`can_see_reservation`), or `tour_reservation › show`. Read-only:
   - status bar (waiting / confirmed / check-in passed / completed, with "in N days")
   - trip: tour (click → tour details modal), location, check-in, duration, persons, language, price (+ per person for group prices), fee, completed
   - guest: name, then phone / email / from, Call / Email buttons and message, but only after confirmation ("Waiting for the guest to confirm" before)

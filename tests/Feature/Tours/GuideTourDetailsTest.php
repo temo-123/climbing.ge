@@ -87,7 +87,7 @@ class GuideTourDetailsTest extends TourTestCase
         $tour = $this->tour();
         $helper = $this->user(['name' => 'Helper']);
         TourGuideService::add_guide($tour, $helper->id);
-        $r = $this->reservation($tour);
+        $r = $this->reservation($tour, ['guide_id' => $helper->id]);
         Sanctum::actingAs($helper->fresh());
 
         $res = $this->getJson('/api/set_tour/get_reservation/get_guide_reservation/' . $r->id)->assertOk()
@@ -105,6 +105,25 @@ class GuideTourDetailsTest extends TourTestCase
         DB::table('tour_reservations')->where('id', $r->id)->update(['verificate' => 1]);
         $this->getJson('/api/set_tour/get_reservation/get_guide_reservation/' . $r->id)->assertOk()
             ->assertJsonPath('email', 'nino@example.test')->assertJsonPath('phone', '599000000')->assertJsonPath('text', 'See you');
+    }
+
+    public function test_list_and_details_show_only_my_reservations_not_other_guides_of_the_tour(): void
+    {
+        $tour = $this->tour();                      // general guide gets the reservations
+        $helper = $this->user(['name' => 'Helper']);
+        TourGuideService::add_guide($tour, $helper->id);
+        $theirs = $this->reservation($tour, ['guide_id' => TourGuideService::main_guide_id($tour->id), 'verificate' => 1]);
+        Sanctum::actingAs($helper->fresh());
+
+        $ids = array_column($this->getJson('/api/set_tour/get_reservation/get_user_reservations')->assertOk()->json(), 'id');
+        $this->assertNotContains($theirs->id, $ids);
+        $this->getJson('/api/set_tour/get_reservation/get_guide_reservation/' . $theirs->id)->assertStatus(403);
+
+        // switched to me → it's mine now
+        DB::table('tour_reservations')->where('id', $theirs->id)->update(['guide_id' => $helper->id]);
+        $ids = array_column($this->getJson('/api/set_tour/get_reservation/get_user_reservations')->assertOk()->json(), 'id');
+        $this->assertContains($theirs->id, $ids);
+        $this->getJson('/api/set_tour/get_reservation/get_guide_reservation/' . $theirs->id)->assertOk();
     }
 
     public function test_reservation_in_my_charge_on_a_tour_i_do_not_guide_is_listed_and_opens(): void
