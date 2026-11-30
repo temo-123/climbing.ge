@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Notification;
 use App\Models\User;
 use App\Models\User\User_tour;
 use App\Models\Shop\Tour;
+use App\Models\Shop\Tour_category;
 use App\Models\Shop\Tour_reservation;
 use App\Models\Shop\Tour_reservation_guide_change;
 
@@ -208,6 +209,38 @@ class TourGuideService
                 'fees_owed_count' => $owed->count(),
                 'fees_owed' => $owed->groupBy(fn ($r) => $r->price_currency ?: 'EUR')->map(fn ($g) => round($g->sum('commission_amount'), 2)),
             ],
+        ];
+    }
+
+    /**
+     * Guide page → tour details modal: everything a guide needs to know about a tour they
+     * guide (texts in both languages, schedule, prices, co-guides, photos), also for
+     * unpublished tours that have no public page. Read-only.
+     */
+    public static function guide_tour(Tour $tour): array
+    {
+        $locale = fn ($l) => $l ? $l->only(['title', 'short_description', 'text', 'duration', 'location']) : null;
+        $category = Tour_category::find($tour->category_id, ['id', 'us_name', 'ka_name']);
+
+        $guides = self::relations($tour->id)->map(function ($rel) {
+            $u = User::find($rel->user_id, ['id', 'name', 'surname', 'image', 'email', 'phone_number']);
+            return $u ? ['is_main' => (bool) $rel->is_main, 'user' => $u->only(['id', 'name', 'surname', 'image', 'email', 'phone_number'])] : null;
+        })->filter()->values();
+
+        return [
+            'id' => $tour->id,
+            'url_title' => $tour->url_title,
+            'published' => (int) $tour->published,
+            'category' => $category ? ['us' => $category->us_name, 'ka' => $category->ka_name] : null,
+            'us' => $locale($tour->us_tour),
+            'ka' => $locale($tour->ka_tour),
+            'images' => $tour->tour_images->pluck('image')->values(),
+            'schedule' => TourScheduleService::public_schedule($tour),
+            'summary' => TourScheduleService::summary($tour),
+            'currency' => TourPriceService::currency($tour),
+            'prices' => TourPriceService::rules($tour->id)->values(),
+            'guides' => $guides,
+            'public_url' => (int) $tour->published === 1 ? rtrim(env('APP_SSH') . env('SHOP_URL'), '/') . '/tour/' . $tour->url_title : null,
         ];
     }
 

@@ -124,6 +124,18 @@ class TourController extends Controller
         return response()->json(TourGuideService::guide_panel(Auth::user()));
     }
 
+    // Guide page → tour details modal: only the tour's own guides (or `tour › show`)
+    public function get_guide_tour($tour_id)
+    {
+        if ($auth = PermissionService::authorizeAny([['tour_guide', 'show'], ['tour', 'show']])) return $auth;
+        $tour = Tour::find($tour_id);
+        if (!$tour) return response()->json(['message' => 'Tour not found.'], 404);
+        if (!TourGuideService::is_guide($tour->id, Auth::id()) && !PermissionService::checkPermission('tour', 'show')) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+        return response()->json(TourGuideService::guide_tour($tour));
+    }
+
     // "Manage tour & guides" modal: guides (general first) + open reservations each
     public function get_tour_users($tour_id)
     {

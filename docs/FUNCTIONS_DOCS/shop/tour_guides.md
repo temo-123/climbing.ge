@@ -88,6 +88,7 @@ Tours list → the guides column button. The list shows the general guide's name
 | POST | `set_tour/handover_tour/{tour_id}` `{user_id, move_reservations, notify_clients}` | `tour › edit`, returns `moved` |
 | GET | `set_tour/get_tour_open_reservations/{tour_id}` | `tour_reservation › show` |
 | POST | `set_tour/set_reservation/assign_guide/{reservation_id}` `{user_id, note?, notify_client?}` | `tour_reservation › edit`, returns fresh details |
+| GET | `set_tour/get_guide_tour/{tour_id}` | `tour_guide › show` **and** a guide of that tour, or `tour › show`. Read-only tour details for the Guide page modal (`TourGuideService::guide_tour`) |
 
 ## Guide role & Guide page
 
@@ -103,7 +104,13 @@ Rules:
 
 **Guide page** `/guide_page` (route `guidePage`, menu group "Tour guide" (right after Shop Dashboard) → "My tour guide page", `tour_guide › show`, `GET set_tour/get_guide_panel`):
 - cards: upcoming trips, my tours (general of N), fees to pay
-- my tours, with a ★ General / Helper badge and a link to the public page
+- my tours, with a ★ General / Helper badge. Clicking a tour (or a reservation's tour name) opens the **tour details modal** (`user/pages/tour/modal/GuideTourDetailsModal.vue`, `GET set_tour/get_guide_tour/{id}`). It also works for unpublished tours, which have no public page. Guides normally lack `tour › show`, so they can't open the tour editor. The modal is read-only:
+  - EN / KA switch for the texts (falls back to English), category, unpublished badge, my role (★ General / Helper)
+  - photos with thumbnails, short description and full text
+  - facts: location, duration, season, start weekdays, booking lead days, max group size
+  - the price list (days × group size, per person / per group / on request)
+  - the tour's guides with ★ and phone / email
+  - "Open the tour page" link, only when the tour is published
 - my reservations, upcoming as cards: date, tour, guest, persons, days, language, price, fee. Guest contacts and message appear **only after the guest confirms**.
 - past reservations (60 days) in a folded table with completed and fee status
 - only reservations with a date are listed

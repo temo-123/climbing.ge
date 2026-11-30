@@ -39,12 +39,13 @@
                         <h2><i class="fa fa-compass" aria-hidden="true"></i> {{ $t('admin.guide_page.my_tours') }}</h2>
                         <p v-if="!data.tours.length" class="gp__muted">{{ $t('admin.guide_page.no_tours') }}</p>
                         <div class="gp__tours">
-                            <a v-for="t in data.tours" :key="t.id" :href="t.public_url" target="_blank" rel="noopener" class="gp__tour">
+                            <button v-for="t in data.tours" :key="t.id" type="button" class="gp__tour" @click="show_tour(t.id)">
                                 <strong>{{ tour_title(t) }}</strong>
                                 <span v-if="t.is_main" class="gp__badge">★ {{ $t('admin.tour_guides.general') }}</span>
                                 <span v-else class="gp__badge is-helper">{{ $t('admin.guide_page.helper') }}</span>
                                 <small v-if="!t.published" class="gp__muted">{{ $t('admin.tour.rd_unpublished') }}</small>
-                            </a>
+                                <small class="gp__tour-more"><i class="fa fa-eye" aria-hidden="true"></i> {{ $t('admin.guide_tour.details_btn') }}</small>
+                            </button>
                         </div>
                     </section>
 
@@ -58,7 +59,7 @@
                                     <span>{{ month(r.check_in) }}</span>
                                 </div>
                                 <div class="gp__body">
-                                    <strong>{{ r.tour ? tour_title(r.tour) : '#' + r.tour_id }}</strong>
+                                    <button type="button" class="gp__tour-link" @click="show_tour(r.tour_id)">{{ r.tour ? tour_title(r.tour) : '#' + r.tour_id }}</button>
                                     <span>
                                         {{ r.name || '—' }} · {{ $t('admin.tour_dashboard.persons_n', { n: r.persons || 0 }) }}
                                         <template v-if="r.days"> · {{ r.days }} {{ $t('admin.tour_schedule.days_unit') }}</template>
@@ -102,16 +103,18 @@
                 </template>
             </div>
         </div>
+        <guideTourDetailsModal ref="guideTourDetailsModal" />
     </div>
 </template>
 
 <script>
     import breadcrumb from '../../../items/BreadcrumbComponent.vue'
     import { money } from '../../../../../services/shop/tourPrice.js'
+    import guideTourDetailsModal from '../modal/GuideTourDetailsModal.vue'
 
     export default {
         name: 'GuidePageComponent',
-        components: { breadcrumb },
+        components: { breadcrumb, guideTourDetailsModal },
         data() { return { loading: true, error: '', data: null }; },
         computed: {
             locale() { return this.$i18n.locale === 'ka' ? 'ka-GE' : 'en-GB'; },
@@ -131,6 +134,7 @@
         },
         methods: {
             money(v, c) { return money(v, c); },
+            show_tour(id) { this.$refs.guideTourDetailsModal.show_modal(id); },
             tour_title(t) { return (this.$i18n.locale === 'ka' ? (t.ka_title || t.ka) : (t.us_title || t.us)) || t.us_title || t.us || ''; },
             parse(v) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; },
             day(v) { const d = this.parse(v); return d ? d.getDate() : '—'; },
@@ -157,7 +161,11 @@
 .gp__tours { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .6rem; }
 .gp__tour { display: flex; flex-direction: column; gap: .25rem; padding: .7rem .85rem; border: 1px solid var(--cg-line); border-radius: var(--cg-r-sm, .5rem); color: var(--cg-ink-2); text-decoration: none; }
 .gp__tour:hover { border-color: var(--cg-accent); }
+.gp__tour { background: var(--cg-surface, #fff); text-align: left; cursor: pointer; }
 .gp__tour strong { color: var(--cg-ink); }
+.gp__tour-more { color: var(--cg-accent); font-weight: 600; }
+.gp__tour-link { padding: 0; border: 0; background: none; color: var(--cg-ink); font-weight: 700; text-align: left; cursor: pointer; }
+.gp__tour-link:hover { color: var(--cg-accent); text-decoration: underline; }
 .gp__badge { align-self: flex-start; padding: 0 .5rem; border-radius: 999px; background: #ffc233; color: #5a4300; font-size: .72rem; font-weight: 800; }
 .gp__badge.is-helper { background: var(--cg-chalk-2); color: var(--cg-stone); }
 .gp__res { display: flex; flex-direction: column; gap: .55rem; }

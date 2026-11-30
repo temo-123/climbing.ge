@@ -3409,6 +3409,17 @@
             "unpaid_card": "Fees unpaid",
             "unpaid_sub": "{n} reservation(s) · {done} trip(s) to mark completed"
         },
+        "guide_tour": {
+            "title": "Tour details",
+            "details_btn": "Tour details",
+            "open_public": "Open the tour page",
+            "facts": "Tour facts",
+            "start_days": "Starts on",
+            "booking": "Booking",
+            "group": "Group",
+            "prices": "Prices",
+            "no_text": "This tour has no description in this language yet."
+        },
         "guide_page": {
             "title": "My guide page",
             "subtitle": "Your tours, the reservations you take care of, and the climbing.ge fees you owe.",
