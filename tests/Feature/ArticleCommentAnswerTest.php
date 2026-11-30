@@ -29,19 +29,13 @@ class ArticleCommentAnswerTest extends TestCase
         parent::setUp();
         $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
         \Illuminate\Support\Facades\Cache::setDefaultDriver('array');
-        // reCAPTCHA reads env() directly — blank secret = "not configured"
-        $_SERVER['GOOGLE_CAPTCHA_V3_SECRET_KEY'] = '';
-        $_ENV['GOOGLE_CAPTCHA_V3_SECRET_KEY'] = '';
+        // blank reCAPTCHA secret = "not configured" (ReCaptchaV3Service reads config, reset per test)
+        config(['services.recaptcha_v3.secret_key' => '', 'services.recaptcha_v3.mobile_secret_key' => '']);
 
         $this->article_id = (int) DB::table('articles')->whereNotNull('us_article_id')->value('id');
         $this->assertNotEmpty($this->article_id, 'needs at least one article in the dev DB');
     }
 
-    protected function tearDown(): void
-    {
-        unset($_SERVER['GOOGLE_CAPTCHA_V3_SECRET_KEY'], $_ENV['GOOGLE_CAPTCHA_V3_SECRET_KEY']);
-        parent::tearDown();
-    }
 
     private function user(): User
     {

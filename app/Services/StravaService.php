@@ -32,7 +32,7 @@ class StravaService
     public static function redirect_uri(): string
     {
         return config('services.strava.redirect')
-            ?: rtrim(env('APP_SSH', 'https://') . env('USER_PAGE_URL', 'user.climbing.ge'), '/') . '/api/strava/callback';
+            ?: rtrim(config('app.app_ssh', 'https://') . config('app.user_page_url', 'user.climbing.ge'), '/') . '/api/strava/callback';
     }
 
     // the "Connect with Strava" link; state carries who asked (encrypted, expires)

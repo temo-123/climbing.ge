@@ -110,6 +110,33 @@ Several routes were registered pointing at controller methods that simply don't 
 
 ---
 
+## Bug Class 4 — `env()` Outside `config/` (breaks under a cached config)
+
+Once the config is cached (`php artisan config:cache` / `optimize`, as on production), Laravel no longer loads `.env`, so **`env()` returns `null` everywhere except inside `config/*.php`**.
+
+`routes/web.php` built the subdomain groups with `Route::domain(env('SITE_URL'))` and so on. On production every one became `Route::domain(null)`, which matches all hosts, so the user panel's `{any}` catch-all served every subdomain. climbing.ge, shop, blog and the others all rendered `<body data-service="user">`, with the admin layout and purple accent everywhere. It looked like a CSS bug, but it wasn't.
+
+**Fixed 2026-11-30:** all 59 `env()` calls in `routes/`, `app/` and `resources/views/` now read config:
+
+| Values | Config key |
+|---|---|
+| domains, `APP_SSH`, `APP_URL` | `config('app.site_url' / 'app.shop_url' / … / 'app.app_ssh' / 'app.url')` (already in `config/app.php`) |
+| reCAPTCHA | `config('services.recaptcha_v3.*')` |
+| Ubia live cameras | `config('services.ubia.*')` |
+| IMAP webmail link | `config('imap.webmail_url')` |
+| shop invoice issuer | `config('company.*')` (new `config/company.php`) |
+
+**Rule:** never call `env()` outside `config/`. Add the value to a config file and read it with `config()`. In tests, override with `config([...])`, not `$_ENV` / `$_SERVER`.
+
+**Check:** `grep -rn "env(" routes app resources/views --include=*.php` must find nothing. To check routes under a cached config without touching `bootstrap/cache`, run:
+
+```
+APP_CONFIG_CACHE=/tmp/x.php php artisan config:cache
+APP_CONFIG_CACHE=/tmp/x.php php artisan route:list
+```
+
+**Quick fix on a server:** `php artisan config:clear`.
+
 ## Other Bugs Found (Not Part of Either Class)
 
 | File : Method | Bug | Fix |

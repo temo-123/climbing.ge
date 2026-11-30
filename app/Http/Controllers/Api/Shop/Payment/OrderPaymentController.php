@@ -42,7 +42,7 @@ class OrderPaymentController extends Controller
 
         $amount = $this->calculateOrderTotal($order);
 
-        $userBase = rtrim(env('APP_SSH', 'http://') . env('USER_PAGE_URL', 'user.climbing.ge'), '/');
+        $userBase = rtrim(config('app.app_ssh', 'http://') . config('app.user_page_url', 'user.climbing.ge'), '/');
 
         try {
             $result = $gateway->createPayment([

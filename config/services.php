@@ -194,4 +194,19 @@ return [
         'rtdn_service_account' => env('GOOGLE_PLAY_RTDN_SERVICE_ACCOUNT'), // the OIDC token's service-account e-mail
         'rtdn_token'           => env('GOOGLE_PLAY_RTDN_TOKEN'),           // shared secret: …/rtdn?token=<this>
     ],
+
+    // Google reCAPTCHA v3 (ReCaptchaV3Service, mobile site key also in routes/web.php)
+    'recaptcha_v3' => [
+        'secret_key' => env('GOOGLE_CAPTCHA_V3_SECRET_KEY'),
+        'mobile_secret_key' => env('GOOGLE_CAPTCHA_V3_MOBILE_SECRET_KEY'),
+        'mobile_site_key' => env('GOOGLE_CAPTCHA_V3_MOBILE_SITE_KEY', ''),
+        'fail_open' => env('RECAPTCHA_FAIL_OPEN', true),
+    ],
+
+    // Ubia live cameras (UbiaCameraService, ubia:test-connection)
+    'ubia' => [
+        'email' => env('UBIA_ACCOUNT_EMAIL'),
+        'password' => env('UBIA_ACCOUNT_PASSWORD'),
+    ],
+
 ];

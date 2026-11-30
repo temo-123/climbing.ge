@@ -163,7 +163,7 @@ class TourReservationService
             'ka_location' => optional($tour->ka_tour)->location,
             'us_duration' => optional($tour->us_tour)->duration,
             'ka_duration' => optional($tour->ka_tour)->duration,
-            'public_url' => rtrim(env('APP_SSH') . env('SHOP_URL'), '/') . '/tour/' . $tour->url_title,
+            'public_url' => rtrim(config('app.app_ssh') . config('app.shop_url'), '/') . '/tour/' . $tour->url_title,
         ] : null;
         $data['guides'] = $guides->map(fn ($g) => $g->only(['id', 'name', 'surname', 'email', 'phone_number']))->values();
         $data['accounts'] = $accounts->map(fn ($u) => $u->only(['id', 'name', 'surname', 'email', 'image']))->values();
@@ -322,18 +322,18 @@ class TourReservationService
 
     public static function confirm_url(Tour_reservation $reservation): string
     {
-        return rtrim(env('APP_SSH') . env('SHOP_URL'), '/') . '/confirm_reservation/' . $reservation->id . '/' . self::token($reservation);
+        return rtrim(config('app.app_ssh') . config('app.shop_url'), '/') . '/confirm_reservation/' . $reservation->id . '/' . self::token($reservation);
     }
 
     public static function admin_url(): string
     {
-        return rtrim(env('APP_SSH') . env('USER_PAGE_URL'), '/') . '/all_tours_reservations_list';
+        return rtrim(config('app.app_ssh') . config('app.user_page_url'), '/') . '/all_tours_reservations_list';
     }
 
     // for guides: their own page (works without admin permissions)
     public static function guide_url(): string
     {
-        return rtrim(env('APP_SSH') . env('USER_PAGE_URL'), '/') . '/user_tours_reservations_list';
+        return rtrim(config('app.app_ssh') . config('app.user_page_url'), '/') . '/user_tours_reservations_list';
     }
 
     /** Mail data for the templates: the row + the tour name. */
@@ -358,7 +358,7 @@ class TourReservationService
             'location' => trim(strip_tags((string) optional($tour->us_tour)->location)),
             'duration' => trim(strip_tags((string) optional($tour->us_tour)->duration)),
             'short_description' => trim(strip_tags((string) optional($tour->us_tour)->short_description)),
-            'url' => rtrim(env('APP_SSH') . env('SHOP_URL'), '/') . '/tour/' . $tour->url_title,
+            'url' => rtrim(config('app.app_ssh') . config('app.shop_url'), '/') . '/tour/' . $tour->url_title,
         ] : null;
         // the guide in charge of this reservation (switchable, see TourGuideService)
         $data['guide'] = TourGuideService::contact($reservation->guide_id);

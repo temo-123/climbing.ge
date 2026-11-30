@@ -47,7 +47,7 @@ class ServiceFollowing extends Controller
 
             $EmailArray = array(
                 'email' => $request->email,
-                'unfollow_url' => env('APP_URL').'/unfollow/'.$follow->id,
+                'unfollow_url' => config('app.url').'/unfollow/'.$follow->id,
                 'message' => 'Thanks for following! You will now receive updates by email.',
                 'from_site' => $request->service_id,
             );

@@ -98,7 +98,7 @@ class DonationPaymentController extends Controller
 
     private function initiatePayment(PaymentGateway $gateway, Donation $donation): ?string
     {
-        $siteBase = rtrim(env('APP_SSH', 'http://') . env('SITE_URL', 'climbing.ge'), '/');
+        $siteBase = rtrim(config('app.app_ssh', 'http://') . config('app.site_url', 'climbing.ge'), '/');
 
         try {
             $result = $gateway->createPayment([

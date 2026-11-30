@@ -214,7 +214,7 @@ class TourGuideService
             'published' => (int) $t->published,
             'is_main' => (bool) optional($rels->get($t->id))->is_main,
             'in_charge_only' => !$rels->has($t->id),
-            'public_url' => rtrim(env('APP_SSH') . env('SHOP_URL'), '/') . '/tour/' . $t->url_title,
+            'public_url' => rtrim(config('app.app_ssh') . config('app.shop_url'), '/') . '/tour/' . $t->url_title,
         ])->values();
 
         $titles = $tours->mapWithKeys(fn ($t) => [$t['id'] => ['us' => $t['us_title'], 'ka' => $t['ka_title']]]);
@@ -302,7 +302,7 @@ class TourGuideService
                 'ka_title' => optional($tour->ka_tour)->title ?: (optional($tour->us_tour)->title ?: $tour->url_title),
                 'us_location' => optional($tour->us_tour)->location,
                 'ka_location' => optional($tour->ka_tour)->location,
-                'public_url' => (int) $tour->published === 1 ? rtrim(env('APP_SSH') . env('SHOP_URL'), '/') . '/tour/' . $tour->url_title : null,
+                'public_url' => (int) $tour->published === 1 ? rtrim(config('app.app_ssh') . config('app.shop_url'), '/') . '/tour/' . $tour->url_title : null,
             ] : null,
             'tour_guides' => self::relations($r->tour_id)->map(function ($rel) {
                 $c = self::contact($rel->user_id);
@@ -347,7 +347,7 @@ class TourGuideService
             'prices' => TourPriceService::rules($tour->id)->values(),
             'guides' => $guides,
             'my_reservations' => $me ? self::guide_reservations($me->id, $tour->id) : [],
-            'public_url' => (int) $tour->published === 1 ? rtrim(env('APP_SSH') . env('SHOP_URL'), '/') . '/tour/' . $tour->url_title : null,
+            'public_url' => (int) $tour->published === 1 ? rtrim(config('app.app_ssh') . config('app.shop_url'), '/') . '/tour/' . $tour->url_title : null,
         ];
     }
 

@@ -3,12 +3,12 @@
      show SVG; embedded as CID by MailGuardService) over the #484848 band with the links. --}}
 @php
     $base = rtrim(config('app.url'), '/');
-    $ssh = env('APP_SSH', 'https://');
+    $ssh = config('app.app_ssh', 'https://');
     $links = [
-        'Guidebook' => $ssh . env('SITE_URL', 'climbing.ge'),
-        'Shop' => $ssh . env('SHOP_URL', 'shop.climbing.ge'),
-        'Blog' => $ssh . env('BLOG_URL', 'blog.climbing.ge'),
-        'Summits' => $ssh . env('SUMMIT_URL', 'summit.climbing.ge'),
+        'Guidebook' => $ssh . config('app.site_url', 'climbing.ge'),
+        'Shop' => $ssh . config('app.shop_url', 'shop.climbing.ge'),
+        'Blog' => $ssh . config('app.blog_url', 'blog.climbing.ge'),
+        'Summits' => $ssh . config('app.summit_url', 'summit.climbing.ge'),
     ];
 @endphp
 <tr>

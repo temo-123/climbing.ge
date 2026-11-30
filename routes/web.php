@@ -11,7 +11,7 @@ if (!function_exists('spaError')) {
     }
 }
 
-    Route::domain(env('SITE_URL'))->group(function () {
+    Route::domain(config('app.site_url'))->group(function () {
         Route::get('/404',    fn() => spaError('site.index', 404));
         Route::get('/403',    fn() => spaError('site.index', 403));
         Route::get('/500',    fn() => spaError('site.index', 500));
@@ -21,7 +21,7 @@ if (!function_exists('spaError')) {
         // reCAPTCHA token against a real registered domain (v3 site keys are
         // domain-bound; a data:/inline HTML WebView source won't validate).
         Route::get('/recaptcha-mobile.html', fn() => response()->view('site.recaptcha-mobile', [
-            'siteKey' => env('GOOGLE_CAPTCHA_V3_MOBILE_SITE_KEY', ''),
+            'siteKey' => config('services.recaptcha_v3.mobile_site_key', ''),
         ]))->name('recaptcha_mobile');
 
         Route::group(['namespace'=>'Site'], function() {
@@ -29,7 +29,7 @@ if (!function_exists('spaError')) {
         });
     });
 
-    Route::domain(env('FILMS_URL'))->group(function () {
+    Route::domain(config('app.films_url'))->group(function () {
         Route::get('/404',    fn() => spaError('films.index', 404));
         Route::get('/403',    fn() => spaError('films.index', 403));
         Route::get('/500',    fn() => spaError('films.index', 500));
@@ -39,7 +39,7 @@ if (!function_exists('spaError')) {
         });
     });
 
-    Route::domain(env('SHOP_URL'))->group(function () {
+    Route::domain(config('app.shop_url'))->group(function () {
         Route::get('/404',    fn() => spaError('shop.index', 404));
         Route::get('/403',    fn() => spaError('shop.index', 403));
         Route::get('/500',    fn() => spaError('shop.index', 500));
@@ -49,7 +49,7 @@ if (!function_exists('spaError')) {
         });
     });
 
-    Route::domain(env('BLOG_URL'))->group(function () {
+    Route::domain(config('app.blog_url'))->group(function () {
         Route::get('/404',    fn() => spaError('blog.index', 404));
         Route::get('/403',    fn() => spaError('blog.index', 403));
         Route::get('/500',    fn() => spaError('blog.index', 500));
@@ -59,7 +59,7 @@ if (!function_exists('spaError')) {
         });
     });
 
-    Route::domain(env('SUMMIT_URL'))->group(function () {
+    Route::domain(config('app.summit_url'))->group(function () {
         Route::get('/404',    fn() => spaError('summit.index', 404));
         Route::get('/403',    fn() => spaError('summit.index', 403));
         Route::get('/500',    fn() => spaError('summit.index', 500));
@@ -69,7 +69,7 @@ if (!function_exists('spaError')) {
         });
     });
 
-    Route::domain(env('USER_PAGE_URL'))->group(function () {
+    Route::domain(config('app.user_page_url'))->group(function () {
         Route::get('/404',    fn() => spaError('user.home', 404));
         Route::get('/403',    fn() => spaError('user.home', 403));
         Route::get('/500',    fn() => spaError('user.home', 500));

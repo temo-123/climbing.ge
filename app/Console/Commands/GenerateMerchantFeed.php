@@ -29,8 +29,8 @@ class GenerateMerchantFeed extends Command
         // GenerateSitemap.php. Do NOT rtrim('/') this before joining: that
         // collapses "https://" down to "https:" and produces a malformed
         // single-slash URL once the domain is appended back on.
-        $ssh     = env('APP_SSH', 'https://');
-        $shopUrl = trim(env('SHOP_URL', 'shop.climbing.ge'), '/');
+        $ssh     = config('app.app_ssh', 'https://');
+        $shopUrl = trim(config('app.shop_url', 'shop.climbing.ge'), '/');
         $base    = $ssh . $shopUrl;
 
         $items = '';

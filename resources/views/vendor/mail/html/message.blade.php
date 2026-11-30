@@ -1,7 +1,7 @@
 <x-mail::layout>
 {{-- Header --}}
 <x-slot:header>
-<x-mail::header :url="env('APP_SSH', 'https://') . env('SITE_URL', 'climbing.ge')">
+<x-mail::header :url="config('app.app_ssh', 'https://') . config('app.site_url', 'climbing.ge')">
 {{ config('app.name') }}
 </x-mail::header>
 </x-slot:header>

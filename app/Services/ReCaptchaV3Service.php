@@ -29,7 +29,7 @@ class ReCaptchaV3Service
 
     public function __construct()
     {
-        $this->secretKey = env('GOOGLE_CAPTCHA_V3_SECRET_KEY');
+        $this->secretKey = config('services.recaptcha_v3.secret_key');
         // Secret for a *separate* reCAPTCHA site key registered for the mobile
         // app's WebView. Left unset, the mobile fallback below is simply skipped
         // and behavior is unchanged. Once set, mobile tokens (minted with the
@@ -37,7 +37,7 @@ class ReCaptchaV3Service
         // threshold below — a token can only validate against the secret whose
         // site key actually minted it, so this can't be spoofed by a client
         // just claiming to be mobile (see verifySmart()).
-        $this->mobileSecretKey = env('GOOGLE_CAPTCHA_V3_MOBILE_SECRET_KEY');
+        $this->mobileSecretKey = config('services.recaptcha_v3.mobile_secret_key');
     }
 
     /** Secret set AND Google accepts it. A broken key counts as "not configured" (fail-open). */
@@ -82,7 +82,7 @@ class ReCaptchaV3Service
     public function secretIsBroken(): bool
     {
         if (empty($this->secretKey)) return false;
-        if (!filter_var(env('RECAPTCHA_FAIL_OPEN', true), FILTER_VALIDATE_BOOLEAN)) return false;
+        if (!filter_var(config('services.recaptcha_v3.fail_open', true), FILTER_VALIDATE_BOOLEAN)) return false;
         if (app()->runningUnitTests()) return false;
 
         $key = 'recaptcha_secret_health:' . substr(sha1($this->secretKey), 0, 16);

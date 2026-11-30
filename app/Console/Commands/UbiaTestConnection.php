@@ -26,8 +26,8 @@ class UbiaTestConnection extends Command
 
     public function handle(): int
     {
-        $email    = trim((string) env('UBIA_ACCOUNT_EMAIL'));
-        $password = trim((string) env('UBIA_ACCOUNT_PASSWORD'));
+        $email    = trim((string) config('services.ubia.email'));
+        $password = trim((string) config('services.ubia.password'));
 
         if (!$email || !$password) {
             $this->error('Set UBIA_ACCOUNT_EMAIL and UBIA_ACCOUNT_PASSWORD in .env first.');

@@ -261,7 +261,7 @@ class SummitController extends Controller
         // single-slash "https:/summit.climbing.ge/..." URL baked into every
         // printed QR plate.
         $appSsh = config('app.app_ssh');
-        $summitUrl = trim(env('SUMMIT_URL', 'summit.climbing.ge'), '/');
+        $summitUrl = trim(config('app.summit_url', 'summit.climbing.ge'), '/');
         // UTM-tagged so on-crag scans of the printed plate show up as their
         // own channel in Analytics instead of being indistinguishable from
         // (direct) / (none) — a QR scan carries no HTTP referrer.

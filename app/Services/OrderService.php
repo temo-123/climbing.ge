@@ -272,15 +272,15 @@ class OrderService
     public static function company(): array
     {
         return [
-            'name'              => env('COMPANY_LEGAL_NAME', 'climbing.ge'),
-            'tax_id'            => env('COMPANY_TAX_ID', ''),
-            'address'           => env('COMPANY_ADDRESS', ''),
-            'phone'             => env('COMPANY_PHONE', ''),
-            'email'             => env('COMPANY_EMAIL', ''),
-            'bank_name'         => env('COMPANY_BANK_NAME', ''),
-            'bank_iban'         => env('COMPANY_BANK_IBAN', ''),
-            'bank_account_name' => env('COMPANY_BANK_ACCOUNT_NAME', ''),
-            'bank_code'         => env('COMPANY_BANK_CODE', ''),
+            'name'              => config('company.legal_name', 'climbing.ge'),
+            'tax_id'            => config('company.tax_id', ''),
+            'address'           => config('company.address', ''),
+            'phone'             => config('company.phone', ''),
+            'email'             => config('company.email', ''),
+            'bank_name'         => config('company.bank_name', ''),
+            'bank_iban'         => config('company.bank_iban', ''),
+            'bank_account_name' => config('company.bank_account_name', ''),
+            'bank_code'         => config('company.bank_code', ''),
         ];
     }
 

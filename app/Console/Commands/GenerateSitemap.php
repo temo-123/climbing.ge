@@ -37,12 +37,12 @@ class GenerateSitemap extends Command
 
     public function handle(): void
     {
-        $this->ssh       = env('APP_SSH', 'https://');
-        $this->siteUrl   = env('SITE_URL', 'climbing.ge');
-        $this->shopUrl   = env('SHOP_URL',   'shop.climbing.ge');
-        $this->blogUrl   = env('BLOG_URL',   'blog.climbing.ge');
-        $this->summitUrl = env('SUMMIT_URL', 'summit.climbing.ge');
-        $this->filmsUrl  = env('FILMS_URL',  'films.climbing.ge');
+        $this->ssh       = config('app.app_ssh', 'https://');
+        $this->siteUrl   = config('app.site_url', 'climbing.ge');
+        $this->shopUrl   = config('app.shop_url', 'shop.climbing.ge');
+        $this->blogUrl   = config('app.blog_url', 'blog.climbing.ge');
+        $this->summitUrl = config('app.summit_url', 'summit.climbing.ge');
+        $this->filmsUrl  = config('app.films_url', 'films.climbing.ge');
 
         $this->generateGuideSitemap();
         $this->generateShopSitemap();

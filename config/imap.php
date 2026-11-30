@@ -261,5 +261,8 @@ return [
     'masks' => [
         'message' => \Webklex\PHPIMAP\Support\Masks\MessageMask::class,
         'attachment' => \Webklex\PHPIMAP\Support\Masks\AttachmentMask::class
-    ]
+    ],
+
+    // "Open webmail" link in the admin mail check (MailCheckController)
+    'webmail_url' => env('IMAP_WEBMAIL_URL', ''),
 ];

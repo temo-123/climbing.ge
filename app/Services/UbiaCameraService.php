@@ -101,8 +101,8 @@ class UbiaCameraService
             }
         }
 
-        $email    = trim((string) env('UBIA_ACCOUNT_EMAIL'));
-        $password = trim((string) env('UBIA_ACCOUNT_PASSWORD'));
+        $email    = trim((string) config('services.ubia.email'));
+        $password = trim((string) config('services.ubia.password'));
 
         if (!$email || !$password) {
             return null;

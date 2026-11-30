@@ -120,7 +120,7 @@ class PaymentGatewayCheck extends Command
                 $result = $gateway->createPayment([
                     'amount'       => 1,
                     'reference'    => 'test_' . Str::random(8),
-                    'return_url'   => rtrim(env('APP_SSH', 'http://') . env('SITE_URL', 'climbing.ge'), '/'),
+                    'return_url'   => rtrim(config('app.app_ssh', 'http://') . config('app.site_url', 'climbing.ge'), '/'),
                     'callback_url' => url(['shop' => '/api/payment/shop/callback', 'donation' => '/api/set_donation/callback', 'training' => '/api/user_training/payments/callback'][$channel]),
                     'language'     => 'EN',
                     'description'  => 'Test payment',

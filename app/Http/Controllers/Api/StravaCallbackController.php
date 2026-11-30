@@ -15,7 +15,7 @@ class StravaCallbackController extends Controller
 {
     public function callback(Request $request)
     {
-        $back = rtrim(env('APP_SSH', 'https://') . env('USER_PAGE_URL', 'user.climbing.ge'), '/') . '/my_ascents?strava=';
+        $back = rtrim(config('app.app_ssh', 'https://') . config('app.user_page_url', 'user.climbing.ge'), '/') . '/my_ascents?strava=';
 
         if ($request->filled('error')) return redirect($back . 'denied');
 

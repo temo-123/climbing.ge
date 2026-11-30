@@ -34,7 +34,7 @@ class OrderReviewService
 
     public static function url(Order $order, ?string $lang = null): string
     {
-        $base = rtrim(env('APP_SSH', 'https://') . env('SHOP_URL', 'shop.climbing.ge'), '/');
+        $base = rtrim(config('app.app_ssh', 'https://') . config('app.shop_url', 'shop.climbing.ge'), '/');
         return $base . ($lang === 'ka' ? '/ka' : '') . '/order_review/' . $order->id . '/' . self::token($order);
     }
 

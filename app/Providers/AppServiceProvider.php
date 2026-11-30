@@ -47,14 +47,14 @@ class AppServiceProvider extends ServiceProvider
         
         ResetPassword::createUrlUsing(function ($user, string $token) {
             // Use APP_SSH environment variable for flexibility
-            $appSsh = env('APP_SSH', 'https://');
-            $userPageUrl = env('USER_PAGE_URL', 'user.climbing.ge');
+            $appSsh = config('app.app_ssh', 'https://');
+            $userPageUrl = config('app.user_page_url', 'user.climbing.ge');
             return $appSsh . $userPageUrl . '/reset-password/' . $token . '/' . $user->id;
         });
 
         // friendly climbing.ge template instead of Laravel's default lines
         ResetPassword::toMailUsing(function ($user, string $token) {
-            $url = env('APP_SSH', 'https://') . env('USER_PAGE_URL', 'user.climbing.ge') . '/reset-password/' . $token . '/' . $user->id;
+            $url = config('app.app_ssh', 'https://') . config('app.user_page_url', 'user.climbing.ge') . '/reset-password/' . $token . '/' . $user->id;
             return (new \Illuminate\Notifications\Messages\MailMessage)
                 ->subject('Reset your climbing.ge password 🔑')
                 ->markdown('emails.auth.reset_password', [

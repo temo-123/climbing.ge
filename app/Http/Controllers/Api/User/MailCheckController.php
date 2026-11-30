@@ -80,7 +80,7 @@ class MailCheckController extends Controller
 
             return response()->json([
                 'unseen'      => (int) $unseen,
-                'webmail_url' => env('IMAP_WEBMAIL_URL', ''),
+                'webmail_url' => config('imap.webmail_url', ''),
             ]);
         } catch (\Exception $e) {
             return response()->json([
