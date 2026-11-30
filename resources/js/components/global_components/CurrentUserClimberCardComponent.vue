@@ -3,7 +3,7 @@
         <div class="current-user-card__avatar-wrap" @click="open_my_profile_modal">
             <img loading="lazy" decoding="async"
                 v-if="user.image"
-                :src="'/public/images/user_profil_img/' + user.image"
+                :src="profile_img(user.image)"
                 class="current-user-card__avatar"
                 alt="avatar"
             >
@@ -62,6 +62,7 @@
 </template>
 
 <script>
+    import { profile_img } from '../../services/image/profileImage.js'
     import { get_auth_user } from '../../services/authUser.js'
     import ClimberProfileModal from '../guide/items/climber/ClimberProfileModalComponent.vue'
     import RadarStatsChart from './RadarStatsChartComponent.vue'
@@ -93,6 +94,7 @@
             this.get_user_data();
         },
         methods: {
+            profile_img,
             get_user_data() {
                 get_auth_user()
                     .then(response => {

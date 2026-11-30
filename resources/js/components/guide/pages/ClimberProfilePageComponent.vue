@@ -11,6 +11,7 @@
 </template>
 
 <script>
+    import { profile_img } from '../../../services/image/profileImage.js'
     import ClimberProfileContent from '../items/climber/ClimberProfileContentComponent.vue';
     import metaData from '../items/MetaDataComponent';
 
@@ -44,9 +45,7 @@
                     : '';
             },
             metaImage() {
-                return this.profile && this.profile.user.image
-                    ? '/public/images/user_profil_img/' + this.profile.user.image
-                    : '';
+                return this.profile ? profile_img(this.profile.user.image) : '';
             },
         },
         watch: {
@@ -55,6 +54,7 @@
             },
         },
         methods: {
+            profile_img,
             on_profile_loaded(profile) {
                 this.profile = profile;
             },

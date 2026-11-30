@@ -416,9 +416,11 @@ class SocialController extends Controller
             // which silently dropped it: new social accounts were "unverified" and gated.
             $fill = ['email_verified_at' => now()];   // Google/Facebook already verified the email
             $fill['password_is_random'] = true;       // nobody knows it → account/delete won't ask for it
-            // the photo is downloaded and stored like an upload — users.image is a file name in
-            // images/user_profil_img/, a provider URL there never showed anywhere
-            if ($avatar && ($image = ImageControllService::image_from_url('images/user_profil_img/', $avatar, 3))) $fill['image'] = $image;
+            // the photo is downloaded and stored like an upload (users.image = file name in
+            // images/user_profil_img/); if the download fails the provider URL is kept so the
+            // photo still shows (profileImage.js) — the next sign-in or
+            // app:import-social-avatars swaps it for a file
+            if ($avatar) $fill['image'] = self::provider_photo($avatar);
             if ($birthday) $fill['birthday'] = $birthday;
             $new_user->forceFill($fill)->save();
 
@@ -471,9 +473,11 @@ class SocialController extends Controller
     {
         try {
             $changed = false;
-            if ($avatar && (empty($user->image) || preg_match('#^(https?:)?//#i', (string) $user->image))) {
-                $image = ImageControllService::image_from_url('images/user_profil_img/', $avatar, 3);
-                if ($image) { $user->image = $image; $changed = true; }
+            // only an empty photo or an earlier provider URL — a photo the user uploaded stays
+            $is_url = preg_match('#^(https?:)?//#i', (string) $user->image);
+            if ($avatar && (empty($user->image) || $is_url)) {
+                $image = self::provider_photo($avatar);
+                if ($image && $image !== $user->image) { $user->image = $image; $changed = true; }
             }
             [$name, $surname] = self::split_name($full_name, $parts);
             if (trim((string) $user->name) === '' && $name !== '') { $user->name = mb_substr($name, 0, 25); $changed = true; }
@@ -482,6 +486,14 @@ class SocialController extends Controller
         } catch (\Throwable $e) {
             report($e);   // never block the sign-in
         }
+    }
+
+    /** Provider photo → stored file name, or the https URL itself when it can't be downloaded now. */
+    private static function provider_photo(string $avatar): ?string
+    {
+        $file = ImageControllService::image_from_url('images/user_profil_img/', $avatar, 3);
+        if ($file) return $file;
+        return (preg_match('#^https://#i', $avatar) && strlen($avatar) <= 191) ? $avatar : null;
     }
 
     /** Socialite user → the biggest photo the provider offers (null for Facebook's default silhouette). */

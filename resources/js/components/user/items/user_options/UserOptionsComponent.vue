@@ -50,7 +50,7 @@
                 <div class="col-lg-4 col-md-5 col-sm-12">
                     <section class="cg-panel uo-id">
                         <button type="button" class="uo-avatar" @click="open_edit_image_modal()" :title="$t('user.profile.edit_image')">
-                            <img v-if="user.image" loading="lazy" decoding="async" :src="'/public/images/user_profil_img/' + user.image" :alt="full_name">
+                            <img v-if="user.image" loading="lazy" decoding="async" :src="profile_img(user.image)" :alt="full_name">
                             <span v-else class="uo-avatar__initials">{{ initials }}</span>
                             <span class="uo-avatar__edit"><i class="fa fa-camera" aria-hidden="true"></i></span>
                         </button>
@@ -247,7 +247,7 @@
                                 :key="(user.id || 0) + '-' + image_reset_id"
                                 :title_prop="''"
                                 :crop_ratio_prop="{ width: 1, height: 1 }"
-                                :existing_image_url_prop="user.image ? ('/public/images/user_profil_img/' + user.image) : ''"
+                                :existing_image_url_prop="profile_img(user.image)"
                                 @update_single_image="profile_image_file = $event"
                                 @processing="profile_image_processing = $event"
                             />
@@ -285,6 +285,7 @@
 </template>
 
 <script>
+import { profile_img } from '../../../../services/image/profileImage.js'
 
     import single_image_edit from '../single_image/singleImageEditComponent.vue'
     import { forget_auth_user } from '../../../../services/authUser.js'
@@ -412,6 +413,8 @@
         },
 
         methods: {
+
+            profile_img,
             get_user_data: function(){
                 this.user_is_refresh = true
                 axios

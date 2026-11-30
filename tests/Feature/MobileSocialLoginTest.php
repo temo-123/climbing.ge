@@ -132,6 +132,91 @@ class MobileSocialLoginTest extends TestCase
         $this->assertSame(1, DB::table('user_notifications')->where('user_id', $user->id)->count());
     }
 
+    /** A real PNG for the faked photo download. */
+    private function png(): string
+    {
+        $im = imagecreatetruecolor(600, 400);
+        ob_start(); imagepng($im); imagedestroy($im);
+        return ob_get_clean();
+    }
+
+    private function fake_google_with_photo(string $email, $photo_response): void
+    {
+        Http::fake([
+            'oauth2.googleapis.com/*' => Http::response([
+                'iss' => 'https://accounts.google.com', 'aud' => 'android-client.apps.googleusercontent.com',
+                'sub' => '1234567890', 'email_verified' => 'true', 'exp' => (string) (time() + 3600),
+                'name' => 'Nino Beridze', 'picture' => 'https://photos.example.test/a.jpg', 'email' => $email,
+            ]),
+            'photos.example.test/*' => $photo_response,
+        ]);
+    }
+
+    private function forget_photo(?string $image): void
+    {
+        if ($image && !str_starts_with($image, 'http')) @unlink(public_path('images/user_profil_img/' . $image));
+    }
+
+    public function test_new_user_gets_the_provider_photo_as_a_square_file(): void
+    {
+        $email = $this->email();
+        $this->fake_google_with_photo($email, Http::response($this->png(), 200, ['Content-Type' => 'image/png']));
+
+        $this->postJson('api/login/google/mobile', ['id_token' => 'tok'], self::AJAX)->assertOk();
+
+        $image = User::where('email', $email)->value('image');
+        try {
+            $this->assertMatchesRegularExpression('/^[^\/]+\.webp$/', (string) $image);
+            [$w, $h] = getimagesize(public_path('images/user_profil_img/' . $image));
+            $this->assertSame($w, $h);
+        } finally {
+            $this->forget_photo($image);
+        }
+    }
+
+    public function test_new_user_keeps_the_provider_photo_url_when_the_download_fails(): void
+    {
+        $email = $this->email();
+        $this->fake_google_with_photo($email, Http::response('', 500));
+
+        $this->postJson('api/login/google/mobile', ['id_token' => 'tok'], self::AJAX)->assertOk();
+
+        $this->assertSame('https://photos.example.test/a.jpg=s400-c', User::where('email', $email)->value('image'));
+    }
+
+    public function test_login_never_replaces_a_photo_the_user_uploaded(): void
+    {
+        $email = $this->email();
+        $id = DB::table('users')->insertGetId([
+            'name' => 'Old', 'surname' => 'User', 'email' => $email, 'password' => bcrypt('secret'),
+            'image' => 'my_own_photo.webp', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->fake_google_with_photo($email, Http::response($this->png(), 200, ['Content-Type' => 'image/png']));
+
+        $this->postJson('api/login/google/mobile', ['id_token' => 'tok'], self::AJAX)->assertOk();
+
+        $this->assertSame('my_own_photo.webp', User::find($id)->image);
+    }
+
+    public function test_login_swaps_an_old_provider_url_for_a_file(): void
+    {
+        $email = $this->email();
+        $id = DB::table('users')->insertGetId([
+            'name' => 'Old', 'surname' => 'User', 'email' => $email, 'password' => bcrypt('secret'),
+            'image' => 'https://lh3.googleusercontent.com/old=s96-c', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->fake_google_with_photo($email, Http::response($this->png(), 200, ['Content-Type' => 'image/png']));
+
+        $this->postJson('api/login/google/mobile', ['id_token' => 'tok'], self::AJAX)->assertOk();
+
+        $image = User::find($id)->image;
+        try {
+            $this->assertMatchesRegularExpression('/^[^\/]+\.webp$/', (string) $image);
+        } finally {
+            $this->forget_photo($image);
+        }
+    }
+
     public function test_unknown_provider_and_missing_token(): void
     {
         $this->postJson('api/login/strava/mobile', ['id_token' => 'x'], self::AJAX)->assertStatus(404);

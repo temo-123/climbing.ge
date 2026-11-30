@@ -9,7 +9,7 @@
 
         <router-link v-if="user" :to="{ name: 'options' }" class="cg-sidebar__user">
             <span class="cg-avatar">
-                <img loading="lazy" decoding="async" v-if="user.image" :src="'/images/user_profil_img/' + user.image" :alt="user.name">
+                <img loading="lazy" decoding="async" v-if="user.image" :src="profile_img(user.image)" :alt="user.name">
                 <span v-else>{{ initials }}</span>
             </span>
             <span class="cg-sidebar__user-text">
@@ -30,6 +30,7 @@
 </template>
 
 <script>
+    import { profile_img } from '../../../../services/image/profileImage.js'
     import { useAuthStore } from '../../../../store/auth.js'
     import AdminMenuTree from './AdminMenuTreeComponent.vue'
     import { menu_badges } from '../../../../services/menuBadges.js'
@@ -90,6 +91,8 @@
         },
 
         methods: {
+
+            profile_img,
             syncMenuPosition() {
                 if (window.innerWidth > 993) {
                     if (!localStorage.getItem('left_menu_position')) {

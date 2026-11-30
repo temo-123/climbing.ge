@@ -223,6 +223,7 @@
 </template>
 
 <script>
+    import { profile_img } from '../../../services/image/profileImage.js'
     import metaData from '../items/MetaDataComponent'
     import ClimberProfileModal from '../items/climber/ClimberProfileModalComponent.vue'
     import { CATEGORY_PATHS } from '../../../services/guide/recentlyViewed.js'
@@ -309,6 +310,7 @@
             }
         },
         methods: {
+            profile_img,
             empty_form() {
                 const ui = this.$i18n && this.$i18n.locale === 'ka' ? 'ka' : 'en';
                 return { climb_date: '', end_date: '', discipline: 'sport', article_id: null, place: '', grade_from: '', grade_to: '', languages: [ui], note: '', contact: '' };
@@ -364,7 +366,7 @@
                 return (loc ? '/' + loc : '') + (CATEGORY_PATHS[article.category] || ['/outdoor/'])[0] + article.url_title;
             },
             place_of(p) { return (p.article && this.area_title(p.article)) || p.place || '—'; },
-            avatar(user) { return '/public/images/user_profil_img/' + user.image; },
+            avatar(user) { return profile_img(user.image); },
             // the post in a modal; its id in the URL so it can be shared (?post=12)
             open_post(p) {
                 this.active = p;

@@ -2,7 +2,7 @@
     <div class="climber-card" @click="$emit('open', user.id)">
         <img loading="lazy" decoding="async"
             v-if="user.image"
-            :src="'/public/images/user_profil_img/' + user.image"
+            :src="profile_img(user.image)"
             class="climber-card__avatar"
             alt="avatar"
         >
@@ -24,11 +24,13 @@
 </template>
 
 <script>
+    import { profile_img } from '../../services/image/profileImage.js'
     export default {
         props: {
             user: { type: Object, required: true },
         },
         emits: ['open'],
+        methods: { profile_img },
     };
 </script>
 

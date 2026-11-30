@@ -173,6 +173,7 @@
 </template>
 
 <script>
+import { profile_img } from '../../../../../services/image/profileImage.js'
 import { money } from '../../../../../services/shop/tourPrice.js'
 
 export default {
@@ -211,6 +212,7 @@ export default {
         main_open() { return this.main ? this.main.open_reservations : 0; },
     },
     methods: {
+        profile_img,
         show_modal(tour_id, tour_title = '') {
             Object.assign(this, { tour_id, tour_title, error_msg: '', done_msg: '', selected_user_id: '', search: '', handover: { user_id: '', move: true, notify: true } });
             this.is_modal_show = true;
@@ -224,7 +226,7 @@ export default {
         },
         avatar(u) {
             return u.image
-                ? 'background-image:url(/public/images/user_profil_img/' + u.image + '), var(--cg-topo-dark)'
+                ? 'background-image:url("' + profile_img(u.image) + '"), var(--cg-topo-dark)'
                 : 'background-image:url(/public/images/site_img/demo_imgs/user_demo_img.gif)';
         },
         load_data() {

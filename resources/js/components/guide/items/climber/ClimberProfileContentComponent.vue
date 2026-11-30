@@ -14,7 +14,7 @@
             <div class="climber-profile__header">
                 <img loading="lazy" decoding="async"
                     v-if="profile.user.image"
-                    :src="'/public/images/user_profil_img/' + profile.user.image"
+                    :src="profile_img(profile.user.image)"
                     class="climber-profile__avatar"
                     alt="avatar"
                 >
@@ -79,7 +79,7 @@
                         <a :href="climberProfileUrl(u.id)" @click.prevent="go_to_climber(u.id)">
                             <img loading="lazy" decoding="async"
                                 v-if="u.image"
-                                :src="'/public/images/user_profil_img/' + u.image"
+                                :src="profile_img(u.image)"
                                 class="climber-profile__user-link-avatar"
                                 alt="avatar"
                             >
@@ -149,6 +149,7 @@
 </template>
 
 <script>
+    import { profile_img } from '../../../../services/image/profileImage.js'
     import UserFollowButton from '../../../global_components/UserFollowButtonComponent.vue';
     import RadarStatsChart from '../../../global_components/RadarStatsChartComponent.vue';
 
@@ -180,6 +181,7 @@
             },
         },
         methods: {
+            profile_img,
             get_profile() {
                 this.loading = true;
                 this.profile = null;

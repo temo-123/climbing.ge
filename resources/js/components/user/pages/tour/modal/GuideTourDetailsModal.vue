@@ -138,6 +138,7 @@
 </template>
 
 <script>
+import { profile_img } from '../../../../../services/image/profileImage.js'
 import { money } from '../../../../../services/shop/tourPrice.js'
 import { schedule_summary } from '../../../../../services/shop/tourSchedule.js'
 import { get_auth_user } from '../../../../../services/authUser.js'
@@ -247,6 +248,7 @@ export default {
         },
     },
     methods: {
+        profile_img,
         show_modal(tour_id) {
             Object.assign(this, { is_modal_show: true, loading: true, error: '', tour: null, tour_id, photo: 0, lang: this.$i18n.locale === 'ka' ? 'ka' : 'us' });
             get_auth_user().then(r => { this.me_id = r && r.data && r.data.id; }).catch(() => {});
@@ -271,7 +273,7 @@ export default {
         },
         avatar(u) {
             return u.image
-                ? 'background-image:url(/public/images/user_profil_img/' + u.image + ')'
+                ? 'background-image:url("' + profile_img(u.image) + '")'
                 : 'background-image:url(/public/images/site_img/demo_imgs/user_demo_img.gif)';
         },
     },

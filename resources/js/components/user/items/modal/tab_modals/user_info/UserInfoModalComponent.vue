@@ -20,7 +20,7 @@
             <div class="user-info__head">
                 <img
                     v-if="user.image"
-                    :src="'/public/images/user_profil_img/' + user.image"
+                    :src="profile_img(user.image)"
                     class="user-info__avatar"
                     alt=""
                     loading="lazy"
@@ -510,6 +510,7 @@
 </template>
 
 <script>
+import { profile_img } from '../../../../../../services/image/profileImage.js'
 import InfoBlock from './InfoBlock.vue'
 
 // Read-only "everything about this user" modal opened by clicking a name in
@@ -619,6 +620,7 @@ export default {
         },
     },
     methods: {
+        profile_img,
         show_modal(user_id) {
             this.user_id = user_id
             this.data = null

@@ -17,7 +17,7 @@
             <div class="user-manage__head">
                 <img
                     v-if="user.image"
-                    :src="'/public/images/user_profil_img/' + user.image"
+                    :src="profile_img(user.image)"
                     class="user-manage__avatar"
                     alt=""
                     loading="lazy"
@@ -112,6 +112,7 @@
 </template>
 
 <script>
+import { profile_img } from '../../../../../../services/image/profileImage.js'
 import ProfileTab from './ProfileTab.vue'
 import RoleTab from './RoleTab.vue'
 import WarehouseTab from './WarehouseTab.vue'
@@ -147,6 +148,7 @@ export default {
         },
     },
     methods: {
+        profile_img,
         // row: the users-table row (role_name, is_banned, points_total, partner org)
         show_modal(user_id, row = {}, tab = 'profile') {
             this.user = null

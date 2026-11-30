@@ -8,6 +8,15 @@ A user's photo (`users.image`, file in `public/images/user_profil_img/`) is alwa
 - Endpoint: `POST api/user/user_image_update/{user_id}` → `Api\User\UsersController@user_image_update`. Only your own photo (`user_id` must be you, else 403).
 - Server: `ImageControllService::image_upload` / `image_update` with **resize mode 3**.
 - Social sign-up photos: `ImageControllService::image_from_url(…, 3)` (see [profile_completion.md](profile_completion.md)).
+- **Showing a photo:** always `profile_img(user.image)` from `resources/js/services/image/profileImage.js` — never `'/public/images/user_profil_img/' + image`.
+
+## Google / Facebook photo
+
+`users.image` is a file name, **or an https URL** of the provider's photo:
+- **Sign-up** (`SocialController::provider_photo`): the photo is downloaded as a square file. If the download fails, the provider URL is stored so the photo still shows.
+- **Each later social sign-in** (`fill_from_provider`): fills the photo only when it is **empty or still a URL** (URL → downloaded file). A photo the user uploaded is never replaced, and uploading a new one replaces the provider photo as usual.
+- **Old accounts** (before Nov 2026 every social photo was stored as a URL): `php artisan app:import-social-avatars [--dry-run]` downloads them. A URL the provider answers 4xx for is cleared. On a timeout or network error the URL is kept, and you can rerun the command later.
+- The frontend shows both forms through `profile_img()`. Before this fix only the admin "newest sign-ups" list understood URLs, so those photos were missing from the profile, navbar, climber cards, etc.
 
 ## Flow
 
