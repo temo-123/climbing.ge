@@ -261,6 +261,64 @@ class TourGuideService
     }
 
     /**
+     * "My tours reservations" → reservation details modal for guides (no admin permission
+     * needed). Read-only, whitelisted fields. The guest's contacts, address and message only
+     * after the guest confirmed — same rule as the Guide page and the guide mails.
+     */
+    public static function guide_reservation_details(Tour_reservation $r, ?User $me = null): array
+    {
+        $tour = Tour::with('us_tour:id,title,location,duration', 'ka_tour:id,title,location,duration')->find($r->tour_id);
+        $verified = (int) $r->verificate === 1;
+        $private = fn ($v) => $verified ? $v : null;
+
+        return [
+            'id' => $r->id,
+            'check_in' => $r->check_in,
+            'days' => $r->days,
+            'persons' => $r->persons,
+            'tour_language' => $r->tour_language,
+            'price_total' => $r->price_total,
+            'price_currency' => $r->price_currency,
+            'price_details' => $r->price_details,
+            'created_at' => $r->created_at,
+            'verified' => $verified,
+            'verified_at' => $r->verified_at,
+            'completed_at' => $r->completed_at,
+            'commission_percent' => $r->commission_percent,
+            'commission_amount' => $r->commission_amount,
+            'commission_paid_at' => $r->commission_paid_at,
+            'name' => $r->name,
+            'email' => $private($r->email),
+            'phone' => $private($r->phone),
+            'country' => $private($r->country),
+            'city' => $private($r->city),
+            'text' => $private($r->text),
+            'is_mine' => $me && (int) $r->guide_id === (int) $me->id,
+            'guide' => self::contact($r->guide_id),
+            'tour' => $tour ? [
+                'id' => $tour->id,
+                'published' => (int) $tour->published === 1,
+                'us_title' => optional($tour->us_tour)->title ?: $tour->url_title,
+                'ka_title' => optional($tour->ka_tour)->title ?: (optional($tour->us_tour)->title ?: $tour->url_title),
+                'us_location' => optional($tour->us_tour)->location,
+                'ka_location' => optional($tour->ka_tour)->location,
+                'public_url' => (int) $tour->published === 1 ? rtrim(env('APP_SSH') . env('SHOP_URL'), '/') . '/tour/' . $tour->url_title : null,
+            ] : null,
+            'tour_guides' => self::relations($r->tour_id)->map(function ($rel) {
+                $c = self::contact($rel->user_id);
+                return $c ? $c + ['is_main' => (bool) $rel->is_main] : null;
+            })->filter()->values(),
+            'guide_history' => self::history($r),
+        ];
+    }
+
+    /** May this user see this reservation as a guide? Guide of its tour, or in charge of it. */
+    public static function can_see_reservation(Tour_reservation $r, $user_id): bool
+    {
+        return (int) $r->guide_id === (int) $user_id || self::is_guide($r->tour_id, $user_id);
+    }
+
+    /**
      * Guide page → tour details modal: everything a guide needs to know about a tour they
      * guide (texts in both languages, schedule, prices, co-guides, photos, the reservations
      * of this tour in my charge), also for unpublished tours that have no public page. Read-only.

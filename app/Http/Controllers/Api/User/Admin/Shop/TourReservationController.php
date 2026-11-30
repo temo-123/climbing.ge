@@ -114,11 +114,32 @@ class TourReservationController extends Controller
     // "My tours reservations": any logged-in guide sees the reservations of the tours they
     // guide (no admin permission needed — plain guides open it from their emails)
     function get_user_reservations(){
-        // reservations of the tours I guide (is_mine = I'm the guide in charge)
+        // reservations of the tours I guide + the ones in my charge on other tours
+        // (is_mine = I'm the guide in charge)
+        $me = Auth::id();
         $tour_ids = Auth::user()->tours()->pluck('tours.id');
-        if ($tour_ids->isEmpty()) return [];
+        $rows = Tour_reservation::where(fn ($q) => $q->whereIn('tour_id', $tour_ids)->orWhere('guide_id', $me))->latest('id')->get();
+        if ($rows->isEmpty()) return [];
 
-        return self::with_guide_names(Tour_reservation::whereIn('tour_id', $tour_ids)->latest('id')->get());
+        // guest contacts / message only after the guest confirmed (as on the Guide page),
+        // unless I may see all reservations anyway
+        $all = PermissionService::checkPermission('tour_reservation', 'show');
+        return self::with_guide_names($rows)->map(function ($a) use ($all) {
+            if (!$all && (int) ($a['verificate'] ?? 0) !== 1) {
+                foreach (['email', 'phone', 'country', 'city', 'text'] as $k) $a[$k] = null;
+            }
+            return $a;
+        })->values();
+    }
+
+    // "My tours reservations" → details modal (guides, no admin permission needed)
+    function get_guide_reservation(Request $request){
+        $r = Tour_reservation::where('id', (int) $request->id)->first();
+        if (!$r) return response()->json(['message' => 'Reservation not found.'], 404);
+        if (!TourGuideService::can_see_reservation($r, Auth::id()) && !PermissionService::checkPermission('tour_reservation', 'show')) {
+            return response()->json(['error' => 'Unauthorized'], 403);
+        }
+        return response()->json(TourGuideService::guide_reservation_details($r, Auth::user()));
     }
 
     function create_reservation(TourReservationRequest $request){

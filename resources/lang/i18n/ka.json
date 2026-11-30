@@ -3409,6 +3409,10 @@
             "unpaid_card": "გადაუხდელი საკომისიო",
             "unpaid_sub": "{n} ჯავშანი · {done} ტური დასრულებულად მოსანიშნი"
         },
+        "guide_reservation": {
+            "title": "ჯავშანი #{id}",
+            "history": "გიდის ცვლილებები"
+        },
         "guide_tour": {
             "title": "ტურის დეტალები",
             "details_btn": "ტურის დეტალები",
@@ -5889,6 +5893,7 @@
             "no_pages": "ვერაფერი მოიძებნა",
             "site_options_seo": "SEO დაფა",
             "guide_page": "ჩემი ტურის გიდის გვერდი",
+            "guide_tours_reservations": "ჩემი ტურების ჯავშნები",
             "account_alerts": "პროფილში გასასწორებელია: {n}",
             "account_alert": {
                 "birthday": "დაბადების თარიღი არ არის",

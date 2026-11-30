@@ -307,6 +307,13 @@ export default {
                                 ['show', 'tour_guide'],
                             ],
                         },
+                        {
+                            name: this.$t('user.nav.guide_tours_reservations'),
+                            route: "/user_tours_reservations_list",
+                            permissions: [
+                                ['show', 'tour_guide'],
+                            ],
+                        },
                     ],
                 },
                 {

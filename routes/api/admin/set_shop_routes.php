@@ -229,6 +229,7 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
 
         Route::controller(TourReservationController::class)->prefix('get_reservation')->group( function() {
             Route::get('/get_user_reservations', 'get_user_reservations');
+            Route::get('/get_guide_reservation/{id}', 'get_guide_reservation');
 
             Route::get('/get_all_reservations', 'get_all_reservations');
             Route::get('/get_declarations', 'get_declarations');

@@ -296,11 +296,16 @@ class TourReservationFlowTest extends TourTestCase
         $this->book($mine, ['email' => 'mine@example.test']);
         $this->book($other, ['email' => 'other@example.test']);
 
+        $mine_id = Tour_reservation::where('email', 'mine@example.test')->value('id');
+        $other_id = Tour_reservation::where('email', 'other@example.test')->value('id');
+
         Sanctum::actingAs($guide);
         $rows = collect($this->getJson('/api/set_tour/get_reservation/get_user_reservations')->assertOk()->json());
-        $this->assertTrue($rows->contains('email', 'mine@example.test'));
-        $this->assertFalse($rows->contains('email', 'other@example.test'));
-        $this->assertTrue($rows->firstWhere('email', 'mine@example.test')['is_mine']);
+        $this->assertTrue($rows->contains('id', $mine_id));
+        $this->assertFalse($rows->contains('id', $other_id));
+        $this->assertTrue($rows->firstWhere('id', $mine_id)['is_mine']);
+        // not confirmed yet → the guest's contacts stay hidden from the guide
+        $this->assertNull($rows->firstWhere('id', $mine_id)['email']);
     }
 
     public function test_public_tour_payloads_do_not_leak_guide_contacts(): void

@@ -72,4 +72,59 @@ class GuideTourDetailsTest extends TourTestCase
         TourGuideService::add_guide($tour, $u->id, false);
         $this->assertTrue($u->fresh()->hasPermissionFor('tour_guide', 'show'));
     }
+
+    // ───────────── "My tours reservations" + reservation details ─────────────
+
+    private function reservation($tour, array $attrs = []): Tour_reservation
+    {
+        $r = Tour_reservation::create(['tour_id' => $tour->id, 'name' => 'Nino', 'email' => 'nino@example.test', 'check_in' => now()->addDays(5)->toDateString(), 'persons' => 2, 'days' => 1]);
+        DB::table('tour_reservations')->where('id', $r->id)->update($attrs + ['phone' => '599000000', 'text' => 'See you', 'verificate' => 0]);
+        return $r->fresh();
+    }
+
+    public function test_guide_sees_reservation_details_contacts_only_after_confirmation(): void
+    {
+        $tour = $this->tour();
+        $helper = $this->user(['name' => 'Helper']);
+        TourGuideService::add_guide($tour, $helper->id);
+        $r = $this->reservation($tour);
+        Sanctum::actingAs($helper->fresh());
+
+        $res = $this->getJson('/api/set_tour/get_reservation/get_guide_reservation/' . $r->id)->assertOk()
+            ->assertJsonPath('id', $r->id)->assertJsonPath('verified', false)->assertJsonPath('tour.id', $tour->id);
+        $this->assertNull($res->json('email'));
+        $this->assertNull($res->json('phone'));
+        $this->assertNull($res->json('text'));
+        $this->assertSame('Nino', $res->json('name'));
+
+        // list: unconfirmed → contacts hidden too
+        $row = collect($this->getJson('/api/set_tour/get_reservation/get_user_reservations')->assertOk()->json())->firstWhere('id', $r->id);
+        $this->assertNotNull($row);
+        $this->assertNull($row['email']);
+
+        DB::table('tour_reservations')->where('id', $r->id)->update(['verificate' => 1]);
+        $this->getJson('/api/set_tour/get_reservation/get_guide_reservation/' . $r->id)->assertOk()
+            ->assertJsonPath('email', 'nino@example.test')->assertJsonPath('phone', '599000000')->assertJsonPath('text', 'See you');
+    }
+
+    public function test_reservation_in_my_charge_on_a_tour_i_do_not_guide_is_listed_and_opens(): void
+    {
+        $tour = $this->tour();
+        $guide = $this->user(['name' => 'InCharge']);
+        $r = $this->reservation($tour, ['guide_id' => $guide->id, 'verificate' => 1]);
+        Sanctum::actingAs($guide->fresh());
+
+        $row = collect($this->getJson('/api/set_tour/get_reservation/get_user_reservations')->assertOk()->json())->firstWhere('id', $r->id);
+        $this->assertNotNull($row);
+        $this->assertTrue($row['is_mine']);
+        $this->getJson('/api/set_tour/get_reservation/get_guide_reservation/' . $r->id)->assertOk()->assertJsonPath('is_mine', true);
+    }
+
+    public function test_stranger_cannot_open_a_reservation(): void
+    {
+        $r = $this->reservation($this->tour());
+        Sanctum::actingAs($this->user(['name' => 'Stranger'])->fresh());
+        $this->getJson('/api/set_tour/get_reservation/get_guide_reservation/' . $r->id)->assertStatus(403);
+        $this->getJson('/api/set_tour/get_reservation/get_guide_reservation/99999999')->assertStatus(404);
+    }
 }

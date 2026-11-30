@@ -3409,6 +3409,10 @@
             "unpaid_card": "Fees unpaid",
             "unpaid_sub": "{n} reservation(s) · {done} trip(s) to mark completed"
         },
+        "guide_reservation": {
+            "title": "Reservation #{id}",
+            "history": "Guide changes"
+        },
         "guide_tour": {
             "title": "Tour details",
             "details_btn": "Tour details",
@@ -6121,6 +6125,7 @@
             "no_pages": "Nothing found",
             "site_options_seo": "SEO dashboard",
             "guide_page": "My tour guide page",
+            "guide_tours_reservations": "My tours reservations",
             "account_alerts": "{n} to fix in your profile",
             "account_alert": {
                 "birthday": "Date of birth missing",
