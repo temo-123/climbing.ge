@@ -93,6 +93,29 @@ class TourGuideService
         return $via_role->merge($direct)->unique()->diff($banned)->values();
     }
 
+    /**
+     * Everyone who guides a tour needs `tour_guide › show` to open the Guide page: gives the
+     * Guide role to a user who has no such permission yet (banned users are left alone).
+     */
+    public static function ensure_guide_role($user_id): void
+    {
+        $user_id = (int) $user_id;
+        if (!$user_id || self::candidate_ids()->contains($user_id)) return;
+        $banned = DB::table('user_role')->join('roles', 'roles.id', '=', 'user_role.role_id')
+            ->where('roles.slug', 'ban')->where('user_role.user_id', $user_id)->exists();
+        $role = DB::table('roles')->where('slug', 'guide')->value('id');
+        if ($banned || !$role || !User::where('id', $user_id)->exists()) return;
+        DB::table('user_role')->insertOrIgnore(['user_id' => $user_id, 'role_id' => $role, 'created_at' => now(), 'updated_at' => now()]);
+    }
+
+    /** Tours a user may see on the Guide page: tours they guide + tours where they're in charge of a reservation. */
+    public static function guide_tour_ids($user_id)
+    {
+        return User_tour::where('user_id', $user_id)->pluck('tour_id')
+            ->merge(Tour_reservation::where('guide_id', $user_id)->distinct()->pluck('tour_id'))
+            ->filter()->map(fn ($id) => (int) $id)->unique()->values();
+    }
+
     public static function candidates(): array
     {
         return User::whereIn('id', self::candidate_ids())->orderBy('name')->get(['id', 'name', 'surname', 'image', 'email'])
@@ -109,6 +132,9 @@ class TourGuideService
 
         $first = !User_tour::where('tour_id', $tour->id)->exists();
         User_tour::create(['tour_id' => $tour->id, 'user_id' => $user_id, 'is_main' => $first]);
+        // a tour's creator is added without the check → give them the Guide role, or
+        // they could not open their Guide page
+        self::ensure_guide_role($user_id);
 
         // the tour had no guide → its reservations had nobody in charge
         if ($first) {
@@ -169,13 +195,15 @@ class TourGuideService
     public static function guide_panel(User $user): array
     {
         $rels = User_tour::where('user_id', $user->id)->get()->keyBy('tour_id');
-        $tours = Tour::with('us_tour:id,title', 'ka_tour:id,title')->whereIn('id', $rels->keys())->get()->map(fn ($t) => [
+        // also tours where I only have reservations in charge (not in the tour's guide list)
+        $tours = Tour::with('us_tour:id,title', 'ka_tour:id,title')->whereIn('id', self::guide_tour_ids($user->id))->get()->map(fn ($t) => [
             'id' => $t->id,
             'url_title' => $t->url_title,
             'us_title' => optional($t->us_tour)->title ?: $t->url_title,
             'ka_title' => optional($t->ka_tour)->title ?: (optional($t->us_tour)->title ?: $t->url_title),
             'published' => (int) $t->published,
-            'is_main' => (bool) $rels[$t->id]->is_main,
+            'is_main' => (bool) optional($rels->get($t->id))->is_main,
+            'in_charge_only' => !$rels->has($t->id),
             'public_url' => rtrim(env('APP_SSH') . env('SHOP_URL'), '/') . '/tour/' . $t->url_title,
         ])->values();
 

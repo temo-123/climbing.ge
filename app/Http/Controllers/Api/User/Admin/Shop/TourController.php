@@ -124,13 +124,13 @@ class TourController extends Controller
         return response()->json(TourGuideService::guide_panel(Auth::user()));
     }
 
-    // Guide page → tour details modal: only the tour's own guides (or `tour › show`)
+    // Guide page → tour details modal: the tour's guides + guides in charge of its reservations (or `tour › show`)
     public function get_guide_tour($tour_id)
     {
         if ($auth = PermissionService::authorizeAny([['tour_guide', 'show'], ['tour', 'show']])) return $auth;
         $tour = Tour::find($tour_id);
         if (!$tour) return response()->json(['message' => 'Tour not found.'], 404);
-        if (!TourGuideService::is_guide($tour->id, Auth::id()) && !PermissionService::checkPermission('tour', 'show')) {
+        if (!TourGuideService::guide_tour_ids(Auth::id())->contains((int) $tour->id) && !PermissionService::checkPermission('tour', 'show')) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
         return response()->json(TourGuideService::guide_tour($tour));
@@ -221,6 +221,7 @@ class TourController extends Controller
             if($user_relatione != []){
                 $user_relatione['user_id'] = $request['data']['new_user_id'];
                 $user_relatione -> save();
+                TourGuideService::ensure_guide_role($request['data']['new_user_id']);
             }
         }
         else{

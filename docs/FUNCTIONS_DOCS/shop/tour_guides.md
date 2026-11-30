@@ -88,7 +88,7 @@ Tours list → the guides column button. The list shows the general guide's name
 | POST | `set_tour/handover_tour/{tour_id}` `{user_id, move_reservations, notify_clients}` | `tour › edit`, returns `moved` |
 | GET | `set_tour/get_tour_open_reservations/{tour_id}` | `tour_reservation › show` |
 | POST | `set_tour/set_reservation/assign_guide/{reservation_id}` `{user_id, note?, notify_client?}` | `tour_reservation › edit`, returns fresh details |
-| GET | `set_tour/get_guide_tour/{tour_id}` | `tour_guide › show` **and** a guide of that tour, or `tour › show`. Read-only tour details for the Guide page modal (`TourGuideService::guide_tour`) |
+| GET | `set_tour/get_guide_tour/{tour_id}` | `tour_guide › show` **and** a guide of that tour or in charge of one of its reservations, or `tour › show`. Read-only tour details for the Guide page modal (`TourGuideService::guide_tour`) |
 
 ## Guide role & Guide page
 
@@ -99,12 +99,13 @@ Migration `2026_11_12_100000_sync_tour_guide_permission_and_guide_role.php`:
 
 Rules:
 - **Only users with `tour_guide › show`** (role Guide / Admin, banned users excluded) can be added as tour guides. "Add a guide" lists only them (`GET set_tour/get_guide_candidates`), and `add_guide` refuses anyone else with a 422.
-- A new tour's creator is added as its first guide without this check.
+- A new tour's creator is added as its first guide without this check, and then **gets the Guide role automatically** (`TourGuideService::ensure_guide_role`, called by `add_guide` and the legacy `change_user_relation`). Banned users never get it. Without the role the Guide page would refuse them.
+- Migration `2026_11_30_120000_sync_guide_role_for_tour_guides.php` repaired old data: everyone in `user_tours` or in charge of a reservation (`guide_id`) without `tour_guide › show` got the Guide role (banned users skipped, idempotent).
 - A reservation can be switched only to guides of its tour, as before.
 
 **Guide page** `/guide_page` (route `guidePage`, menu group "Tour guide" (right after Shop Dashboard) → "My tour guide page", `tour_guide › show`, `GET set_tour/get_guide_panel`):
 - cards: upcoming trips, my tours (general of N), fees to pay
-- my tours, with a ★ General / Helper badge. Clicking a tour (or a reservation's tour name) opens the **tour details modal** (`user/pages/tour/modal/GuideTourDetailsModal.vue`, `GET set_tour/get_guide_tour/{id}`). It also works for unpublished tours, which have no public page. Guides normally lack `tour › show`, so they can't open the tour editor. The modal is read-only:
+- my tours (`TourGuideService::guide_tour_ids`): tours I guide **plus tours where I'm only in charge of a reservation** (badge "Reservations in my charge", `in_charge_only`), with a ★ General / Helper badge. Clicking a tour (or a reservation's tour name) opens the **tour details modal** (`user/pages/tour/modal/GuideTourDetailsModal.vue`, `GET set_tour/get_guide_tour/{id}`). It also works for unpublished tours, which have no public page. Guides normally lack `tour › show`, so they can't open the tour editor. The modal is read-only:
   - EN / KA switch for the texts (falls back to English), category, unpublished badge, my role (★ General / Helper)
   - photos with thumbnails, short description and full text
   - facts: location, duration, season, start weekdays, booking lead days, max group size

@@ -42,6 +42,7 @@
                             <button v-for="t in data.tours" :key="t.id" type="button" class="gp__tour" @click="show_tour(t.id)">
                                 <strong>{{ tour_title(t) }}</strong>
                                 <span v-if="t.is_main" class="gp__badge">★ {{ $t('admin.tour_guides.general') }}</span>
+                                <span v-else-if="t.in_charge_only" class="gp__badge is-helper">{{ $t('admin.guide_page.in_charge_only') }}</span>
                                 <span v-else class="gp__badge is-helper">{{ $t('admin.guide_page.helper') }}</span>
                                 <small v-if="!t.published" class="gp__muted">{{ $t('admin.tour.rd_unpublished') }}</small>
                                 <small class="gp__tour-more"><i class="fa fa-eye" aria-hidden="true"></i> {{ $t('admin.guide_tour.details_btn') }}</small>
