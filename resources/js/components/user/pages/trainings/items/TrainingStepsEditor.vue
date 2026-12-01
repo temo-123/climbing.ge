@@ -34,7 +34,8 @@
                 </span>
                 <span class="badge step-phase" :class="'phase-' + step.phase">{{ $t('admin.training.phase_' + step.phase) }}</span>
                 <span class="step-title text-truncate">{{ step.label || '—' }}</span>
-                <span class="step-dur">{{ step.duration_seconds || 0 }}s</span>
+                <span v-if="is_untimed(step)" class="badge bg-secondary">{{ $t('admin.training.step_no_timer') }}</span>
+                <span v-else class="step-dur">{{ step.duration_seconds || 0 }}s</span>
                 <span v-if="image_required && !has_image(step)" class="badge bg-danger">{{ $t('admin.training.step_no_image') }}</span>
 
                 <div class="ms-auto d-flex gap-1" @click.stop>
@@ -50,7 +51,7 @@
                 <div class="row g-2">
                     <div class="form-group col-md-4">
                         <label>{{ $t('admin.training.step_phase_label') }}</label>
-                        <select v-model="step.phase" class="form-control">
+                        <select v-model="step.phase" class="form-control" @change="on_phase_change(step)">
                             <option v-for="p in phases" :key="p" :value="p">{{ $t('admin.training.phase_' + p) }}</option>
                         </select>
                     </div>
@@ -60,7 +61,9 @@
                     </div>
                     <div class="form-group col-md-4">
                         <label>{{ $t('admin.training.step_duration_label') }}</label>
-                        <input type="number" min="0" v-model.number="step.duration_seconds" class="form-control">
+                        <!-- campus hangs have no timer: the climber taps Done -->
+                        <div v-if="untimed_work && step.phase === default_phase" class="form-control-plaintext text-muted small">{{ $t('admin.training.step_no_timer_hint') }}</div>
+                        <input v-else type="number" min="0" v-model.number="step.duration_seconds" class="form-control">
                     </div>
                 </div>
                 <div class="form-group">
@@ -141,6 +144,8 @@ export default {
         steps: { type: Array, required: true },
         image_required: { type: Boolean, default: false },
         default_phase: { type: String, default: 'work' },
+        // campus: effort (default_phase) steps are untimed — duration 0, the climber taps Done
+        untimed_work: { type: Boolean, default: false },
         crop_ratio_prop: { type: Object, default: () => ({ width: 16, height: 9 }) },
         keep_gif_animation_prop: { type: Boolean, default: true },
         max_size_mb: { type: Number, default: 1.5 },
@@ -159,7 +164,7 @@ export default {
     },
     computed: {
         total_seconds() {
-            return this.steps.reduce((s, st) => s + (parseInt(st.duration_seconds) || 0), 0)
+            return this.steps.reduce((s, st) => s + (this.is_untimed(st) ? 0 : (parseInt(st.duration_seconds) || 0)), 0)
         },
         with_image_count() {
             return this.steps.filter(s => this.has_image(s)).length
@@ -199,8 +204,14 @@ export default {
             return m ? `${m}m ${s}s` : `${s}s`
         },
 
+        is_untimed(step) {
+            return (this.untimed_work && step.phase === this.default_phase) || !(parseInt(step.duration_seconds) > 0)
+        },
+        on_phase_change(step) {
+            if (this.untimed_work && step.phase === this.default_phase) step.duration_seconds = 0
+        },
         add() {
-            const step = new_step({ phase: this.default_phase })
+            const step = new_step({ phase: this.default_phase, ...(this.untimed_work ? { duration_seconds: 0 } : {}) })
             this.steps.push(step)
             this.open = { ...this.open, [this.uid(step)]: true }
         },

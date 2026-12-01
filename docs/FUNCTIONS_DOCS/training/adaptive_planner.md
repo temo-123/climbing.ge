@@ -111,7 +111,7 @@ Level → params, applied step by step from the authored base (each +1 takes the
 
 Caps: `trainings.progression` (`maxHangTime`, `maxReps`, `maxSets`, `minRestTime`) else hang ≤ base+5 (fingerboard also ≤ 15 s, never below the base), reps ≤ base+4, sets ≤ base+3, rest ≥ 2 s. Floors: reps 1, sets 1, hang 3 s.
 
-**Step-mode trainings** (with `training_steps`): structure untouched; `step_scale = clamp(1 + 0.05·level, 0.75, 1.5)`; hang / work × scale (≥ 3 s), rest / recover × (2 − scale) (≥ 2 s), prepare / stretch unchanged. Legacy params stay at the base.
+**Step-mode trainings** (with `training_steps`): structure untouched; `step_scale = clamp(1 + 0.05·level, 0.75, 1.5)`; hang / work × scale (≥ 3 s), rest / recover × (2 − scale) (≥ 2 s), prepare / stretch unchanged. A 0 s step (untimed, e.g. campus hangs) stays 0. Legacy params stay at the base.
 
 `adjustments` = final params − base, zeros omitted.
 

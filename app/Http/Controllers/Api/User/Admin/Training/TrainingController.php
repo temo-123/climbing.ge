@@ -177,7 +177,7 @@ class TrainingController extends Controller
             'target_muscle' => 'nullable|string|max:160',
             'coach_tip' => 'nullable|string',
             'image_url' => 'nullable|string|max:500',
-            'image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:10240',
+            'image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:30720',
             'product_id' => 'nullable|exists:products,id',
             'hang_time' => 'nullable|integer',
             'rest_time' => 'nullable|integer',
@@ -193,7 +193,10 @@ class TrainingController extends Controller
             'steps.*.label' => 'nullable|string|max:120',
             'steps.*.instructions' => 'nullable|string',
             'steps.*.image_url' => 'nullable|string|max:500',
-            'steps.*.image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:10240',
+            'steps.*.image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:30720',
+            // index of an earlier step in this request whose uploaded image this step reuses
+            // (the form sends a file shared by several steps only once)
+            'steps.*.image_from' => 'nullable|integer|min:0',
             'translations' => 'nullable|array',
             'product_ids' => 'nullable|array',
             'product_ids.*' => 'integer|exists:products,id',
@@ -254,7 +257,7 @@ class TrainingController extends Controller
             'target_muscle' => 'nullable|string|max:160',
             'coach_tip' => 'nullable|string',
             'image_url' => 'nullable|string|max:500',
-            'image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:10240',
+            'image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:30720',
             'product_id' => 'nullable|exists:products,id',
             'hang_time' => 'nullable|integer',
             'rest_time' => 'nullable|integer',
@@ -270,7 +273,10 @@ class TrainingController extends Controller
             'steps.*.label' => 'nullable|string|max:120',
             'steps.*.instructions' => 'nullable|string',
             'steps.*.image_url' => 'nullable|string|max:500',
-            'steps.*.image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:10240',
+            'steps.*.image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:30720',
+            // index of an earlier step in this request whose uploaded image this step reuses
+            // (the form sends a file shared by several steps only once)
+            'steps.*.image_from' => 'nullable|integer|min:0',
             'translations' => 'nullable|array',
             'product_ids' => 'nullable|array',
             'product_ids.*' => 'integer|exists:products,id',
@@ -382,6 +388,7 @@ class TrainingController extends Controller
     protected function syncSteps(Training $training, array $steps, ?Request $request = null): void
     {
         $training->steps()->delete();
+        $uploaded_urls = [];
         foreach (array_values($steps) as $index => $step) {
             $image_url = $step['image_url'] ?? null;
 
@@ -389,7 +396,10 @@ class TrainingController extends Controller
                 $uploaded = ImageControllService::animated_image_upload('/images/training_step_img/', $request, "steps.$index.image", 2);
                 if ($uploaded) {
                     $image_url = url('/images/training_step_img/' . $uploaded);
+                    $uploaded_urls[$index] = $image_url;
                 }
+            } elseif (isset($step['image_from']) && isset($uploaded_urls[(int) $step['image_from']])) {
+                $image_url = $uploaded_urls[(int) $step['image_from']];
             }
 
             $training->steps()->create([

@@ -315,13 +315,18 @@ final class NextSessionPlanner
         return round(max(self::STEP_SCALE_MIN, min(self::STEP_SCALE_MAX, 1 + self::STEP_SCALE_PER_LEVEL * $level)), 2);
     }
 
-    /** Scales step durations: hang/work × scale, rest/recover × (2 − scale); prepare/stretch untouched. */
+    /**
+     * Scales step durations: hang/work × scale, rest/recover × (2 − scale); prepare/stretch untouched.
+     * A 0-second step is untimed (campus hangs: the climber taps Done) and stays 0.
+     */
     public static function scaleSteps(array $steps, float $scale): array
     {
         return array_map(function ($s) use ($scale) {
             $d = (int) ($s['duration_seconds'] ?? $s['durationSeconds'] ?? 0);
             $phase = $s['phase'] ?? '';
-            if (in_array($phase, ['hang', 'work'], true)) {
+            if ($d <= 0) {
+                $d = 0;
+            } elseif (in_array($phase, ['hang', 'work'], true)) {
                 $d = max(self::STEP_WORK_MIN, (int) round($d * $scale));
             } elseif (in_array($phase, ['rest', 'recover'], true)) {
                 $d = max(self::STEP_REST_MIN, (int) round($d * (2 - $scale)));

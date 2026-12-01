@@ -149,11 +149,12 @@
                 </div>
 
                 <div class="row g-2">
-                    <div class="form-group col-md-3">
+                    <!-- campus: hangs are untimed and follow each other with no rest — only the recover between sets is timed -->
+                    <div v-if="!isCampus" class="form-group col-md-3">
                         <label>{{ $t('admin.training.work_time_label_' + workPhase) }}</label>
                         <input type="number" min="0" v-model.number="form.hang_time" class="form-control">
                     </div>
-                    <div class="form-group col-md-3">
+                    <div v-if="!isCampus" class="form-group col-md-3">
                         <label>{{ $t('admin.training.rest_time_label') }}</label>
                         <input type="number" min="0" v-model.number="form.rest_time" class="form-control">
                     </div>
@@ -187,13 +188,13 @@
             <!-- Tab 2: Steps -->
             <div class="col-md-12" v-show="tab_num == 2">
                 <div class="alert alert-info">
-                    <p class="mb-2">{{ $t('admin.training.generate_steps_hint', { sets: form.sets, reps: form.reps, total: form.sets * form.reps, phase: $t('admin.training.phase_' + workPhase) }) }}</p>
+                    <p class="mb-2">{{ $t(isCampus ? 'admin.training.generate_steps_hint_campus' : 'admin.training.generate_steps_hint', { sets: form.sets, reps: form.reps, total: form.sets * form.reps, phase: $t('admin.training.phase_' + workPhase) }) }}</p>
                     <button type="button" class="btn btn-outline-primary btn-sm" @click="generateStepsFromFormula()">{{ $t('admin.training.generate_steps_btn') }}</button>
                 </div>
 
                 <p v-if="form.steps.length == 0" class="text-muted">{{ $t('admin.training.no_steps_hint') }}</p>
 
-                <training_steps_editor :steps="form.steps" :image_required="trainingMode === 'shop_product'" :default_phase="workPhase" />
+                <training_steps_editor :steps="form.steps" :image_required="trainingMode === 'shop_product'" :default_phase="workPhase" :untimed_work="isCampus" />
             </div>
 
             <!-- Tab 3: Georgian translation -->
@@ -320,6 +321,10 @@ export default {
         workPhase() {
             return work_phase_for(this.form.type);
         },
+        // campus board: untimed hangs (0 s = tap Done) back to back, timed recover only between sets
+        isCampus() {
+            return this.form.type === 'campus';
+        },
     },
     watch: {
         'form.type'(type, old) {
@@ -371,11 +376,12 @@ export default {
                     steps.push(new_step({
                         phase: work,
                         label: this.$t('admin.training.generated_work_label', { set: s, rep: r, phase: work_name }),
-                        duration_seconds: this.form.hang_time,
+                        duration_seconds: this.isCampus ? 0 : this.form.hang_time,
                     }));
                     // Rest only between reps of a set — the last rep goes straight
                     // into the recovery (or ends the workout), no rest around it.
-                    if (r < reps) {
+                    // Campus: no rest between hangs.
+                    if (r < reps && !this.isCampus) {
                         steps.push(new_step({
                             phase: 'rest',
                             label: this.$t('admin.training.generated_rest_label', { set: s }),
@@ -456,13 +462,20 @@ export default {
             if (i !== -1) this.selectedProducts.splice(i, 1);
         },
         buildStepsFormData(formData) {
+            // a file shared by several steps ("use for all Hang steps") is sent once;
+            // the other steps point at it with image_from (big GIFs would blow post_max_size)
+            const sent = new Map();
             this.form.steps.forEach((step, i) => {
                 formData.append(`steps[${i}][phase]`, step.phase);
                 if (step.label) formData.append(`steps[${i}][label]`, step.label);
-                formData.append(`steps[${i}][duration_seconds]`, step.duration_seconds);
+                // campus hangs are untimed — always 0, even if an old value is still in the field
+                formData.append(`steps[${i}][duration_seconds]`, this.isCampus && step.phase === this.workPhase ? 0 : step.duration_seconds);
                 if (step.instructions) formData.append(`steps[${i}][instructions]`, step.instructions);
-                if (step._imageFile) {
+                if (step._imageFile && sent.has(step._imageFile)) {
+                    formData.append(`steps[${i}][image_from]`, sent.get(step._imageFile));
+                } else if (step._imageFile) {
                     formData.append(`steps[${i}][image]`, step._imageFile);
+                    sent.set(step._imageFile, i);
                 } else if (step.image_url) {
                     formData.append(`steps[${i}][image_url]`, step.image_url);
                 }
@@ -478,8 +491,8 @@ export default {
             if (this.form.coach_tip) formData.append('coach_tip', this.form.coach_tip);
             if (this.mainImageFile) formData.append('image', this.mainImageFile);
             if (this.form.product_id) formData.append('product_id', this.form.product_id);
-            formData.append('hang_time', this.form.hang_time);
-            formData.append('rest_time', this.form.rest_time);
+            formData.append('hang_time', this.isCampus ? 0 : this.form.hang_time);
+            formData.append('rest_time', this.isCampus ? 0 : this.form.rest_time);
             formData.append('reps', this.form.reps);
             formData.append('sets', this.form.sets);
             formData.append('recover_time', this.form.recover_time);

@@ -108,6 +108,7 @@ class TrainingAdminFormsTest extends TestCase
     private function gifUpload(string $name, int $frames): UploadedFile
     {
         $path = tempnam(sys_get_temp_dir(), 'gif_');
+        $this->beforeApplicationDestroyed(fn() => @unlink($path));
         file_put_contents($path, $this->gifBytes($frames));
         return new UploadedFile($path, $name, 'image/gif', null, true);
     }
@@ -143,6 +144,46 @@ class TrainingAdminFormsTest extends TestCase
         $res2 = $this->post('/api/set_training/update_training/' . $res->json('id'), $upd, ['Accept' => 'application/json'])->assertOk();
         $this->assertStringEndsWith('.gif', $res2->json('image_url'));
         $this->assertSame($step, $res2->json('steps.0.image_url'));
+    }
+
+    private function bigGifUpload(string $name, int $megabytes): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'gif_');
+        $this->beforeApplicationDestroyed(fn() => @unlink($path));
+        // bytes after the trailer are ignored by decoders — a valid animated GIF of the wanted size
+        file_put_contents($path, $this->gifBytes(2) . str_repeat("\0", $megabytes * 1024 * 1024));
+        return new UploadedFile($path, $name, 'image/gif', null, true);
+    }
+
+    public function test_step_gif_over_10mb_is_accepted_and_over_30mb_rejected(): void
+    {
+        Sanctum::actingAs($this->admin());
+
+        $body = $this->formBody();
+        $body['steps'][0]['image'] = $this->bigGifUpload('big.gif', 12);
+        $res = $this->post('/api/set_training/create_training', $body, ['Accept' => 'application/json'])->assertCreated();
+        $this->assertStringEndsWith('.gif', $res->json('steps.0.image_url'));
+
+        $body = $this->formBody();
+        $body['steps'][0]['image'] = $this->bigGifUpload('huge.gif', 31);
+        $this->post('/api/set_training/create_training', $body, ['Accept' => 'application/json'])
+            ->assertStatus(422)->assertJsonValidationErrors('steps.0.image');
+    }
+
+    public function test_one_file_shared_by_several_steps_is_sent_and_stored_once(): void
+    {
+        Sanctum::actingAs($this->admin());
+        $body = $this->formBody(['steps' => [
+            ['phase' => 'hang', 'duration_seconds' => 7, 'image' => $this->gifUpload('hang.gif', 2)],
+            ['phase' => 'rest', 'duration_seconds' => 3, 'image' => UploadedFile::fake()->image('r.png', 320, 180)],
+            ['phase' => 'hang', 'duration_seconds' => 7, 'image_from' => 0],
+            ['phase' => 'rest', 'duration_seconds' => 3, 'image_from' => 5],   // unknown index → no image
+        ]]);
+        $res = $this->post('/api/set_training/create_training', $body, ['Accept' => 'application/json'])->assertCreated();
+
+        $this->assertStringEndsWith('.gif', $res->json('steps.0.image_url'));
+        $this->assertSame($res->json('steps.0.image_url'), $res->json('steps.2.image_url'));
+        $this->assertNull($res->json('steps.3.image_url'));
     }
 
     public function test_static_gif_is_still_converted_to_webp(): void

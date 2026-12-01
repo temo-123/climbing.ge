@@ -163,6 +163,17 @@ class NextSessionPlannerTest extends TestCase
         $this->assertSame([10, 8, 3, 108, 30], array_column($steps, 'duration_seconds'), 'hang 7×1.1→8, rest 3×0.9→3 (min 2), recover 120×0.9');
     }
 
+    public function test_untimed_campus_hangs_stay_untimed_when_scaled(): void
+    {
+        $steps = P::scaleSteps([
+            ['phase' => 'hang', 'duration_seconds' => 0],
+            ['phase' => 'hang', 'duration_seconds' => 0],
+            ['phase' => 'recover', 'duration_seconds' => 180],
+            ['phase' => 'hang', 'duration_seconds' => 0],
+        ], 0.75);
+        $this->assertSame([0, 0, 225, 0], array_column($steps, 'duration_seconds'), '0 s hangs are not raised to STEP_WORK_MIN');
+    }
+
     // ───────── §4.3 readiness ─────────
 
     public function test_readiness_drops_on_load_spike(): void
