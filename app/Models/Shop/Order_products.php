@@ -16,6 +16,7 @@ class Order_products extends Model
         'total_price',
         'list_price',
         'item_discount',
+        'sale_campaign_id',
         'stock_warehouse_id',
         'combination_id',
         'combination_options',

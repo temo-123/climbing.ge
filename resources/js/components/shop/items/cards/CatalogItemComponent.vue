@@ -46,6 +46,10 @@
 
                 <div class="cg-pc__badges">
                     <span v-if="hasDiscount" class="cg-pc__badge is-sale">-{{ maxDiscount }}%</span>
+                    <!-- big sale name (docs/FUNCTIONS_DOCS/shop/sale_campaigns.md) -->
+                    <span v-if="saleCampaign" class="cg-pc__badge is-campaign" :style="saleCampaign.color ? { background: saleCampaign.color } : null" :title="saleCampaign.title">
+                        <i class="fa fa-bolt" aria-hidden="true"></i> {{ saleCampaign.title }}
+                    </span>
                     <span v-if="g && g.new_flag" class="cg-pc__badge is-new">{{ $t('shop.product.new') }}</span>
                     <span v-if="g && g.sale_type === 'outlet'" class="cg-pc__badge is-outlet">{{ $t('shop.product_card.outlet') }}</span>
                 </div>
@@ -114,6 +118,7 @@
             isOutOfStock() { return this.product_data.out_of_stock === true; },
             hasDiscount() { return !!this.product_data.has_discount; },
             maxDiscount() { return this.product_data.max_discount || 0; },
+            saleCampaign() { return this.product_data.sale_campaign || null; },
             isRange() {
                 const d = this.product_data;
                 return this.hasDiscount ? d.new_min_price != d.new_max_price : d.min_price != d.max_price;
@@ -192,6 +197,7 @@
     .cg-pc__badge.is-sale { background: var(--cg-rope, #e0632a); color: #fff; }
     .cg-pc__badge.is-new { background: var(--cg-hold); color: var(--cg-ink); }
     .cg-pc__badge.is-outlet { background: var(--cg-ink); color: #fff; }
+    .cg-pc__badge.is-campaign { background: var(--cg-accent); color: #fff; font-weight: 700; max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .cg-pc__fav { position: absolute; top: .6rem; right: .6rem; z-index: 2; }
     .cg-pc__out { position: absolute; left: 0; right: 0; top: 50%; z-index: 2; transform: translateY(-50%); padding: .4rem; background: rgba(21, 33, 43, .78); color: #fff; font-weight: 800; text-align: center; font-size: .85rem; letter-spacing: .04em; text-transform: uppercase; }
     /* quick view: slides up on hover (desktop), a round icon on touch screens */

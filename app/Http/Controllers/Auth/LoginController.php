@@ -116,7 +116,13 @@ class LoginController extends Controller
         ];
 
         try {
-            if (auth()->attempt($credentials, $request->remember)) {
+            // Always "remember" the shared web session. Every subdomain's Bearer token lives
+            // for days (localStorage), but the session cookie that lets shop / guide / blog …
+            // recover their own token (GET /api/token) died after SESSION_LIFETIME (120 min)
+            // when "remember me" was off — the login modal always sent false. Result: logged in
+            // on user.climbing.ge, logged out everywhere else. The remember cookie shares the
+            // session domain; logout clears it. Social login already does login($user, true).
+            if (auth()->attempt($credentials, true)) {
                 $user = auth()->user();
 
                 if ($user->isBanned()) {

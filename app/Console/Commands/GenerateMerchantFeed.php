@@ -54,9 +54,7 @@ class GenerateMerchantFeed extends Command
                     return;
                 }
 
-                $finalPrice = $option->discount > 0
-                    ? round($option->price - ($option->discount * $option->price / 100), 2)
-                    : (float) $option->price;
+                $finalPrice = ProductService::option_sale_price($option);   // own discount or a running big sale
                 $currency = match ($option->currency) {
                     '₾', 'GEL' => 'GEL',
                     '$', 'USD' => 'USD',

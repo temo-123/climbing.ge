@@ -11,6 +11,7 @@ protected function schedule(Schedule $schedule)
     $schedule->command('app:generate-sitemap')->daily();
     $schedule->command('app:generate-merchant-feed')->daily();
     $schedule->command('app:send-back-in-stock')->hourly();      // shop back-in-stock emails
+    $schedule->command('app:announce-sale-campaigns')->hourly(); // big sales: "sale is coming" mail
 }
 ```
 
@@ -20,6 +21,7 @@ protected function schedule(Schedule $schedule)
 
 - **`app:send-seasonal-campaigns`** (`app/Console/Commands/SendSeasonalCampaigns.php`, **daily at 10:30**) — [seasonal campaigns](FUNCTIONS_DOCS/user/seasonal_campaigns.md): mails due users content picked for the season. Queues `SeasonalCampaignMessage`, so it needs the queue worker.
 
+- **`app:announce-sale-campaigns`** (`app/Console/Commands/AnnounceSaleCampaigns.php`, **hourly**) — [big sales](FUNCTIONS_DOCS/shop/sale_campaigns.md#sale-is-coming-e-mail): mails subscribers once about a published sale that starts within 7 days. Queues `SaleCampaignMessage`, so it needs the queue worker. `--dry` counts only.
 - **`app:send-back-in-stock`** (`app/Console/Commands/SendBackInStockNotifications.php`, **hourly**) — emails users whose "notify me when back in stock" product option has stock again (see [SHOP.md](SHOP.md#productpagevue--product-detail)). Queues `UserNotifications` jobs, so it also needs the queue worker. Not part of `npm run build`.
 
 All three are also chained onto the end of `npm run build` (see `package.json`'s `build` script) — the schedule keeps them fresh day-to-day between deploys, the build step means a deploy doesn't have to wait for the next midnight run to reflect what just shipped.
@@ -41,6 +43,8 @@ That's it — no supervisor program, no separate service, unlike the queue worke
 ```
 
 ## Verifying it's actually working
+
+**Easiest:** the **Supervisor test** button on the admin Mail page ([FUNCTIONS_DOCS/user/mail_queue_test.md](FUNCTIONS_DOCS/user/mail_queue_test.md)). The schedule has a `scheduler-heartbeat` entry that touches `storage/framework/schedule-heartbeat` every minute, so the page can tell exactly when cron last ran `schedule:run`.
 
 ```bash
 crontab -l                                  # confirm the line is present

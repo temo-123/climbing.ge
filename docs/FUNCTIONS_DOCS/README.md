@@ -28,6 +28,7 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Admin user-info modal (read-only, all related data) | [user/admin_user_info.md](user/admin_user_info.md) |
 | Users dashboard (Users list → Dashboard tab): sign-ups, activity, profiles, roles, ages, sign-in, newest | [user/users_dashboard.md](user/users_dashboard.md) |
 | Option combinations sold as variants: listed even without own options, "c<id>" in cart / checkout, own price, stock = scarcest component, order lines + stock release | [shop/option_combinations.md](shop/option_combinations.md) |
+| Big sales: date-ranged sale campaigns with discount groups (all / category / subcategory / brand / products / options), shop banner + countdown, sale page filter, checkout pricing, "sale is coming" mail, admin tab + editor with price preview; richer product quick view | [shop/sale_campaigns.md](shop/sale_campaigns.md) |
 | Donation products: made-to-order stock & delivery, donation details form after checkout, admin Donations tab + order details table | [shop/donation_products.md](shop/donation_products.md) |
 | Product reviews: rating summary, star breakdown, write-review modal | [shop/product_reviews.md](shop/product_reviews.md) |
 | Shop header Products mega menu: full-width panel with every category + subcategory, counts, cover photos, category search; accordion on phones | [shop/products_mega_menu.md](shop/products_mega_menu.md) |
@@ -54,5 +55,6 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Content reports (App Store 1.2): public report endpoint (guests too), moderator mail, admin page Content reports — hide / delete, ban, dismiss | [user/content_reports.md](user/content_reports.md) |
 | Turn off all notification emails: one switch + one-click unsubscribe link in every notification mail, enforced at send time | [user/notification_mute.md](user/notification_mute.md) |
 | Send mail notification (admin, Users → Notifications tab): category → item → new/update → recipient preview → send; separate "important announcement" mode to all users | [user/send_mail_notification.md](user/send_mail_notification.md) |
+| Mail queue / supervisor test (Mail page button, read-only, sends nothing): supervisor, worker, queue, SMTP login, scheduler heartbeat, every automatic notification service with a dry "would send now" count, every email class | [user/mail_queue_test.md](user/mail_queue_test.md) |
 | Seasonal campaigns: content picked for the time of year (ice in winter, shady sectors in summer, win-back), daily job, admin dashboard with year timeline | [user/seasonal_campaigns.md](user/seasonal_campaigns.md) |
 | SEO: URLs, 404s, canonicals, renamed slugs (301) | [global/seo_crawler_html.md](global/seo_crawler_html.md) |

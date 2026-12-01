@@ -193,6 +193,7 @@ class OrderPlacementService
                     $lines[$i]['item_price']    = $price;
                     $lines[$i]['list_price']    = round((float) $combo->price, 2);
                     $lines[$i]['item_discount'] = ProductService::option_discount_percent($combo);
+                    $lines[$i]['sale_campaign_id'] = ProductService::option_sale_campaign_id($combo);   // big sale that priced it
                     $lines[$i]['total_price']   = round($price * $line['quantity'], 2);
                     $subtotal += $lines[$i]['total_price'];
                     continue;
@@ -212,6 +213,7 @@ class OrderPlacementService
                 $lines[$i]['item_price']    = $price;
                 $lines[$i]['list_price']    = round((float) $option->price, 2);
                 $lines[$i]['item_discount'] = ProductService::option_discount_percent($option);
+                $lines[$i]['sale_campaign_id'] = ProductService::option_sale_campaign_id($option);
                 $lines[$i]['total_price']   = round($price * $line['quantity'], 2);
                 $subtotal += $lines[$i]['total_price'];
             }
@@ -309,6 +311,7 @@ class OrderPlacementService
                     'item_price'         => $line['item_price'],
                     'list_price'         => $line['list_price'],
                     'item_discount'      => $line['item_discount'],
+                    'sale_campaign_id'   => $line['sale_campaign_id'] ?? null,
                     'total_price'        => $line['total_price'],
                     'stock_warehouse_id' => $line['stock_warehouse_id'],
                 ]);
@@ -434,6 +437,7 @@ class OrderPlacementService
                     'unit_price'     => $price,
                     'list_price'     => round((float) $combo->price, 2),
                     'item_discount'  => ProductService::option_discount_percent($combo),
+                    'sale_campaign'  => SaleCampaignService::public_info(ProductService::option_sale_campaign_id($combo), $locale),
                     'line_total'     => $total,
                     'made_to_order'  => $made,
                     'is_donation'    => optional($product)->sale_type === 'donation',
@@ -474,6 +478,7 @@ class OrderPlacementService
                 'unit_price'     => $price,
                 'list_price'     => round((float) $option->price, 2),
                 'item_discount'  => ProductService::option_discount_percent($option),
+                'sale_campaign'  => SaleCampaignService::public_info(ProductService::option_sale_campaign_id($option), $locale),
                 'line_total'     => $total,
                 'made_to_order'  => $made,
                 'is_donation'    => optional($product)->sale_type === 'donation',   // checkout shows the donation sign

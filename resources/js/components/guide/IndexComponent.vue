@@ -34,6 +34,7 @@
 
     import { isRouteLoading } from '../../store/routeLoader'
     import { useAuthStore } from "../../store/auth.js";
+    import { recover_shared_token, watch_shared_login } from "../../services/authUser.js";
     export default {
         data: function () {
             return {
@@ -62,21 +63,11 @@
             // across every subdomain. Recover a Bearer token off that shared
             // cookie before concluding no one's logged in (same fix as
             // shop/MainWrapper.vue and the user subdomain's router guard in app.js).
-            let token = localStorage.getItem('auth_token') || localStorage.getItem('x_xsrf_token');
-
-            if (!token) {
-                try {
-                    const raw = await axios.get('token', { _tokenRecovery: true });
-                    token = String(raw.data).trim();
-                    if (token) localStorage.setItem('auth_token', token);
-                } catch {
-                    // No valid session cookie either — a genuinely anonymous visitor.
-                }
-            }
-
-            if (token) {
-                useAuthStore().fetchUser();
-            }
+            // own token, or one recovered from the shared session cookie (services/authUser.js);
+            // also re-checked when the tab comes back (logged in on another subdomain meanwhile)
+            const token = await recover_shared_token();
+            if (token) useAuthStore().fetchUser();
+            watch_shared_login(() => useAuthStore().fetchUser());
         },
 
         methods: {

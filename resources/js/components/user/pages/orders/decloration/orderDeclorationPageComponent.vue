@@ -86,6 +86,7 @@
                                     <s v-if="l.item_discount > 0" class="me-1">{{ money(l.list_price) }}</s>
                                     {{ money(l.unit_price) }} × {{ l.quantity }}
                                     <span v-if="l.item_discount > 0" class="badge text-bg-danger ms-1">−{{ +l.item_discount }}%</span>
+                                    <span v-if="l.sale_campaign" class="badge ms-1 cg-sale-chip" :style="l.sale_campaign.color ? { background: l.sale_campaign.color } : null"><i class="fa fa-bolt" aria-hidden="true"></i> {{ l.sale_campaign.title }}</span>
                                 </div>
                                 <div v-if="l.made_to_order && l.available === null" class="small text-info">
                                     <i class="fa fa-wrench" aria-hidden="true"></i> {{ $t('user.co.made_to_order') }}

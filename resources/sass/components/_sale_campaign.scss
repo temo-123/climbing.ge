@@ -1,0 +1,12 @@
+// Big sales (docs/FUNCTIONS_DOCS/shop/sale_campaigns.md): the small "⚡ Sale name" chip
+// on cart / checkout lines. The inline style sets the sale's own colour when it has one.
+.cg-sale-chip {
+    background: var(--cg-accent);
+    color: #fff;
+    font-weight: 600;
+    max-width: 14rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+}

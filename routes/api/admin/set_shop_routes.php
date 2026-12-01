@@ -127,6 +127,21 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
             Route::post('/bulk_delete', 'bulk_delete');
         });
 
+        // big sales — docs/FUNCTIONS_DOCS/shop/sale_campaigns.md
+        Route::controller(SaleCampaignController::class)->prefix('set_sale_campaign')->group( function() {
+            Route::get('/list', 'list');
+            Route::get('/get/{id}', 'get');
+            Route::get('/picker_data', 'picker_data');
+            Route::post('/preview', 'preview');
+            Route::post('/store', 'store');
+            Route::post('/update/{id}', 'update');
+            Route::post('/toggle/{id}', 'toggle');
+            Route::delete('/delete/{id}', 'delete');
+            Route::post('/bulk_delete', 'bulk_delete');
+            Route::post('/send_test/{id}', 'send_test')->middleware('throttle:10,1');
+            Route::post('/announce/{id}', 'announce')->middleware('throttle:10,1');
+        });
+
         Route::controller(SaleCodeController::class)->prefix('set_sale_code')->group( function() {
             // Route::get('/get_all_sale_code', 'get_all_sale_code');
             Route::post('/add_sale_code', 'add_sale_code');

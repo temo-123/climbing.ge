@@ -9,6 +9,7 @@ use Validator;
 use Auth;
 
 use App\Services\ProductService;
+use App\Services\SaleCampaignService;
 use App\Services\URLTitleService;
 
 use App\Models\Shop\Product;
@@ -169,16 +170,33 @@ class ProductController extends Controller
     }
     public function get_local_saled_products(Request $request)
     {
-        // Get products that have at least one option with a discount, and are published
-        $global_products = Product::where('published', '=', 1)
-            ->withoutDonations()
-            ->where(fn ($q) => $q
+        // Products with an own option / combination discount, plus everything a running
+        // big sale covers (SaleCampaignService). ?campaign=ID → only that sale's products.
+        $campaign_id = (int) $request->query('campaign', 0) ?: null;
+        $candidates  = SaleCampaignService::candidate_product_ids($campaign_id);   // null = all products
+
+        $query = Product::where('published', '=', 1)->withoutDonations()->latest('id');
+        if ($campaign_id) {
+            if ($candidates !== null) $query->whereIn('id', $candidates ?: [0]);
+        } elseif ($candidates !== null) {
+            $query->where(fn ($q) => $q
                 ->whereHas('product_options', fn ($o) => $o->where('discount', '>', 0))
-                ->orWhereHas('combinations', fn ($c) => $c->where('discount', '>', 0)))   // discounted combinations too
-            ->latest('id')
-            ->get();
-        
-        return ProductService::get_locale_product_use_locale($global_products, $request->lang);
+                ->orWhereHas('combinations', fn ($c) => $c->where('discount', '>', 0))   // discounted combinations too
+                ->orWhereIn('id', $candidates ?: [0]));
+        }
+
+        $rows = ProductService::get_locale_product_use_locale($query->get(), $request->lang);
+
+        // exact check per variant (0 % groups, own discount bigger, other sale …)
+        return array_values(array_filter($rows, function ($row) use ($campaign_id) {
+            if (empty($row['has_discount'])) return false;
+            if (!$campaign_id) return true;
+            foreach ($row['product_option'] as $entry) {
+                $camp = is_array($entry['option']) ? ($entry['option']['sale_campaign'] ?? null) : $entry['option']->getAttribute('sale_campaign');
+                if ($camp && (int) $camp['id'] === $campaign_id) return true;
+            }
+            return false;
+        }));
     }
 
     public function get_local_product_in_page(Request $request)
@@ -230,8 +248,28 @@ class ProductController extends Controller
 
     public function get_quick_product(Request $request)
     {
+        // no published filter: the admin quick view (ProductAdminQuickViewModal) uses it for drafts too
         $global_product = Product::where('id', '=', $request->product_id)->get();
-        return ProductService::get_locale_product_use_locale($global_product, $request->lang);
+        $rows = ProductService::get_locale_product_use_locale($global_product, $request->lang);
+
+        // extra facts for the quick view: brand, category, rating
+        $loc = $request->lang === 'ka' ? 'ka' : 'us';
+        foreach ($rows as &$row) {
+            $g = $row['global_product'];
+            $brand = $g->brand;
+            $row['brand'] = $brand ? (optional($brand->{$loc . '_brand'})->title ?: optional($brand->us_brand)->title) : null;
+            $sub = $g->product_subcategory;
+            $cat = $sub ? $sub->category : null;
+            $row['category'] = [
+                'category'    => $cat ? ['id' => $cat->id, 'name' => $cat->{$loc . '_name'} ?: $cat->us_name] : null,
+                'subcategory' => $sub ? ['id' => $sub->id, 'name' => $sub->{$loc . '_name'} ?: $sub->us_name] : null,
+            ];
+            $row['reviews'] = $row['reviews'] ?? \App\Services\ReitingService::colculate_stars($g->feedbacks->where('published', 1));
+            // keep the payload small: relations loaded above aren't needed in the JSON
+            $g->unsetRelation('brand')->unsetRelation('product_subcategory')->unsetRelation('feedbacks');
+        }
+        unset($row);
+        return $rows;
     }
 
     public function get_similar_product(Request $request)

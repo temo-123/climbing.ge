@@ -35,6 +35,11 @@
 
                         @show_product_quick_view="show_product_quick_view"
 
+                        @show_sale_campaign_add_modal="show_sale_campaign_add_modal"
+                        @show_sale_campaign_edit_modal="show_sale_campaign_edit_modal"
+                        @toggle_sale_campaign="toggle_sale_campaign"
+                        @del_sale_campaign="del_sale_campaign"
+
                         @delete_selected="delete_selected"
                         @publish_selected="publish_selected"
                         @unpublish_selected="unpublish_selected"
@@ -50,6 +55,7 @@
 
         <change_user_modal ref="userRelationModal" @update="get_products_data" />
         <productAdminQuickViewModal ref="productAdminQuickViewModal" />
+        <saleCampaignFormModal ref="saleCampaignFormModal" @saved="get_products_data" />
     </div>
 </template>
 
@@ -66,6 +72,7 @@
 
     import change_user_modal from '../../items/modal/tab_modals/ChangeUserModalComponent.vue'
     import productAdminQuickViewModal from '../../items/modal/ProductAdminQuickViewModal.vue'
+    import saleCampaignFormModal from '../../items/modal/sale_campaign/SaleCampaignFormModal.vue'
     export default {
         components: {
             tabsComponent ,
@@ -79,6 +86,7 @@
 
             change_user_modal,
             productAdminQuickViewModal,
+            saleCampaignFormModal,
         },
         
         data() {
@@ -116,6 +124,7 @@
                 this.buildCategoriesTab();
                 this.buildBrandsTab();
                 this.get_sale_codes_data();
+                this.get_sale_campaigns_data();
             }).catch(error => {
                 console.log('Error loading data:', error);
             });
@@ -441,6 +450,98 @@
 
             },
 
+            // Big sales (tab 5) — docs/FUNCTIONS_DOCS/shop/sale_campaigns.md
+            get_sale_campaigns_data() {
+                if (!this.$can('show', 'sale_campaign')) return;
+                axios
+                .get('/set_product/set_sale_campaign/list')
+                .then(response => {
+                    const status_icon = { running: '🟢', scheduled: '🕒', ended: '⚪', draft: '📝' };
+                    const rows = response.data.map(c => ({
+                        ...c,
+                        status_label: (status_icon[c.status] || '') + ' ' + this.$t('admin.sale_campaign.status.' + c.status),
+                        discount_label: this.$t('admin.sale_campaign.up_to', { pct: c.max_discount }),
+                        groups_label: this.$t('admin.sale_campaign.groups_n', { count: c.groups_count }, c.groups_count),
+                        mail_label: c.announced_at
+                            ? '✉️ ' + (c.announced_count || 0)
+                            : (c.notify_subscribers ? this.$t('admin.sale_campaign.mail_planned') : '—'),
+                        revenue_label: c.orders ? `${c.orders} / ${c.items_sold} / ${c.revenue} ₾` : '—',
+                        _row_class: c.status === 'running' ? 'table-success' : '',
+                    }));
+                    this.data_for_tab = this.data_for_tab.filter(t => t.id !== 5);
+                    this.data_for_tab.push({
+                        'id': 5,
+                        'table_name': this.$t('admin.sale_campaign.table'),
+                        'add_action': {
+                            'action': 'fun',
+                            'link': 'show_sale_campaign_add_modal',
+                            'class': 'btn btn-primary',
+                            'btn_title': this.$t('admin.sale_campaign.add_btn'),
+                        },
+                        'tab_data': {
+                            'data': rows,
+                            'tab': {
+                                'head': [
+                                    this.$t('common.id'),
+                                    this.$t('common.title'),
+                                    this.$t('admin.sale_campaign.col_status'),
+                                    this.$t('admin.sale_campaign.col_period'),
+                                    this.$t('admin.sale_campaign.col_discount'),
+                                    this.$t('admin.sale_campaign.col_groups'),
+                                    this.$t('admin.sale_campaign.col_banner'),
+                                    this.$t('admin.sale_campaign.col_mail'),
+                                    this.$t('admin.sale_campaign.col_sales'),
+                                    this.$t('admin.common.public'),
+                                    this.$t('common.edit'),
+                                    this.$t('common.delete'),
+                                ],
+                                'body': [
+                                    ['data', ['id']],
+                                    ['data', ['us_title']],
+                                    ['data', ['status_label']],
+                                    ['data', ['period']],
+                                    ['data', ['discount_label']],
+                                    ['data', ['groups_label']],
+                                    ['data', ['show_banner'], 'bool'],
+                                    ['data', ['mail_label']],
+                                    ['data', ['revenue_label']],
+                                    ['action_fun_id', 'toggle_sale_campaign', 'btn btn-outline-secondary', '<i class="fa fa-power-off" aria-hidden="true"></i>'],
+                                    ['action_fun_id', 'show_sale_campaign_edit_modal', 'btn btn-primary', '<i aria-hidden="true" class="fa fa-pencil"></i>'],
+                                    ['action_fun_id', 'del_sale_campaign', 'btn btn-danger', '<i aria-hidden="true" class="fa fa-trash"></i>'],
+                                ],
+                                'perm': [
+                                    ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'],
+                                    ['sale_campaign', 'edit'],
+                                    ['sale_campaign', 'edit'],
+                                    ['sale_campaign', 'del'],
+                                ]
+                            }
+                        },
+                    });
+                })
+                .catch(error => console.log(error));
+            },
+            show_sale_campaign_add_modal() {
+                this.$refs.saleCampaignFormModal.open();
+            },
+            show_sale_campaign_edit_modal(id) {
+                this.$refs.saleCampaignFormModal.open(id);
+            },
+            toggle_sale_campaign(id) {
+                axios
+                .post('/set_product/set_sale_campaign/toggle/' + id)
+                .then(() => this.get_sale_campaigns_data())
+                .catch(error => console.log(error));
+            },
+            del_sale_campaign(id) {
+                if (confirm(this.$t('admin.sale_campaign.confirm_delete'))) {
+                    axios
+                    .post('/set_product/set_sale_campaign/delete/' + id, { _method: 'DELETE' })
+                    .then(() => this.get_sale_campaigns_data())
+                    .catch(error => console.log(error));
+                }
+            },
+
             del_sale_code(id){
                 if(confirm(this.$t('admin.common.confirm_delete'))){
                     axios
@@ -524,13 +625,14 @@
                     this.buildCategoriesTab();
                     this.buildBrandsTab();
                     this.get_sale_codes_data();
+                    this.get_sale_campaigns_data();
                 }).catch(error => {
                     console.log('Error reloading data:', error);
                 });
             },
 
             delete_selected(ids) {
-                // Tab 1 = products, tab 2 = categories, tab 3 = brands, tab 4 = sale codes —
+                // Tab 1 = products, tab 2 = categories, tab 3 = brands, tab 4 = sale codes, tab 5 = big sales —
                 // each has its own delete endpoint, so disambiguate via the active tab.
                 const activeTab = this.$refs.tabsComponent ? this.$refs.tabsComponent.tab_num : null;
                 let url = '/set_product/bulk_delete';
@@ -540,6 +642,8 @@
                     url = '/set_product/set_brand/bulk_delete';
                 } else if (activeTab === 4) {
                     url = '/set_product/set_sale_code/bulk_delete';
+                } else if (activeTab === 5) {
+                    url = '/set_product/set_sale_campaign/bulk_delete';
                 }
 
                 axios

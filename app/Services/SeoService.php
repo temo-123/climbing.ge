@@ -547,9 +547,7 @@ class SeoService
         if ($option && $option->price) {
             // `discount` is a percentage (0-100), not an absolute price —
             // see ProductPage.vue's colculate_discount_actyve_price().
-            $finalPrice = $option->discount > 0
-                ? round($option->price - ($option->discount * $option->price / 100), 2)
-                : (float) $option->price;
+            $finalPrice = ProductService::option_sale_price($option);   // own discount or a running big sale
 
             $inStock = ProductService::get_option_stock_quantity($option) > 0;
             // Made-to-order and custom-production products are still

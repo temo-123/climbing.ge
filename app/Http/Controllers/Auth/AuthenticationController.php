@@ -41,6 +41,28 @@ class AuthenticationController extends Controller
         return response()->json(['message' => 'Logged out']);
     }
 
+    /**
+     * Self-healing cross-subdomain login. A request authenticated by a Bearer token
+     * from one of our sites (stateful origin → has a session) whose shared web session
+     * has expired or never existed (logins before this fix, old "remember me = off"
+     * sessions) logs the web guard in again, with the remember cookie. Every site calls
+     * auth_user on load, so opening any page where you're logged in makes the other
+     * subdomains recognise you again via GET /api/token. Tokens are deleted on logout,
+     * so a logged-out browser can't bring the session back.
+     */
+    private static function heal_shared_session(Request $request, $user): void
+    {
+        try {
+            $token = $user->currentAccessToken();
+            if (!$request->hasSession() || !($token instanceof \Laravel\Sanctum\PersonalAccessToken)) return;
+            $web = \Illuminate\Support\Facades\Auth::guard('web');
+            if ($web->check() && (int) $web->id() === (int) $user->id) return;
+            $web->login($user, true);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
     public function user(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -53,6 +75,9 @@ class AuthenticationController extends Controller
         }
 
         // Check if user is banned
+        if (!$user->isBanned()) {
+            self::heal_shared_session($request, $user);
+        }
         if ($user->isBanned()) {
             return response()->json([
                 'alert' => [

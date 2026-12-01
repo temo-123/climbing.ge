@@ -30,10 +30,25 @@ class ProductService extends LocaleContentService
         return round($price - $price * self::option_discount_percent($option) / 100, 2);
     }
 
-    /** The option's own sale discount, clamped to 0–100. */
+    /**
+     * The discount the customer gets on this option / combination, 0–100: its own
+     * discount, or a running big sale's discount when that is bigger (they never stack).
+     * Big sales: SaleCampaignService, docs/FUNCTIONS_DOCS/shop/sale_campaigns.md
+     */
     public static function option_discount_percent($option): float
     {
-        return $option ? max(0.0, min(100.0, (float) ($option->discount ?? 0))) : 0.0;
+        if (!$option) return 0.0;
+        $own = SaleCampaignService::own_discount($option);
+        $camp = SaleCampaignService::campaign_for_variant($option);
+        return $camp ? max($own, (float) $camp['percent']) : $own;
+    }
+
+    /** id of the big sale that sets this variant's price right now (null = own discount / none) */
+    public static function option_sale_campaign_id($option): ?int
+    {
+        if (!$option) return null;
+        $camp = SaleCampaignService::campaign_for_variant($option);
+        return ($camp && $camp['percent'] > SaleCampaignService::own_discount($option)) ? $camp['campaign_id'] : null;
     }
 
     /*
@@ -67,7 +82,9 @@ class ProductService extends LocaleContentService
             'name'           => $combo->name,
             'price'          => $combo->price,
             'currency'       => $combo->currency ?: '₾',
-            'discount'       => (int) ($combo->discount ?? 0),
+            'discount'       => (int) ($combo->discount ?? 0),   // effective when apply_to_variant() ran
+            'own_discount'   => $combo->getAttribute('own_discount'),
+            'sale_campaign'  => $combo->getAttribute('sale_campaign'),
             'barcode'        => $combo->barcode,
             'is_combination' => true,
         ];
@@ -137,6 +154,10 @@ class ProductService extends LocaleContentService
             $options = $global->product_options;
             $sale_type = $global->sale_type;
 
+            // big sales: effective discount into the models (response only, never saved)
+            SaleCampaignService::apply_to_variants($options, $locale);
+            SaleCampaignService::apply_to_variants($combos, $locale);
+
             // prices from options AND combinations (both have price + discount)
             $priced = $options->concat($combos);
             $original_prices = $priced->map(fn ($o) => (float) $o->price)->all();
@@ -182,6 +203,7 @@ class ProductService extends LocaleContentService
                 "has_discount" => $has_discount,
                 "product_option" => $product_options,
                 "out_of_stock" => $out_of_stock,
+                "sale_campaign" => self::best_sale_campaign($priced),
             ];
             if ($has_discount) {
                 $row["reviews"] = ReitingService::colculate_stars($global->feedbacks->where('published', 1));
@@ -210,6 +232,7 @@ class ProductService extends LocaleContentService
         $gallery_images = Product_image::where('product_id', '=', $product['global_data']->id)->get();
 
         $options = product_option::where('product_id', '=', $product['global_data']->id)->with('warehouse')->get();
+        SaleCampaignService::apply_to_variants($options, $locale);
 
         $sale_type = $product['global_data']->sale_type;
 
@@ -224,12 +247,14 @@ class ProductService extends LocaleContentService
         }
 
         // Append combinations as additional selectable variants
-        foreach (self::get_combination_options($product['global_data']->id) as $combo_entry) {
+        foreach (self::get_combination_options($product['global_data']->id, $locale) as $combo_entry) {
             array_push($product_option, $combo_entry);
         }
 
         $options = $product['global_data']->product_options;
         $combos = ProductOptionCombination::where('product_id', $product['global_data']->id)->get();
+        SaleCampaignService::apply_to_variants($options, $locale);
+        SaleCampaignService::apply_to_variants($combos, $locale);
 
         // Out of stock only when every option AND every combination is
         $out_of_stock = $product_option ? collect($product_option)->every(fn ($o) => $o['is_out_of_stock']) : false;
@@ -283,6 +308,8 @@ class ProductService extends LocaleContentService
             ]);
         }
 
+        $product_data[0]['sale_campaign'] = self::best_sale_campaign($priced);
+
         // category + subcategory for the product page breadcrumb (links to the filtered catalog)
         $subcategory = $product['global_data']->product_subcategory;
         $category = $subcategory ? $subcategory->category : null;
@@ -295,6 +322,22 @@ class ProductService extends LocaleContentService
         return $product_data[0];
     }
 
+
+    /**
+     * The big sale behind the product's biggest discount (after apply_to_variants()),
+     * with that discount as `percent` — for the card / page sale badge. null = no sale.
+     */
+    public static function best_sale_campaign($variants): ?array
+    {
+        $best = null;
+        foreach ($variants as $v) {
+            $c = $v->getAttribute('sale_campaign');
+            if ($c && (!$best || (float) $v->discount > $best['percent'])) {
+                $best = $c + ['percent' => (float) $v->discount];
+            }
+        }
+        return $best;
+    }
 
     public static function get_new_product_pin($global_product)
     {
@@ -385,11 +428,12 @@ class ProductService extends LocaleContentService
      * Build combination entries in the same shape as product_option items so the
      * frontend can render them identically in the variant selector.
      */
-    public static function get_combination_options($product_id): array
+    public static function get_combination_options($product_id, string $locale = 'en'): array
     {
         $combinations = ProductOptionCombination::where('product_id', $product_id)
             ->with(['options.warehouse', 'images', 'product'])
             ->get();
+        SaleCampaignService::apply_to_variants($combinations, $locale);
 
         return $combinations->map(fn ($combo) => self::combination_entry($combo))->all();
     }

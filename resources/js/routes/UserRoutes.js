@@ -149,7 +149,7 @@ const routes = [
             { path: 'competition/add', name: 'competitionAdd', component: load('event/competitions/competitionAddComponent'), meta: {title: 'Add Competition', permissions: [['show', 'event']]}},
             { path: 'competition/edit/:id', name: 'competitionEdit', component: load('event/competitions/competitionEditComponent'), meta: {title: 'Edit Competition', permissions: [['show', 'event']]}},
 
-            { path: 'products_and_categories', name: 'productsList', component: load('products_and_categories/productsAndCatgoriesListComponent'), meta: {title: 'Products & Categories', permissions: [['show', 'product'], ['show', 'product_category'], ['show', 'product_option'], ['show', 'sale_code']]}},
+            { path: 'products_and_categories', name: 'productsList', component: load('products_and_categories/productsAndCatgoriesListComponent'), meta: {title: 'Products & Categories', permissions: [['show', 'product'], ['show', 'product_category'], ['show', 'product_option'], ['show', 'sale_code'], ['show', 'sale_campaign']]}},
 
             { path: 'product/edit/:id', name: 'productEdit', component: load('products_and_categories/products/productEditComponent'), meta: {title: 'Edit Product', permissions: [['show', 'product']]}},
             { path: 'product/add', name: 'productAdd', component: load('products_and_categories/products/productAddComponent'), meta: {title: 'Add Product', permissions: [['show', 'product']]}},

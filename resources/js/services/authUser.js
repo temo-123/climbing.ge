@@ -33,3 +33,42 @@ export function get_auth_user({ force = false } = {}) {
 export function forget_auth_user() {
     cached = null;
 }
+
+// ── cross-subdomain login (docs/AUTH.md "Stale tokens on other subdomains") ──
+// localStorage is per subdomain, so a site with no token of its own asks the shared
+// session cookie for one (GET /api/token). Used by the public site roots (guide, shop,
+// blog, summit, films) on load and whenever their tab becomes visible again — so logging
+// in on user.climbing.ge in another tab shows up here without a reload.
+let recovering = null;
+
+export function recover_shared_token() {
+    if (localStorage.getItem('auth_token') || localStorage.getItem('x_xsrf_token')) {
+        return Promise.resolve(localStorage.getItem('auth_token') || localStorage.getItem('x_xsrf_token'));
+    }
+    if (recovering) return recovering;
+    recovering = axios.get('token', { _tokenRecovery: true })
+        .then(raw => {
+            const fresh = String(raw.data || '').trim();
+            // a guest gets 401; an HTML page (redirect, error page) is not a token either
+            if (!fresh || fresh.length < 20 || fresh.startsWith('<')) return null;
+            localStorage.setItem('auth_token', fresh);
+            cached = null;
+            // the header (NavBadges) may already have asked as a guest — let it re-read
+            window.$bus?.$emit('logged-in');
+            return fresh;
+        })
+        .catch(() => null)
+        .finally(() => { recovering = null; });
+    return recovering;
+}
+
+let watching = false;
+export function watch_shared_login(onLogin) {
+    if (watching) return;
+    watching = true;
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) return;
+        if (localStorage.getItem('auth_token') || localStorage.getItem('x_xsrf_token')) return;
+        recover_shared_token().then(token => { if (token && onLogin) onLogin(token); });
+    });
+}

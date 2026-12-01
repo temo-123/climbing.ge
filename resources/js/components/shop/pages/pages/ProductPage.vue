@@ -98,6 +98,17 @@
                                     </template>
                                 </template>
                             </div>
+                            <!-- big sale behind the discount (docs/FUNCTIONS_DOCS/shop/sale_campaigns.md) -->
+                            <router-link
+                                v-if="product.sale_campaign"
+                                :to="{ name: 'sale_products', params: { locale: $locale_param() }, query: { campaign: product.sale_campaign.id } }"
+                                class="cg-pp-sale no-vue-link"
+                                :style="product.sale_campaign.color ? { '--sale-c': product.sale_campaign.color } : null"
+                            >
+                                <i class="fa fa-bolt" aria-hidden="true"></i>
+                                <strong>{{ product.sale_campaign.title }}</strong>
+                                <span>· {{ $t('shop.sale_banner.until', { date: sale_end_date }) }}</span>
+                            </router-link>
 
                             <!-- donation product: the bolter drilling a new route = what the money does
                                  (public/images/scenes/bolter.svg, components/_donation.scss) -->
@@ -148,6 +159,11 @@
                                 <div v-if="select_product_max_quantyty > 0 && select_product_max_quantyty <= 5 && product_modification_for_cart != 'All'" class="alert alert-warning alert-with-icon" role="alert">
                                     <i class="fa fa-exclamation-circle" aria-hidden="true"></i>
                                     {{ $t('shop.product.only_left', { quantity: select_product_max_quantyty }) }}
+                                </div>
+                                <div v-if="cart_error" class="alert alert-danger alert-with-icon" role="alert">
+                                    <i class="fa fa-exclamation-circle" aria-hidden="true"></i>
+                                    {{ cart_error }}
+                                    <a :href="cart_url" class="alert-link ms-1">{{ $t('shop.quick_view.go_to_cart') }}</a>
                                 </div>
                                 <div v-if="is_adding_in_cart_socsesful && showAddSuccessAlert" class="alert alert-success alert-dismissible alert-with-icon" role="alert">
                                     <i class="fa fa-check-circle" aria-hidden="true"></i>
@@ -345,6 +361,7 @@
 
 <script>
 import { is_made_to_order } from '../../../../services/shop/saleTypes.js'
+import { stock_message } from '../../../../services/shop/cartStock.js'
     import metaData from '../../items/MetaDataComponent'
     import breadcrumb from '../../items/BreadcrumbComponent.vue'
     import { deliveryDays } from '../../../../services/coefficients.js'
@@ -392,6 +409,7 @@ import { is_made_to_order } from '../../../../services/shop/saleTypes.js'
                 product_modification_for_cart: 'All',
                 products_quantity: 1,
                 add_to_cart_message: '',
+                cart_error: '',
                 items: [],
                 actyve_price: {
                     price: '',
@@ -439,6 +457,13 @@ import { is_made_to_order } from '../../../../services/shop/saleTypes.js'
             selectedOptionName() {
                 const o = (this.product.product_option || []).find(x => x.option && x.option.id == this.product_modification_for_cart)
                 return o ? o.option.name : ''
+            },
+            cart_url() {
+                return (process.env.MIX_APP_SSH || '') + (process.env.MIX_USER_PAGE_URL || '') + '/cart'
+            },
+            sale_end_date() {
+                const c = this.product && this.product.sale_campaign;
+                return c && c.end_at ? new Date(c.end_at).toLocaleDateString(this.$i18n.locale === 'ka' ? 'ka-GE' : 'en-GB', { day: 'numeric', month: 'long' }) : '';
             },
             savedAmount() {
                 const v = Number(this.actyve_price.price) - Number(this.actyve_price.new_price)
@@ -594,6 +619,14 @@ import { is_made_to_order } from '../../../../services/shop/saleTypes.js'
 
                     this.get_product_options_images()
 
+                    // ?option=<id> (quick view "open this variant") → preselect it
+                    const wanted = this.$route.query.option
+                    if (wanted && (this.product.product_option || []).some(o => String(o.option.id) === String(wanted))) {
+                        const hit = this.product.product_option.find(o => String(o.option.id) === String(wanted))
+                        this.product_modification_for_cart = hit.option.id
+                        this.select_option()
+                    }
+
                     if (this.$gtag) {
                         this.$gtag.event('view_item', {
                             currency: 'GEL',
@@ -630,6 +663,7 @@ import { is_made_to_order } from '../../../../services/shop/saleTypes.js'
             },
 
             select_option(){
+                this.cart_error = ''
                 this.items = []
                 this.is_adding_in_cart_socsesful = false
                 this.select_product_max_quantyty = 0
@@ -682,11 +716,12 @@ import { is_made_to_order } from '../../../../services/shop/saleTypes.js'
                     this.addingToCart = true
                     this.showAddSuccessAlert = true
                     this.showMaxProductsAlert = true
+                    this.cart_error = ''
                     axios
                     .put('/cart/'+this.product_modification_for_cart, {
                         modification_id: this.product_modification_for_cart,
                         quantity: qty
-                    })
+                    }, { _silent: true })   // our own message below instead of the generic "Error 400" toast
                     .then(response => {
                         this.add_to_cart_message = response
                         this.is_adding_in_cart_socsesful = true
@@ -707,16 +742,19 @@ import { is_made_to_order } from '../../../../services/shop/saleTypes.js'
                         }
                     })
                     .catch(error =>{
-                        if (error.response && error.response.data) {
-                            const available = error.response.data.available
-                            if (available !== undefined) {
-                                this.select_product_max_quantyty = available
-                                this.products_quantity = Math.min(this.products_quantity, available)
-                            }
-                            this.add_to_cart_message = error.response.data.error || 'Something went wrong.'
+                        const d = error.response && error.response.data
+                        if (d && d.available !== undefined) {
+                            // can_add = how many MORE fit next to what's already in the cart
+                            const can_add = d.can_add !== undefined ? d.can_add : d.available
+                            this.select_product_max_quantyty = can_add
+                            this.products_quantity = Math.max(1, Math.min(this.products_quantity, can_add))
+                            this.cart_error = stock_message(this.$t, d)
+                        } else if (error.response && error.response.status === 401) {
+                            this.cart_error = this.$t('shop.cart_stock.login')
                         } else {
-                            this.add_to_cart_message = 'Something went wrong. Try login.'
+                            this.cart_error = (d && d.error) || this.$t('shop.quick_view.cart_error')
                         }
+                        this.add_to_cart_message = this.cart_error
                     })
                     .finally(() => {
                         this.addingToCart = false
@@ -1128,6 +1166,12 @@ import { is_made_to_order } from '../../../../services/shop/saleTypes.js'
     .variant-chip.is-out { opacity: .6; }
     .variant-chip.is-out .variant-chip__name { text-decoration: line-through; }
     .variant-chip:focus-visible { outline: 3px solid rgba(var(--cg-accent-rgb), .4); outline-offset: 2px; }
+    .cg-pp-sale {
+        display: inline-flex; align-items: center; gap: .4rem; margin: .1rem 0 .6rem;
+        padding: .3rem .8rem; border-radius: 2rem; font-size: .88rem; text-decoration: none;
+        background: var(--sale-c, var(--cg-accent)); color: #fff;
+    }
+    .cg-pp-sale:hover { color: #fff; filter: brightness(1.05); }
     .price-save { padding: .15rem .6rem; border-radius: 2rem; background: #e3f6ec; color: #13865d; font-weight: 800; font-size: .85rem; }
     .trust-row { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: .75rem 0 0; padding: 0; list-style: none; color: var(--cg-stone); font-size: .85rem; font-weight: 700; }
     .trust-row li { display: inline-flex; align-items: center; gap: .35rem; }

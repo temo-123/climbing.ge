@@ -33,7 +33,7 @@ class UserAutoNotificatione extends Command
      * first checkpoint to fire ever send, silently blocking the other three
      * for the same user/event.
      */
-    private const PERIODS = [
+    public const PERIODS = [   // public: the Mail page "Supervisor test" dry-counts the next run
         'event_reminder_1month' => ['days' => 30, 'label' => '1month'],
         'event_reminder_2weeks' => ['days' => 14, 'label' => '2weeks'],
         'event_reminder_1week'  => ['days' => 7,  'label' => '1week'],

@@ -60,6 +60,7 @@ class NotificationAnalyticsController extends Controller
         'App\\Models\\Blog\\Post' => 'Blog Post',
         'App\\Models\\Summit\\Summit' => 'Summit',
         'App\\Models\\Films\\Film' => 'Film',
+        'App\\Models\\Shop\\SaleCampaign' => 'Big Sale',
     ];
 
     private const NOTIFICATION_KEY_LABELS = [
@@ -72,6 +73,7 @@ class NotificationAnalyticsController extends Controller
         'event_reminder_1day' => 'Event Reminder (1 Day Before)',
         'content_updated' => 'Content Updated',
         'favorite_updated' => 'Favorite Item Edited',
+        'sale_announce' => 'Big Sale Coming',
     ];
 
     private const PREFERENCE_LABELS = [

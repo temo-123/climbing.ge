@@ -129,7 +129,11 @@ export default {
                         this.clearLocalTokens()
                     }
                 })
-                .catch(() => {
+                .catch(err => {
+                    // only a real "not logged in" ends the session here — a network blip,
+                    // timeout or 500 used to wipe the token and log the user out
+                    const status = err && err.response && err.response.status
+                    if (status !== 401 && status !== 403) return
                     this._isLoggedIn = false
                     this.cartCount = 0
                     this.notifCount = 0

@@ -125,6 +125,7 @@ Full endpoint list in [BACKEND/API.md](BACKEND/API.md#shop--public).
 | GET/POST/PUT/DELETE | `/api/cart` | Cart CRUD |
 | POST | `/api/cart/update_quantity/:item_id` | Update one cart item's quantity (400s with `{error, available}` if it exceeds live stock) |
 | GET | `/api/get_sale_code/get_all_sale_code` | Sale codes |
+| GET | `/api/get_sale_campaign/banners/{lang}` | Big-sale banners: running + starting within 7 days |
 | GET | `/api/get_shiped_region/get_all_shiped_regions` | Shipping regions |
 | GET | `/api/get_shiped_region/get_activ_region/:region_id` | One shipping region's `shiping_price`/`ship_min_price`/`free_shiping_price_after` |
 | GET | `/api/partner_organization/my_status` | Current user's partner-org membership + discount percent, if any |
@@ -203,6 +204,10 @@ shiped_regions
 Manual orders: the delivery-price field shows the automatic value. If the admin types a price, the form sends `delivery_price_manual: true` and that price is stored ("Use automatic" resets it). The minimum order still applies.
 
 The client-submitted shipping figure sent with `POST /api/set_order/create_order` is never trusted for the charged amount — it's always recomputed from the order's own address/region and cart contents.
+
+### Big sales
+
+Date-ranged sale campaigns (`sale_campaigns` + `sale_campaign_groups`, `order_products.sale_campaign_id`). The customer gets `max(own option discount, running sale discount)`; every price flows through `ProductService::option_discount_percent()`. Full doc: [FUNCTIONS_DOCS/shop/sale_campaigns.md](FUNCTIONS_DOCS/shop/sale_campaigns.md).
 
 ### Sale Codes
 
@@ -426,6 +431,7 @@ Shop content managed at `user.climbing.ge` under the **Shop** section.
 | **Warehouses** | Stock/inventory tracking |
 | **Gear rental** | Shop dashboard menu: rental warehouses (separate from the shop warehouses), gear with prices per rental period and stock, rentals with renter + ID card photo, return / overdue ([details](FUNCTIONS_DOCS/shop/gear_rental.md)) |
 | **Sale Codes** | Discount code generation |
+| **Big sales** | Products & categories → Big sales tab: date-ranged sale campaigns with discount groups, shop banner, "sale is coming" mail ([details](FUNCTIONS_DOCS/shop/sale_campaigns.md)) |
 | **Shipping Regions** | Shipping zone prices |
 
 Delivery periods (min/max business days) and the climbing wall calculator's prices are not in the Shop section. They're under **Site Options → Coefficients**, see [COEFFICIENTS.md](COEFFICIENTS.md).

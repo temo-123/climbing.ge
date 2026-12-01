@@ -7,6 +7,9 @@
             :full_width="true"
         />
 
+        <!-- big sales: running (countdown) + starting within a week -->
+        <saleBanner />
+
         <div class="row">
 
             <h2 class="index_h2">{{ $t('shop.title.products') }}</h2>
@@ -92,6 +95,7 @@ import tourItem from '../items/cards/TourCardComponent'
 import productsSliderComponent from '../../guide/items/shop_items_for_guide/ProductsSliderComponent'
 
 import swiperComponent from '../../global_components/SwiperComponent.vue'
+import saleBanner from '../items/SaleBannerComponent.vue'
 
 import metaData from '../items/MetaDataComponent'
 import emptyPageComponent from '../../global_components/EmptyPageComponent'
@@ -104,6 +108,7 @@ export default {
         tourItem,
         productsSliderComponent,
         swiperComponent,
+        saleBanner,
         emptyPageComponent,
     },
     data: function () {

@@ -41,6 +41,7 @@ class CartController extends Controller
                     "unit_price"      => ProductService::option_sale_price($combo),
                     "list_price"      => round((float) $combo->price, 2),
                     "item_discount"   => ProductService::option_discount_percent($combo),
+                    "sale_campaign"   => \App\Services\SaleCampaignService::public_info(ProductService::option_sale_campaign_id($combo), $user->lang === 'ka' ? 'ka' : 'en'),
                     "product_image"   => optional($combo->images->first())->image ?? '',
                     "is_combination"  => true,
                 ];
@@ -66,6 +67,8 @@ class CartController extends Controller
                 "unit_price"    => ProductService::option_sale_price($option),
                 "list_price"    => round((float) $option->price, 2),
                 "item_discount" => ProductService::option_discount_percent($option),
+                // big sale behind item_discount (docs/FUNCTIONS_DOCS/shop/sale_campaigns.md)
+                "sale_campaign" => \App\Services\SaleCampaignService::public_info(ProductService::option_sale_campaign_id($option), $user->lang === 'ka' ? 'ka' : 'en'),
                 "product_image" => $product_image,
             ];
         }
@@ -98,7 +101,10 @@ class CartController extends Controller
             if (!$is_unlimited_made_to_order && $requested_quantity > $stock) {
                 return response()->json([
                     'error' => 'Not enough stock available',
+                    'code' => 'not_enough_stock',
                     'available' => $stock,
+                    'in_cart' => 0,
+                    'can_add' => max(0, $stock),
                 ], 400);
             }
         }
@@ -178,9 +184,15 @@ class CartController extends Controller
         if ($cart_item) {
             $new_total = $cart_item->quantity + $requested_quantity;
             if (!$is_unlimited_made_to_order && $new_total > $stock) {
+                // `available` stays total stock (older clients / mobile app read it);
+                // in_cart + can_add tell the page how many MORE fit — "available: 2" while
+                // 2 were already in the cart made the pages offer 2 more and fail again
                 return response()->json([
                     'error' => 'Not enough stock available',
+                    'code' => 'not_enough_stock',
                     'available' => $stock,
+                    'in_cart' => (int) $cart_item->quantity,
+                    'can_add' => max(0, $stock - (int) $cart_item->quantity),
                 ], 400);
             }
             $cart_item->quantity = $new_total;
@@ -189,7 +201,10 @@ class CartController extends Controller
             if (!$is_unlimited_made_to_order && $requested_quantity > $stock) {
                 return response()->json([
                     'error' => 'Not enough stock available',
+                    'code' => 'not_enough_stock',
                     'available' => $stock,
+                    'in_cart' => 0,
+                    'can_add' => max(0, $stock),
                 ], 400);
             }
             $cart = new Cart;

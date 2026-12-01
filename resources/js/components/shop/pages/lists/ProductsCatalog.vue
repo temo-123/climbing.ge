@@ -9,6 +9,9 @@
             </div>
         </section>
 
+        <!-- big sales (compact) — docs/FUNCTIONS_DOCS/shop/sale_campaigns.md -->
+        <saleBanner compact />
+
         <div class="col-md-12" v-if="products_loading">
             <div class="col-md-12">
                 <skeleton-loader
@@ -71,6 +74,7 @@
 </template>
 
 <script>
+    import saleBanner from '../../items/SaleBannerComponent.vue'
     import catalogItem from '../../items/cards/CatalogItemComponent'
     import catalogHorizontalItem from '../../items/cards/CatalogHorizontalItemComponent'
     import emptyPageComponent from '../../../global_components/EmptyPageComponent'
@@ -80,6 +84,7 @@
 
     export default {
         components: {
+            saleBanner,
             metaData,
             catalogItem,
             catalogHorizontalItem,

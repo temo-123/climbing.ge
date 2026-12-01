@@ -27,6 +27,11 @@ abstract class OrderTestCase extends TestCase
         parent::setUp();
         Notification::fake();
 
+        // A big sale running in the dev DB would change every price these tests expect.
+        // Switched off inside the test transaction (rolled back); SaleCampaignTest makes its own.
+        \Illuminate\Support\Facades\DB::table('sale_campaigns')->update(['published' => 0]);
+        \App\Services\SaleCampaignService::flush();
+
         $this->general_wh = DB::table('warehouses')->where('general', 1)->value('id')
             ?? DB::table('warehouses')->insertGetId(['name' => 'T general', 'general' => 1, 'is_sale_point' => 0, 'created_at' => now(), 'updated_at' => now()]);
     }

@@ -97,6 +97,7 @@
                                                         <s v-if="product.item_discount > 0" class="me-1">{{ Number(product.list_price).toFixed(2) }} ₾</s>
                                                         {{ Number(unit_price(product)).toFixed(2) }} ₾ {{ $t('user.cart.price_each_suffix') }}
                                                         <span v-if="product.item_discount > 0" class="badge text-bg-danger ms-1">−{{ product.item_discount }}%</span>
+                                                        <span v-if="product.sale_campaign" class="badge ms-1 cg-sale-chip" :style="product.sale_campaign.color ? { background: product.sale_campaign.color } : null"><i class="fa fa-bolt" aria-hidden="true"></i> {{ product.sale_campaign.title }}</span>
                                                     </small>
                                                 </div>
                                                 <strong>{{ colculat_items_price(unit_price(product), product.quantity) }} ₾</strong>

@@ -27,6 +27,11 @@ Route::group(['namespace'=>'Api\User\Admin\User', 'middleware'=>['auth:sanctum',
         Route::post('/handle/{report_id}', 'handle')->whereNumber('report_id');
     });
 
+    // Mail page → Supervisor test — docs/FUNCTIONS_DOCS/user/mail_queue_test.md
+    Route::controller(MailQueueTestController::class)->prefix('set_mail_queue_test')->group(function() {
+        Route::post('/run', 'run')->middleware('throttle:6,1');
+    });
+
     Route::controller(BanController::class)->prefix('set_user')->group(function() {
         Route::get('/get_ban_status/{user_id}', 'get_ban_status');
         Route::post('/create_ban/{user_id}', 'create_ban');

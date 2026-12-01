@@ -109,6 +109,11 @@ Route::group(['namespace'=>'Api\Shop'], function() {
     // so registering the same '/cart' apiResource here would only ever be
     // dead, silently-shadowed routes.
 
+    // big-sale banners (running + starting within 7 days)
+    Route::controller(SaleCampaignController::class)->prefix('get_sale_campaign')->group( function() {
+        Route::get('/banners/{lang}', 'banners');
+    });
+
     Route::controller(SaleCodeController::class)->prefix('get_sale_code')->group( function() {
         Route::get('/get_all_sale_code', 'get_all_sale_code');
     });

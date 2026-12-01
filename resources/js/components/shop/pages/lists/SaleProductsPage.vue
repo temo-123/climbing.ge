@@ -4,10 +4,19 @@
         <section class="cg-page-head cg-page-head--list cg-art-tag">
             <span class="cg-page-head__icon"><i class="fa fa-tag" aria-hidden="true"></i></span>
             <div class="cg-page-head__text">
-                <h1>{{ $t('shop.title.sale_products') }}</h1>
+                <h1>{{ campaign_title || $t('shop.title.sale_products') }}</h1>
                 <div class="cg-page-head__lead"><span v-html="this.$siteData.data.shop_short_description"></span></div>
             </div>
         </section>
+
+        <!-- big sales: with ?campaign= only that sale (not a link), else every running / coming one -->
+        <saleBanner :only="campaign_id" :linkable="!campaign_id" @loaded="on_banners" />
+        <div v-if="campaign_id" class="cg-sale-filter">
+            <span>{{ $t('shop.sale_banner.showing_campaign', { title: campaign_title || ('#' + campaign_id) }) }}</span>
+            <router-link :to="{ name: 'sale_products', params: { locale: $locale_param() } }" class="btn btn-sm btn-outline-secondary">
+                {{ $t('shop.sale_banner.all_sale_products') }} <i class="fa fa-times" aria-hidden="true"></i>
+            </router-link>
+        </div>
 
         <div class="col-md-12" v-if="products_loading">
             <div class="col-md-12">
@@ -77,6 +86,7 @@
 
     import metaData from '../../items/MetaDataComponent'
     import filtrViewControlsComponent from '../../items/FiltrViewControlsComponent'
+    import saleBanner from '../../items/SaleBannerComponent.vue'
 
     export default {
         components: {
@@ -86,6 +96,7 @@
             emptyPageComponent,
 
             filtrViewControlsComponent,
+            saleBanner,
         },
         data: function () {
             return {
@@ -100,6 +111,8 @@
                     price_max: null
                 },
                 all_subcategories: [],
+                campaign_id: null,      // ?campaign= : products of one big sale
+                campaign_title: '',
                 viewMode: 'grid' // 'grid' or 'list'
             };
         },
@@ -111,7 +124,9 @@
         watch: {
             '$route.query': {
                 handler(newQuery) {
+                    const prev = this.campaign_id;
                     this.loadFiltersFromUrl();
+                    if (prev !== this.campaign_id) this.get_products();
                 },
                 deep: true
             },
@@ -155,13 +170,20 @@
             get_products(){
                 this.products_loading = true
                 axios
-                .get('/get_product/get_local_saled_products/'+localStorage.getItem('lang'))
+                .get('/get_product/get_local_saled_products/' + (localStorage.getItem('lang') || 'en'), {
+                    params: this.campaign_id ? { campaign: this.campaign_id } : {}
+                })
                 .then(response => {
                     this.products = response.data
                 })
                 .catch(error =>{
                 })
                 .finally(() => this.products_loading = false);
+            },
+
+            on_banners(banners) {
+                const b = banners.find(x => Number(x.id) === Number(this.campaign_id));
+                this.campaign_title = b ? b.title : '';
             },
 
             load_all_subcategories(){
@@ -183,6 +205,7 @@
                 if (this.currentFilters.price_min !== null && this.currentFilters.price_min !== 0 && this.currentFilters.price_min !== undefined) query.price_min = this.currentFilters.price_min;
                 if (this.currentFilters.price_max !== null && this.currentFilters.price_max !== 0 && this.currentFilters.price_max !== undefined && this.currentFilters.price_max < 5000) query.price_max = this.currentFilters.price_max;
                 if (this.viewMode && this.viewMode !== 'grid') query.view = this.viewMode;
+                if (this.campaign_id) query.campaign = this.campaign_id;
                 this.$router.replace({ query });
             },
 
@@ -197,6 +220,7 @@
                     price_max: query.price_max ? Number(query.price_max) : null
                 };
                 if (query.view === 'list') this.viewMode = 'list';
+                this.campaign_id = query.campaign ? Number(query.campaign) : null;
             },
 
             applyFilters(filters) {
@@ -244,6 +268,7 @@
 </script>
 
 <style scoped>
+    .cg-sale-filter { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin: -.25rem 0 1rem; font-weight: 600; }
     .model_price_text_size{
         font-size: 2.5em;
     }

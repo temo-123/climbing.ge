@@ -111,6 +111,7 @@
                     blog_post_updated: false,
                     film_updated: false,
                     seasonal_picks: true,
+                    shop_sales: true,
                     all_off: false,
                 },
 
@@ -132,6 +133,7 @@
                         descriptionKey: 'user.notification_settings.picks_section_desc',
                         items: [
                             { key: 'seasonal_picks', labelKey: 'user.notification_settings.seasonal_picks' },
+                            { key: 'shop_sales', labelKey: 'user.notification_settings.shop_sales' },
                         ],
                     },
                     {
