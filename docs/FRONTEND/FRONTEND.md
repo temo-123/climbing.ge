@@ -126,7 +126,7 @@ Service accents: guide teal `#1f93b0`, shop green `#18a06f`, blog sandstone `#c4
 
 ### Page-head sketches
 
-Available: `holds, quickdraw, iceaxe, mountains, trophy, bolts, tent, compass, rope, shoe, carabiners, partners, user, notebook, summit, film, map, tag`. (`partners` — a rope team on a snow slope, the partner board; `user` — a climber's profile card on a carabiner + a medal, the user dashboard hero, where `.cg-dashboard__hero` caps it at 170 px and keeps the text clear of it.)
+Available: `holds, quickdraw, iceaxe, mountains, trophy, bolts, tent, compass, rope, shoe, carabiners, partners, user, notebook, summit, film, map, tag, sale`. (`sale` — a % price tag on a carabiner + a shopping bag: the sale page head and the big-sale banner.) (`partners` — a rope team on a snow slope, the partner board; `user` — a climber's profile card on a carabiner + a medal, the user dashboard hero, where `.cg-dashboard__hero` caps it at 170 px and keeps the text clear of it.)
 
 ```html
 <div class="cg-page-head cg-page-head--list cg-art-iceaxe"> … </div>

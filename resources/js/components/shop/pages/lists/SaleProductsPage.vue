@@ -1,7 +1,7 @@
 <template>
     <div class="col-sm-12">
 
-        <section class="cg-page-head cg-page-head--list cg-art-tag">
+        <section class="cg-page-head cg-page-head--list cg-art-sale">
             <span class="cg-page-head__icon"><i class="fa fa-tag" aria-hidden="true"></i></span>
             <div class="cg-page-head__text">
                 <h1>{{ campaign_title || $t('shop.title.sale_products') }}</h1>

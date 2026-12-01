@@ -10,3 +10,10 @@
     white-space: nowrap;
     vertical-align: middle;
 }
+
+// The big-sale banner's hand-drawn sketch (the $cg-sketches "sale" art). Global because
+// the map lives in the design-system Sass, not in the component's scoped styles;
+// position / size / animation are in SaleBannerComponent.vue.
+.cg-sb__sketch {
+    background: map-get($cg-sketches, sale) center / contain no-repeat;
+}
