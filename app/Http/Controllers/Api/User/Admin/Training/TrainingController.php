@@ -46,6 +46,17 @@ class TrainingController extends Controller
         return $out;
     }
 
+    /**
+     * Linked (compatible) products always include the main shop product: the planner's
+     * "user owns a compatible product" check and the app's productIds read only the pivot.
+     */
+    private static function linkedProductIds(array $data): array
+    {
+        $ids = array_map('intval', $data['product_ids'] ?? []);
+        if (!empty($data['product_id'])) $ids[] = (int) $data['product_id'];
+        return array_values(array_unique($ids));
+    }
+
     // GET set_training/get_category_groups — paid categories for the training form's select
     function get_category_groups()
     {
@@ -176,7 +187,13 @@ class TrainingController extends Controller
             'is_published' => 'nullable|boolean',
             'steps' => 'nullable|array',
             'steps.*.phase' => 'required_with:steps|in:prepare,hang,rest,recover,work,stretch',
-            'steps.*.duration_seconds' => 'required_with:steps|integer',
+            'steps.*.duration_seconds' => 'required_with:steps|integer|min:0',
+            // validate() returns only keys that have rules — without these the step
+            // label / instructions / kept image_url were silently dropped on every save
+            'steps.*.label' => 'nullable|string|max:120',
+            'steps.*.instructions' => 'nullable|string',
+            'steps.*.image_url' => 'nullable|string|max:500',
+            'steps.*.image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:10240',
             'translations' => 'nullable|array',
             'product_ids' => 'nullable|array',
             'product_ids.*' => 'integer|exists:products,id',
@@ -211,7 +228,7 @@ class TrainingController extends Controller
 
             $this->syncSteps($training, $data['steps'] ?? [], $request);
             $this->syncTranslations($training, $data['translations'] ?? []);
-            $training->products()->sync($data['product_ids'] ?? []);
+            $training->products()->sync(self::linkedProductIds($data));
 
             return $training;
         });
@@ -247,7 +264,13 @@ class TrainingController extends Controller
             'is_published' => 'nullable|boolean',
             'steps' => 'nullable|array',
             'steps.*.phase' => 'required_with:steps|in:prepare,hang,rest,recover,work,stretch',
-            'steps.*.duration_seconds' => 'required_with:steps|integer',
+            'steps.*.duration_seconds' => 'required_with:steps|integer|min:0',
+            // validate() returns only keys that have rules — without these the step
+            // label / instructions / kept image_url were silently dropped on every save
+            'steps.*.label' => 'nullable|string|max:120',
+            'steps.*.instructions' => 'nullable|string',
+            'steps.*.image_url' => 'nullable|string|max:500',
+            'steps.*.image' => 'nullable|image|mimes:jpeg,jpg,png,gif,webp|max:10240',
             'translations' => 'nullable|array',
             'product_ids' => 'nullable|array',
             'product_ids.*' => 'integer|exists:products,id',
@@ -281,7 +304,7 @@ class TrainingController extends Controller
 
             $this->syncSteps($training, $data['steps'] ?? [], $request);
             $this->syncTranslations($training, $data['translations'] ?? []);
-            $training->products()->sync($data['product_ids'] ?? []);
+            $training->products()->sync(self::linkedProductIds($data));
         });
 
         return $training->fresh(['steps', 'translations', 'products']);

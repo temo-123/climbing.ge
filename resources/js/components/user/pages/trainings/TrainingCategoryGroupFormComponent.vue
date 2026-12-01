@@ -124,6 +124,7 @@ export default {
     name: 'TrainingCategoryGroupFormComponent',
     data() {
         return {
+            is_back_action_query: true,
             periods: PERIODS,
             form: EMPTY(),
             features: { us: '', ka: '' },
@@ -138,6 +139,15 @@ export default {
             get() { return /^#[0-9A-Fa-f]{6}$/.test(this.form.color) ? this.form.color : '#000000' },
             set(v) { this.form.color = v },
         },
+    },
+    beforeRouteLeave(to, from, next) {
+        // Same as the article forms: ask before leaving with unsaved changes
+        // (form back button and browser back both pass through here).
+        if (this.is_back_action_query && !window.confirm(this.$t('common.confirm_leave_unsaved'))) {
+            next(false);
+            return;
+        }
+        next();
     },
     mounted() {
         document.querySelector('body').style.marginLeft = '0'
@@ -175,10 +185,14 @@ export default {
             const req = this.editing
                 ? axios.post('/set_training_category/update_category_group/' + this.$route.params.id, this.payload())
                 : axios.post('/set_training_category/create_category_group', this.payload())
-            req.then(() => this.$router.push({ name: 'trainingCategoriesList' }))
+            req.then(() => {
+                    this.is_back_action_query = false
+                    this.$router.push({ name: 'trainingCategoriesList' })
+                })
                 .catch(error => {
                     if (error.response && error.response.status === 422) this.errors = error.response.data.errors || {}
-                    else console.log(error)
+                    else this.errors = { server: [this.$t('common.server_error_try_again')] }
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
                 })
                 .finally(() => { this.saving = false })
         },

@@ -58,37 +58,51 @@
             <!-- Tab 1: Global info -->
             <div class="col-md-12" v-show="tab_num == 1">
 
-                <div class="alert alert-warning mode-warning-box">
-                    <label class="fw-bold">⚠ {{ $t('admin.training.mode_label') }}</label>
+                <!-- Shop product: its own coloured block so it's clearly separate from the training details -->
+                <div class="shop-product-block mb-4" :class="{ 'is-shop': trainingMode === 'shop_product' }">
+                    <div class="spb-head d-flex align-items-center gap-2 mb-2">
+                        <i class="fa fa-shopping-bag" aria-hidden="true"></i>
+                        <strong>{{ $t('admin.training.shop_block_title') }}</strong>
+                    </div>
+                    <p class="small mb-3">{{ $t('admin.training.shop_block_intro') }}</p>
+
+                    <label class="fw-bold">{{ $t('admin.training.mode_label') }}</label>
                     <select v-model="trainingMode" class="form-control" @change="onModeChange">
                         <option value="custom">{{ $t('admin.training.mode_custom') }}</option>
                         <option value="shop_product">{{ $t('admin.training.mode_shop_product') }}</option>
                     </select>
-                    <p class="mb-0 mt-2 small">
+                    <p class="mb-0 mt-2 small" :class="{ 'spb-warning': trainingMode === 'shop_product' }">
                         {{ trainingMode === 'shop_product' ? $t('admin.training.mode_warning_shop') : $t('admin.training.mode_warning_custom') }}
                     </p>
+
+                    <div class="mt-3" v-if="trainingMode === 'shop_product'">
+                        <label>{{ $t('admin.training.category_label') }}</label>
+                        <select v-model="selectedCategoryId" class="form-control" @change="onCategoryChange">
+                            <option :value="0" disabled>{{ $t('admin.training.select_category') }}</option>
+                            <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.us_name }}</option>
+                        </select>
+
+                        <label class="mt-2" v-if="selectedCategoryId">{{ $t('admin.training.subcategory_label') }}</label>
+                        <select v-if="selectedCategoryId" v-model="selectedSubcategoryId" class="form-control" @change="onSubcategoryChange">
+                            <option :value="0" disabled>{{ $t('admin.training.select_subcategory') }}</option>
+                            <option v-for="s in subcategories" :key="s.id" :value="s.id">{{ s.us_name }}</option>
+                        </select>
+
+                        <label class="mt-2" v-if="selectedSubcategoryId">{{ $t('admin.training.product_label') }}</label>
+                        <select v-if="selectedSubcategoryId" v-model="form.product_id" class="form-control">
+                            <option :value="null" disabled>{{ $t('admin.training.select_product') }}</option>
+                            <option v-for="p in products" :key="p.id" :value="p.id">{{ p.title }}</option>
+                        </select>
+                        <small v-if="selectedSubcategoryId && !products.length" class="text-muted d-block mt-1">{{ $t('admin.training.no_products_in_subcategory') }}</small>
+                    </div>
+
+                    <div class="spb-linked d-flex flex-wrap align-items-center gap-2 mt-3 pt-3">
+                        <span class="small">{{ $t('admin.training.shop_block_linked', { count: selectedProducts.length }) }}</span>
+                        <button type="button" class="btn btn-outline-secondary btn-sm" @click="tab_num = 4">{{ $t('admin.training.shop_block_linked_btn') }}</button>
+                    </div>
                 </div>
 
-                <div class="form-group" v-if="trainingMode === 'shop_product'">
-                    <label>{{ $t('admin.training.category_label') }}</label>
-                    <select v-model="selectedCategoryId" class="form-control" @change="onCategoryChange">
-                        <option :value="0" disabled>{{ $t('admin.training.select_category') }}</option>
-                        <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.us_name }}</option>
-                    </select>
-
-                    <label class="mt-2" v-if="selectedCategoryId">{{ $t('admin.training.subcategory_label') }}</label>
-                    <select v-if="selectedCategoryId" v-model="selectedSubcategoryId" class="form-control" @change="onSubcategoryChange">
-                        <option :value="0" disabled>{{ $t('admin.training.select_subcategory') }}</option>
-                        <option v-for="s in subcategories" :key="s.id" :value="s.id">{{ s.us_name }}</option>
-                    </select>
-
-                    <label class="mt-2" v-if="selectedSubcategoryId">{{ $t('admin.training.product_label') }}</label>
-                    <select v-if="selectedSubcategoryId" v-model="form.product_id" class="form-control">
-                        <option :value="null" disabled>{{ $t('admin.training.select_product') }}</option>
-                        <option v-for="p in products" :key="p.id" :value="p.id">{{ p.title }}</option>
-                    </select>
-                    <small v-if="selectedSubcategoryId && !products.length" class="text-muted d-block mt-1">{{ $t('admin.training.no_products_in_subcategory') }}</small>
-                </div>
+                <h5 class="training-details-title">{{ $t('admin.training.details_title') }}</h5>
 
                 <div class="form-group">
                     <label>{{ $t('admin.training.name_label') }} <span class="text-danger">*</span></label>
@@ -135,7 +149,7 @@
 
                 <div class="row g-2">
                     <div class="form-group col-md-3">
-                        <label>{{ $t('admin.training.hang_time_label') }}</label>
+                        <label>{{ $t('admin.training.work_time_label_' + workPhase) }}</label>
                         <input type="number" min="0" v-model.number="form.hang_time" class="form-control">
                     </div>
                     <div class="form-group col-md-3">
@@ -172,48 +186,13 @@
             <!-- Tab 2: Steps -->
             <div class="col-md-12" v-show="tab_num == 2">
                 <div class="alert alert-info">
-                    <p class="mb-2">{{ $t('admin.training.generate_steps_hint', { sets: form.sets, reps: form.reps, total: form.sets * form.reps }) }}</p>
+                    <p class="mb-2">{{ $t('admin.training.generate_steps_hint', { sets: form.sets, reps: form.reps, total: form.sets * form.reps, phase: $t('admin.training.phase_' + workPhase) }) }}</p>
                     <button type="button" class="btn btn-outline-primary btn-sm" @click="generateStepsFromFormula()">{{ $t('admin.training.generate_steps_btn') }}</button>
                 </div>
 
                 <p v-if="form.steps.length == 0" class="text-muted">{{ $t('admin.training.no_steps_hint') }}</p>
 
-                <div v-for="(step, index) in form.steps" :key="index" class="card mb-3 step-card">
-                    <div class="card-header d-flex justify-content-between align-items-center">
-                        <strong>{{ $t('admin.training.step_label_label') }} #{{ index + 1 }} — {{ $t('admin.training.phase_' + step.phase) }}</strong>
-                        <button type="button" class="btn btn-danger btn-sm" @click="removeStep(index)">{{ $t('admin.training.remove_step_btn') }}</button>
-                    </div>
-                    <div class="card-body">
-                        <div class="row g-2">
-                            <div class="form-group col-md-4">
-                                <label>{{ $t('admin.training.step_phase_label') }}</label>
-                                <select v-model="step.phase" class="form-control">
-                                    <option v-for="p in phases" :key="p" :value="p">{{ $t('admin.training.phase_' + p) }}</option>
-                                </select>
-                            </div>
-                            <div class="form-group col-md-4">
-                                <label>{{ $t('admin.training.step_label_label') }}</label>
-                                <input type="text" v-model="step.label" class="form-control">
-                            </div>
-                            <div class="form-group col-md-4">
-                                <label>{{ $t('admin.training.step_duration_label') }}</label>
-                                <input type="number" min="0" v-model.number="step.duration_seconds" class="form-control">
-                            </div>
-                        </div>
-                        <div class="form-group">
-                            <label>{{ $t('admin.training.step_instructions_label') }}</label>
-                            <textarea v-model="step.instructions" class="form-control" rows="2"></textarea>
-                        </div>
-
-                        <single_image_add
-                            :title_prop="$t('admin.training.step_image_label') + (trainingMode === 'shop_product' ? ' *' : '')"
-                            :crop_ratio_prop="{ width: 16, height: 9 }"
-                            @update_single_image="step._imageFile = $event"
-                        />
-                    </div>
-                </div>
-
-                <button type="button" class="btn btn-secondary" @click="addStep()">{{ $t('admin.training.add_step_btn') }}</button>
+                <training_steps_editor :steps="form.steps" :image_required="trainingMode === 'shop_product'" :default_phase="workPhase" />
             </div>
 
             <!-- Tab 3: Georgian translation -->
@@ -282,6 +261,7 @@
 
 <script>
 import single_image_add from '../../items/single_image/singleImageAddComponent.vue'
+import training_steps_editor, { new_step, work_phase_for } from './items/TrainingStepsEditor.vue'
 import training_planner_tab, { planner_form_from, empty_planner_form, append_planner_fields } from './items/TrainingPlannerTab.vue'
 
 export default {
@@ -289,9 +269,12 @@ export default {
     components: {
         single_image_add,
         training_planner_tab,
+        training_steps_editor,
     },
     data() {
         return {
+            is_back_action_query: true,
+            type_watch_ready: true,
             tab_num: 1,
             mainImageFile: null,
             is_loading: false,
@@ -331,16 +314,44 @@ export default {
             errors: {},
         }
     },
+    computed: {
+        // hang (fingerboard/campus), work (strength/endurance) or stretch (flexibility)
+        workPhase() {
+            return work_phase_for(this.form.type);
+        },
+    },
+    watch: {
+        'form.type'(type, old) {
+            if (!this.type_watch_ready || !old) return;
+            this.convertWorkSteps(work_phase_for(old), work_phase_for(type));
+        },
+    },
+    beforeRouteLeave(to, from, next) {
+        // Same as the article forms: ask before leaving with unsaved changes
+        // (form back button and browser back both pass through here).
+        if (this.is_back_action_query && !window.confirm(this.$t('common.confirm_leave_unsaved'))) {
+            next(false);
+            return;
+        }
+        next();
+    },
     mounted() {
         document.querySelector('body').style.marginLeft = '0';
         document.querySelector('.admin_page_header_navbar').style.marginLeft = '0';
     },
     methods: {
-        addStep() {
-            this.form.steps.push({ phase: 'work', label: '', duration_seconds: 30, image_url: '', instructions: '', _imageFile: null });
-        },
-        removeStep(index) {
-            this.form.steps.splice(index, 1);
+        /** Type changed (e.g. fingerboard → flexibility): offer to turn the old effort steps (Hang) into the new kind (Stretch). */
+        convertWorkSteps(from, to) {
+            if (from === to) return;
+            const affected = this.form.steps.filter(s => s.phase === from);
+            if (!affected.length) return;
+            const from_name = this.$t('admin.training.phase_' + from);
+            const to_name = this.$t('admin.training.phase_' + to);
+            if (!confirm(this.$t('admin.training.convert_steps_confirm', { count: affected.length, from: from_name, to: to_name }))) return;
+            affected.forEach(s => {
+                s.phase = to;
+                if (s.label) s.label = s.label.split(from_name).join(to_name);
+            });
         },
         generateStepsFromFormula() {
             const sets = parseInt(this.form.sets) || 0;
@@ -351,31 +362,32 @@ export default {
                 return;
             }
 
+            const work = this.workPhase;
+            const work_name = this.$t('admin.training.phase_' + work);
             const steps = [];
             for (let s = 1; s <= sets; s++) {
                 for (let r = 1; r <= reps; r++) {
-                    steps.push({
-                        phase: 'hang',
-                        label: this.$t('admin.training.generated_hang_label', { set: s, rep: r }),
+                    steps.push(new_step({
+                        phase: work,
+                        label: this.$t('admin.training.generated_work_label', { set: s, rep: r, phase: work_name }),
                         duration_seconds: this.form.hang_time,
-                        image_url: '', instructions: '', _imageFile: null,
-                    });
-                    if (!(s === sets && r === reps)) {
-                        steps.push({
+                    }));
+                    // Rest only between reps of a set — the last rep goes straight
+                    // into the recovery (or ends the workout), no rest around it.
+                    if (r < reps) {
+                        steps.push(new_step({
                             phase: 'rest',
                             label: this.$t('admin.training.generated_rest_label', { set: s }),
                             duration_seconds: this.form.rest_time,
-                            image_url: '', instructions: '', _imageFile: null,
-                        });
+                        }));
                     }
                 }
                 if (s < sets) {
-                    steps.push({
+                    steps.push(new_step({
                         phase: 'recover',
                         label: this.$t('admin.training.generated_recover_label', { set: s + 1 }),
                         duration_seconds: this.form.recover_time,
-                        image_url: '', instructions: '', _imageFile: null,
-                    });
+                    }));
                 }
             }
             this.form.steps = steps;
@@ -483,9 +495,11 @@ export default {
             this.errors = {};
 
             if (this.trainingMode === 'shop_product') {
-                const missingImage = this.form.steps.length === 0 || this.form.steps.some(s => !s.image_url && !s._imageFile);
-                if (missingImage) {
-                    this.errors = { steps: [this.$t('admin.training.step_image_required_error')] };
+                const missing = this.form.steps.map((s, i) => (!s.image_url && !s._imageFile) ? '#' + (i + 1) : null).filter(Boolean);
+                if (this.form.steps.length === 0 || missing.length) {
+                    this.errors = { steps: [this.$t('admin.training.step_image_required_error') + (missing.length ? ' ' + this.$t('admin.training.steps_without_image', { steps: missing.join(', ') }) : '')] };
+                    this.tab_num = 2;
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
                     return;
                 }
             }
@@ -495,12 +509,17 @@ export default {
             axios
             .post('/set_training/create_training', this.buildFormData())
             .then(() => {
+                this.is_back_action_query = false;
                 this.$router.push({ name: 'trainingsList' });
             })
             .catch(error => {
                 if (error.response && error.response.status == 422) {
                     this.errors = error.response.data.errors || {};
+                } else {
+                    const msg = error.response && error.response.data && (error.response.data.message || error.response.data.error);
+                    this.errors = { server: [this.$t('admin.training.save_failed_error') + (msg ? ' (' + msg + ')' : '')] };
                 }
+                window.scrollTo({ top: 0, behavior: 'smooth' });
             })
             .finally(() => this.is_loading = false);
         },
@@ -528,8 +547,30 @@ export default {
     background: #fff;
     border: 1px solid #ccc !important;
 }
-.mode-warning-box {
-    border: 2px solid #ffc107;
+.shop-product-block {
+    border: 2px dashed #ccced0;
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+    background: var(--cg-chalk);
+}
+.shop-product-block.is-shop {
+    border: 2px solid var(--cg-accent);
+    background: var(--cg-accent-soft);
+}
+.shop-product-block .spb-head {
+    font-size: 1.05rem;
+}
+.shop-product-block .spb-head i {
+    color: var(--cg-accent);
+}
+.shop-product-block .spb-warning {
+    font-weight: 600;
+}
+.shop-product-block .spb-linked {
+    border-top: 1px solid rgba(0, 0, 0, .1);
+}
+.training-details-title {
+    margin-bottom: .75rem;
 }
 .step-card {
     border-radius: 8px;

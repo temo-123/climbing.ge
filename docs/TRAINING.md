@@ -79,6 +79,10 @@ Many-to-many pivot listing every shop product *compatible* with a training (not 
 
 Optional ordered step-by-step breakdown for a training. A training with no rows here just runs the classic hang/rest/reps/sets/recover formula in the app's timer.
 
+**"Generate steps from formula"** (Steps tab of the add/edit form) builds, per set: effort → `rest` → … → effort (effort = `hang` for fingerboard/campus, `work` for strength/endurance, `stretch` for flexibility) (a `rest` only *between* reps), then one `recover` between sets. There is no `rest` before or after a `recover`, and none after the final hang. E.g. 2 sets × 3 reps of a fingerboard training = hang, rest, hang, rest, hang, recover, hang, rest, hang, rest, hang.
+
+All training admin forms (training add/edit, plan add/edit, price-category form) ask for confirmation (`common.confirm_leave_unsaved`) when leaving without saving — via the form's Back button or browser back — like the article forms. Steps editor, errors and validation details: [FUNCTIONS_DOCS/training/admin_training_forms.md](FUNCTIONS_DOCS/training/admin_training_forms.md).
+
 | Column | Type | Notes |
 |---|---|---|
 | `training_id` | `bigint unsigned` FK | → `trainings.id`, `ON DELETE CASCADE` — remapped from the original `varchar(64)` by `2026_08_12_204631_convert_training_ids_to_integer_pk`, same as `training_translations.training_id`, `plan_translations.plan_id`, and `plan_session_trainings.training_id` |

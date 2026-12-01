@@ -167,6 +167,7 @@ export default {
     name: 'TrainingPlanAddComponent',
     data() {
         return {
+            is_back_action_query: true,
             tab_num: 1,
             is_loading: false,
             levels: ['beginner', 'intermediate', 'expert', 'maintenance'],
@@ -188,6 +189,15 @@ export default {
             },
             errors: {},
         }
+    },
+    beforeRouteLeave(to, from, next) {
+        // Same as the article forms: ask before leaving with unsaved changes
+        // (form back button and browser back both pass through here).
+        if (this.is_back_action_query && !window.confirm(this.$t('common.confirm_leave_unsaved'))) {
+            next(false);
+            return;
+        }
+        next();
     },
     mounted() {
         document.querySelector('body').style.marginLeft = '0';
@@ -214,12 +224,16 @@ export default {
             axios
             .post('/set_training_plan/create_plan', this.form)
             .then(() => {
+                this.is_back_action_query = false;
                 this.$router.push({ name: 'trainingPlansList' });
             })
             .catch(error => {
                 if (error.response && error.response.status == 422) {
                     this.errors = error.response.data.errors || {};
+                } else {
+                    this.errors = { server: [this.$t('common.server_error_try_again')] };
                 }
+                window.scrollTo({ top: 0, behavior: 'smooth' });
             })
             .finally(() => this.is_loading = false);
         },

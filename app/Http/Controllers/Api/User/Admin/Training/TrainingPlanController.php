@@ -175,7 +175,7 @@ class TrainingPlanController extends Controller
             'sessions.*.day_index' => 'required_with:sessions|integer|min:0|max:6',
             'sessions.*.day_label' => 'required_with:sessions|string|max:40',
             'sessions.*.training_ids' => 'nullable|array',
-            'sessions.*.training_ids.*' => 'integer',
+            'sessions.*.training_ids.*' => 'integer|exists:trainings,id',
             'translations' => 'nullable|array',
         ]);
     }

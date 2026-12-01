@@ -37,6 +37,7 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Order details: price breakdown, delivery card, invoice PDF | [shop/order_details_invoice.md](shop/order_details_invoice.md) |
 | Training app: post-session feedback → deterministic adaptive next session (readiness, progression, pain safety, plan days), admin Planner & Feedback tabs | [training/adaptive_planner.md](training/adaptive_planner.md) |
 | Training app: paid categories (Pro / Elite) — locked trainings, entitlements & tiers, free trial, web checkout (TBC / Keepz), Google Play verify + RTDN webhook (renewals), admin price categories & payments | [training/paid_categories.md](training/paid_categories.md) |
+| Admin training forms: leave confirmation, error display, steps editor (collapse, reorder, bulk / per-phase image upload), generate-steps rules, step validation | [training/admin_training_forms.md](training/admin_training_forms.md) |
 | Shop online payment: TBC / Keepz gateway switch, checkout payment step, callback & status, stock on failure | [shop/online_payment.md](shop/online_payment.md) |
 | Donations: online payment (TBC / Keepz), bank-transfer tab, guest donations, admin list | [global/donations.md](global/donations.md) |
 | Service maps: one map embed per service (guide / shop / blog / summit / films) in site global data, shown on each About us page; admin-only save | [global/service_maps.md](global/service_maps.md) |
