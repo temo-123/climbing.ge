@@ -44,6 +44,74 @@ class ImageControllService
     }
 
     /**
+     * Like image_upload(), but an ANIMATED GIF / animated WEBP is stored as-is (original
+     * bytes, own extension) instead of being re-encoded — GD only decodes the first frame,
+     * so image_upload() turned every animation into a still. Used for training workout
+     * images (cover + step), where a looping GIF shows the movement. Static images keep
+     * the normal webp conversion + resize.
+     *
+     * @return string|null the new file name (.gif / .webp), or null if nothing was uploaded
+     */
+    public static function animated_image_upload($image_dir, $request, $form_value_id, $resize = 2)
+    {
+        [$file_temp_path, $isOwnTempFile] = ImageControllService::resolveImageSource($request, $form_value_id);
+        if (!$file_temp_path) {
+            return null;
+        }
+
+        $ext = ImageControllService::animated_image_extension($file_temp_path);
+        if ($ext === null) {
+            if ($isOwnTempFile) {
+                @unlink($file_temp_path);
+            }
+            return ImageControllService::image_upload($image_dir, $request, $form_value_id, $resize);
+        }
+
+        $dir = public_path($image_dir);
+        if (!file_exists($dir)) {
+            mkdir($dir, 0755, true);
+        }
+
+        $file_new_name = ImageControllService::generate_image_name() . '.' . $ext;
+        $copied = @copy($file_temp_path, $dir . $file_new_name);
+
+        if ($isOwnTempFile) {
+            @unlink($file_temp_path);
+        }
+
+        return $copied ? $file_new_name : null;
+    }
+
+    /**
+     * 'gif' / 'webp' when the file is an animated GIF / animated WEBP (checked on the
+     * bytes, not the client-sent name or mime), otherwise null.
+     */
+    public static function animated_image_extension(string $path): ?string
+    {
+        $bytes = @file_get_contents($path);
+        if ($bytes === false || strlen($bytes) < 16) {
+            return null;
+        }
+
+        if (str_starts_with($bytes, 'GIF87a') || str_starts_with($bytes, 'GIF89a')) {
+            if (@getimagesize($path) === false) {
+                return null;
+            }
+            // one Graphic Control Extension per frame — more than one = animation
+            $frames = preg_match_all('#\x00\x21\xF9\x04.{4}\x00[\x2C\x21]#s', $bytes);
+            return $frames > 1 ? 'gif' : null;
+        }
+
+        // RIFF....WEBPVP8X with the animation flag (bit 1 of the VP8X flags byte)
+        if (substr($bytes, 0, 4) === 'RIFF' && substr($bytes, 8, 4) === 'WEBP' && substr($bytes, 12, 4) === 'VP8X') {
+            $flags = ord($bytes[20] ?? "\0");
+            return ($flags & 0x02) && str_contains($bytes, 'ANMF') ? 'webp' : null;
+        }
+
+        return null;
+    }
+
+    /**
      * Downloads a remote image (e.g. a Google / Facebook profile photo) and stores it
      * like an upload: webp in $image_dir, same naming and resize modes as image_upload().
      * https only, ≤ 5 MB, must be an image. Returns the new file name, or null on any

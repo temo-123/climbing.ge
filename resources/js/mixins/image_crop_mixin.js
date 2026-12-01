@@ -1,6 +1,9 @@
 export default {
     props: {
         crop_ratio_prop: { type: Object, default: null },
+        // true = a GIF skips the crop (the canvas crop keeps only its first frame,
+        // killing the animation) — used for training workout images
+        keep_gif_animation_prop: { type: Boolean, default: false },
     },
     data() {
         return {
@@ -12,6 +15,7 @@ export default {
     methods: {
         maybeCropImage(file) {
             if (!this.crop_ratio_prop) return Promise.resolve(file);
+            if (this.keep_gif_animation_prop && file.type === 'image/gif') return Promise.resolve(file);
 
             return new Promise((resolve) => {
                 const url = URL.createObjectURL(file);

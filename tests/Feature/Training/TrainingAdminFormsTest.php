@@ -92,6 +92,68 @@ class TrainingAdminFormsTest extends TestCase
         $this->assertSame('Open hand', $res->json('steps.0.instructions'));
     }
 
+    /** A real 1x1 GIF89a with $frames frames (frames > 1 = animated). */
+    private function gifBytes(int $frames): string
+    {
+        $gif = "GIF89a\x01\x00\x01\x00\x80\x00\x00" . "\x00\x00\x00\xff\xff\xff"
+            . "\x21\xFF\x0BNETSCAPE2.0\x03\x01\x00\x00\x00";
+        for ($i = 0; $i < $frames; $i++) {
+            $gif .= "\x21\xF9\x04\x04\x0A\x00\x00\x00"           // graphic control: 0.1s delay
+                . "\x2C\x00\x00\x00\x00\x01\x00\x01\x00\x00"      // image descriptor 1x1
+                . "\x02\x02\x44\x01\x00";                         // LZW pixel data
+        }
+        return $gif . "\x3B";
+    }
+
+    private function gifUpload(string $name, int $frames): UploadedFile
+    {
+        $path = tempnam(sys_get_temp_dir(), 'gif_');
+        file_put_contents($path, $this->gifBytes($frames));
+        return new UploadedFile($path, $name, 'image/gif', null, true);
+    }
+
+    private function storedPath(string $url): string
+    {
+        return public_path(ltrim(parse_url($url, PHP_URL_PATH), '/'));
+    }
+
+    public function test_animated_gif_cover_and_step_images_keep_their_animation(): void
+    {
+        Sanctum::actingAs($this->admin());
+        $body = $this->formBody(['image' => $this->gifUpload('cover.gif', 3)]);
+        $body['steps'][0]['image'] = $this->gifUpload('hang.gif', 2);
+
+        $res = $this->post('/api/set_training/create_training', $body, ['Accept' => 'application/json'])->assertCreated();
+
+        $cover = $res->json('image_url');
+        $this->assertStringEndsWith('.gif', $cover);
+        $this->assertSame($this->gifBytes(3), file_get_contents($this->storedPath($cover)));
+
+        $step = $res->json('steps.0.image_url');
+        $this->assertStringEndsWith('.gif', $step);
+        $this->assertSame($this->gifBytes(2), file_get_contents($this->storedPath($step)));
+
+        // the other step is a png — still converted to webp as before
+        $this->assertStringEndsWith('.webp', $res->json('steps.1.image_url'));
+
+        // replacing the cover on update keeps the animation too
+        $upd = $this->formBody(['name' => 'Renamed GIF', 'image' => $this->gifUpload('new.gif', 2), 'steps' => [
+            ['phase' => 'hang', 'duration_seconds' => 7, 'image_url' => $step],
+        ]]);
+        $res2 = $this->post('/api/set_training/update_training/' . $res->json('id'), $upd, ['Accept' => 'application/json'])->assertOk();
+        $this->assertStringEndsWith('.gif', $res2->json('image_url'));
+        $this->assertSame($step, $res2->json('steps.0.image_url'));
+    }
+
+    public function test_static_gif_is_still_converted_to_webp(): void
+    {
+        Sanctum::actingAs($this->admin());
+        $res = $this->post('/api/set_training/create_training', $this->formBody(['image' => $this->gifUpload('still.gif', 1)]), ['Accept' => 'application/json'])
+            ->assertCreated();
+        $this->assertStringEndsWith('.webp', $res->json('image_url'));
+        $this->assertFileExists($this->storedPath($res->json('image_url')));
+    }
+
     /** What TrainingPlanAddComponent posts (JSON of its form). */
     private function planBody(array $over = []): array
     {

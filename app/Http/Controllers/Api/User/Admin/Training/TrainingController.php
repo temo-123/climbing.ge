@@ -201,7 +201,7 @@ class TrainingController extends Controller
 
         $image_url = $data['image_url'] ?? null;
         if ($request->hasFile('image')) {
-            $uploaded = ImageControllService::image_upload('/images/training_img/', $request, 'image', 2);
+            $uploaded = ImageControllService::animated_image_upload('/images/training_img/', $request, 'image', 2);
             if ($uploaded) {
                 $image_url = url('/images/training_img/' . $uploaded);
             }
@@ -278,7 +278,7 @@ class TrainingController extends Controller
 
         $image_url = $data['image_url'] ?? null;
         if ($request->hasFile('image')) {
-            $uploaded = ImageControllService::image_upload('/images/training_img/', $request, 'image', 2);
+            $uploaded = ImageControllService::animated_image_upload('/images/training_img/', $request, 'image', 2);
             if ($uploaded) {
                 $image_url = url('/images/training_img/' . $uploaded);
             }
@@ -386,7 +386,7 @@ class TrainingController extends Controller
             $image_url = $step['image_url'] ?? null;
 
             if ($request && $request->hasFile("steps.$index.image")) {
-                $uploaded = ImageControllService::image_upload('/images/training_step_img/', $request, "steps.$index.image", 2);
+                $uploaded = ImageControllService::animated_image_upload('/images/training_step_img/', $request, "steps.$index.image", 2);
                 if ($uploaded) {
                     $image_url = url('/images/training_step_img/' . $uploaded);
                 }

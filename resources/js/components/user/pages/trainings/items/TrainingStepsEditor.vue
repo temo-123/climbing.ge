@@ -142,6 +142,7 @@ export default {
         image_required: { type: Boolean, default: false },
         default_phase: { type: String, default: 'work' },
         crop_ratio_prop: { type: Object, default: () => ({ width: 16, height: 9 }) },
+        keep_gif_animation_prop: { type: Boolean, default: true },
         max_size_mb: { type: Number, default: 1.5 },
     },
     data() {

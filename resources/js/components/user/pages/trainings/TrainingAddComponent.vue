@@ -143,6 +143,7 @@
                     <single_image_add
                         :title_prop="$t('admin.training.cover_image_label')"
                         :crop_ratio_prop="{ width: 16, height: 9 }"
+                        :keep_gif_animation_prop="true"
                         @update_single_image="mainImageFile = $event"
                     />
                 </div>

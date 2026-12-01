@@ -148,6 +148,7 @@
                         :title_prop="$t('admin.training.cover_image_label')"
                         :existing_image_url_prop="form.image_url || ''"
                         :crop_ratio_prop="{ width: 16, height: 9 }"
+                        :keep_gif_animation_prop="true"
                         @update_single_image="mainImageFile = $event"
                     />
                 </div>
