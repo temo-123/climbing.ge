@@ -42,6 +42,7 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Admin training forms: leave confirmation, error display, steps editor (collapse, reorder, bulk / per-phase image upload), generate-steps rules, step validation | [training/admin_training_forms.md](training/admin_training_forms.md) |
 | Shop online payment: TBC / Keepz gateway switch, checkout payment step, callback & status, stock on failure | [shop/online_payment.md](shop/online_payment.md) |
 | Donations: online payment (TBC / Keepz), bank-transfer tab, guest donations, admin list | [global/donations.md](global/donations.md) |
+| Deleting things: what goes with what (cascade / keep / company records), order & reservation snapshots, image-file cleanup, `storage:orphan-images` | [../BACKEND/DATA_DELETION.md](../BACKEND/DATA_DELETION.md) |
 | Service maps: one map embed per service (guide / shop / blog / summit / films) in site global data, shown on each About us page; admin-only save | [global/service_maps.md](global/service_maps.md) |
 | Order placement: one service for checkout / manual / legacy orders, stock, buyer linking, test suite | [shop/order_placement.md](shop/order_placement.md) |
 | Shop dashboard order & revenue charts | [shop/order_statistics.md](shop/order_statistics.md) |

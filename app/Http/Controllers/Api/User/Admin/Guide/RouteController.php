@@ -201,7 +201,7 @@ class RouteController extends Controller
         $auth = PermissionService::authorize('route', 'del');
         if ($auth) return $auth;
 
-        $this->deleteOneRoute($request->route_id);
+        DB::transaction(fn () => $this->deleteOneRoute($request->route_id));
     }
 
     /**
@@ -213,11 +213,14 @@ class RouteController extends Controller
     private function deleteOneRoute($route_id)
     {
         $route = Route::where('id',strip_tags($route_id))->first();
+        if (!$route) return false;
 
-        // Delete related JSON data first to avoid foreign key constraint
+        // ascent photos; ascents, reviews and drawings go with the DB cascade
+        \App\Services\DeletionService::route_ascent_files([$route->id]);
         ClimbingRoutesJson::where('route_id', $route->id)->delete();
 
         $route->delete();
+        return true;
     }
 
     public function bulk_delete(Request $request)

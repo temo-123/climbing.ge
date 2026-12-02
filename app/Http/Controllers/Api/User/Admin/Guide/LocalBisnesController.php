@@ -463,7 +463,8 @@ class LocalBisnesController extends Controller
         $auth = PermissionService::authorize('local_bisnes', 'del');
         if ($auth) return $auth;
 
-        $this->deleteOneLocalBisnes($request->bisnes_id);
+        if (!Suport_local_bisnes::where('id', $request->bisnes_id)->exists()) return response()->json(['message' => 'Not found'], 404);
+        DB::transaction(fn () => $this->deleteOneLocalBisnes($request->bisnes_id));
     }
 
     /**
@@ -485,7 +486,10 @@ class LocalBisnesController extends Controller
                 $image ->delete();
             }
         }
+        $locale_ids = array_filter([$bisnes->us_bisnes_id, $bisnes->ka_bisnes_id]);
         $bisnes ->delete();
+        // the en/ka rows hang off the business (suport_local_bisneses → locale_bisneses), so the DB can't cascade them
+        Locale_bisnes::whereIn('id', $locale_ids)->delete();
     }
 
     public function bulk_delete(Request $request)

@@ -28,6 +28,9 @@ class Tour_reservation extends Model
         'city',
         'text',
         'tour_id',
+        // snapshot kept when the tour is deleted (tour_id → NULL)
+        'tour_title',
+        'tour_title_ka',
         'guide_id',
         'verificate',
         'verified_at',

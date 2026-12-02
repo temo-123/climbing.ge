@@ -174,6 +174,7 @@ export default {
             if (codes.includes('out_of_stock')) return this.$t('user.cart.fix_issues_to_checkout_tooltip')
             if (codes.includes('below_min_order')) return this.$t('user.co.min_block')
             if (codes.includes('invalid_address') || codes.includes('no_address')) return this.$t('user.co.pick_address_first')
+            if (codes.includes('address_region_missing')) return this.$t('user.co.address_region_missing')
             return ''
         },
         can_place() {

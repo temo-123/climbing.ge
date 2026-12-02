@@ -157,7 +157,8 @@ class ServicesController extends Controller
         $auth = PermissionService::authorize('services', 'del');
         if ($auth) return $auth;
 
-        $this->deleteOneService($request->service_id);
+        $deleted = DB::transaction(fn () => $this->deleteOneService($request->service_id));
+        if (!$deleted) return response()->json(['message' => 'Not found'], 404);
     }
 
     /**
@@ -180,7 +181,10 @@ class ServicesController extends Controller
                 $image ->delete();
             }
         }
+        $locale_ids = array_filter([$service->us_service_id, $service->ka_service_id]);
         $service ->delete();
+        // the en/ka rows hang off the service (services → locale_services), so the DB can't cascade them
+        Locale_service::whereIn('id', $locale_ids)->delete();
 
         return true;
     }

@@ -259,7 +259,7 @@ class AdminUserOverviewService
                     ->leftJoin('tours as t', 't.id', '=', 'r.tour_id')
                     ->where('tu.user_id', $id)
                     ->select('r.id', 'r.check_in', 'r.persons', 'r.confirm', 'r.verificate', 'r.created_at',
-                        't.url_title as tour_url_title'),
+                        DB::raw('COALESCE(t.url_title, r.tour_title) as tour_url_title')),
                 'r.id'
             ),
             // Gear rentals linked to this account (rentals.user_id) — FUNCTIONS_DOCS/shop/gear_rental.md

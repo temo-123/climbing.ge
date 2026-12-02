@@ -28,8 +28,8 @@ class Product_option extends Model
             // Detach from warehouses
             $option->warehouse()->detach();
 
-            // Delete related order_products records
-            \App\Models\Shop\Order_products::where('product_option_id', $option->id)->delete();
+            // Order lines are NOT deleted: they are company records with their own
+            // snapshot; order_products.product_option_id becomes NULL (FK SET NULL)
 
             // Delete related cart records
             \App\Models\Shop\Cart::where('option_id', $option->id)->delete();

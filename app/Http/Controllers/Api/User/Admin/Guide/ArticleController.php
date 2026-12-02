@@ -429,7 +429,10 @@ class ArticleController extends Controller
         $auth = PermissionService::authorize('article', 'del');
         if ($auth) return $auth;
 
-        $this->deleteOneArticle($request->article_id);
+        if (!Article::where('id', (int) $request->article_id)->exists()) {
+            return response()->json(['error' => 'Not found'], 404);
+        }
+        DB::transaction(fn () => $this->deleteOneArticle($request->article_id));
     }
 
     /**
@@ -443,6 +446,7 @@ class ArticleController extends Controller
     private function deleteOneArticle($global_id)
     {
         $global_article = Article::where('id',strip_tags($global_id))->first();
+        if (!$global_article) return;
 
         $image_path = 'images/'.$global_article->category.'_img/';
 

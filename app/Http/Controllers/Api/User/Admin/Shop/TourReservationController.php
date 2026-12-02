@@ -36,7 +36,8 @@ class TourReservationController extends Controller
             ->mapWithKeys(fn ($t) => [$t->id => optional($t->us_tour)->title ?: $t->url_title]);
         return $rows->map(function ($r) use ($names, $me, $titles) {
             $a = $r->toArray();
-            $a['tour_title'] = $titles[$r->tour_id] ?? null;
+            // a deleted tour: the title saved with the reservation
+            $a['tour_title'] = $titles[$r->tour_id] ?? $r->tour_title;
             $a['guide_name'] = $r->guide_id ? ($names[$r->guide_id] ?? null) : null;
             $a['is_mine'] = $me && (int) $r->guide_id === (int) $me;
             return $a;

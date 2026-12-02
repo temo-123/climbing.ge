@@ -257,7 +257,7 @@ class ProductController extends Controller
         $auth = PermissionService::authorize('product', 'del');
         if ($auth) return $auth;
 
-        $this->deleteOneProduct($request->product_id);
+        DB::transaction(fn () => $this->deleteOneProduct($request->product_id));
     }
 
     /**

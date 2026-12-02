@@ -40,6 +40,7 @@ URL: `APP_SSH + SHOP_URL + /confirm_reservation/{id}/{token}` (shop route `confi
 | `verify_method` | `email` (reserver clicked the link) / `admin` (verified or created in the panel) (new) |
 | `text` | now `TEXT` (was varchar 191 — the form allows 1000 characters) |
 | `verify_sent_at` / `verify_sent_count` | last time the confirmation mail went out / how many times (first send + resends) — the admin timeline (new) |
+| `tour_title` / `tour_title_ka` | the tour's title when the reservation was made. Deleting a tour keeps its reservations (`tour_id` → NULL, was `CASCADE`); table and modals then show this title with "(tour deleted)". [Data deletion](../../BACKEND/DATA_DELETION.md) |
 
 Migrations `2026_11_10_120000_add_verification_fields_to_tour_reservations.php`, `2026_11_10_150000_add_verify_mail_tracking_to_tour_reservations.php` (count only goes up when the mail did not throw). Old confirmed rows have `verified_at = NULL`; the table then shows only ✓. Optional backfill:
 

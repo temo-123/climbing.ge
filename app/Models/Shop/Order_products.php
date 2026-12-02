@@ -20,6 +20,12 @@ class Order_products extends Model
         'stock_warehouse_id',
         'combination_id',
         'combination_options',
+        // snapshot kept when the product / option is deleted (OrderService::line_snapshot)
+        'product_title',
+        'product_title_ka',
+        'option_name',
+        'currency',
+        'sale_type',
     ];
 
     protected $casts = [

@@ -34,6 +34,7 @@
                             <button type="button" class="gr__link" @click="$emit('show_tour', r.tour.id)">{{ tour_title }}</button>
                             <small v-if="!r.tour.published" class="gr__muted ms-1">({{ $t('admin.tour.rd_unpublished') }})</small>
                         </template>
+                        <span v-else-if="r.tour_title">{{ (ka && r.tour_title_ka) || r.tour_title }} <small class="gr__muted">({{ $t('admin.tour.rd_tour_deleted') }})</small></span>
                         <span v-else>—</span>
                         <dl class="gr__facts">
                             <template v-if="tour_location">

@@ -125,7 +125,7 @@ class MTPController extends Controller
         $auth = PermissionService::authorize('mtp', 'del');
         if ($auth) return $auth;
 
-        $this->deleteOneMtp($request->mtp_id);
+        DB::transaction(fn () => $this->deleteOneMtp($request->mtp_id));
     }
 
     /**
@@ -137,6 +137,9 @@ class MTPController extends Controller
     private function deleteOneMtp($mtp_id)
     {
         $mtp = Mtp::where('id',strip_tags($mtp_id))->first();
+        if (!$mtp) return false;
+        // ascent photos; ascents, reviews, pitches and drawings go with the DB cascade
+        \App\Services\DeletionService::mtp_ascent_files([$mtp->id]);
         $mtp_pitchs_count = Mtp_pitch::where('mtp_id',strip_tags($mtp->id))->count();
         if ($mtp_pitchs_count > 0) {
             $mtp_pitchs = Mtp_pitch::where('mtp_id',strip_tags($mtp->id))->get();

@@ -166,7 +166,8 @@ class LiveCameraController extends Controller
         if ($auth) return $auth;
 
         // dd($request->id);
-        $deleted = LiveCamera::where('id', $request->id)->delete();
+        // with its photo files
+        $deleted = \App\Services\DeletionService::delete_live_cameras([$request->id]);
         return response()->json(['deleted' => $deleted > 0], $deleted ? 200 : 404);
     }
 
@@ -179,9 +180,9 @@ class LiveCameraController extends Controller
             'ids.*' => 'integer',
         ]);
 
-        LiveCamera::destroy($request->ids);
+        $count = \App\Services\DeletionService::delete_live_cameras($request->ids);
 
-        return response()->json(['success' => true, 'count' => count($request->ids)]);
+        return response()->json(['success' => true, 'count' => $count]);
     }
 
     function bulk_publish(Request $request) {

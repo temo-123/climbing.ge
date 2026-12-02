@@ -67,6 +67,8 @@ class TourCategoryController extends Controller
         if ($auth) return $auth;
         
         $deleted_product_category = Tour_category::where("id", "=", $id)->first();
+        if (!$deleted_product_category) return response()->json(['error' => 'Not found'], 404);
+        // its tours stay, without a category (tours.category_id → NULL)
         $deleted_product_category -> delete();
     }
 

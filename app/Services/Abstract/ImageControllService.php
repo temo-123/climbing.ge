@@ -238,22 +238,61 @@ class ImageControllService
      */
     public static function image_delete($image_dir, $editing_model_value, $db_value)
     {
-        // delete product file
-        $fileName = $editing_model_value->$db_value;
-        $file = public_path($image_dir . pathinfo($fileName, PATHINFO_FILENAME) . '.webp');
-        
-        $original_file = public_path($image_dir . 'origin_img/' . $fileName);
-        
-        if(file_exists($file) && file_exists($original_file)){
-            File::delete($file);
-            File::delete($original_file);
-        } 
-        if(file_exists($file)){
-            File::delete($file);
+        ImageControllService::delete_file($image_dir, $editing_model_value->$db_value ?? null);
+    }
+
+    /**
+     * Removes one stored image: the file itself ($dir/name — also covers animated
+     * .gif uploads), its .webp version and the legacy origin_img/ copy. A missing
+     * file is skipped. Empty names and external URLs (Google/Facebook avatars) are
+     * ignored, and the name is reduced to its basename, so nothing outside $image_dir
+     * can be touched.
+     */
+    public static function delete_file($image_dir, $file_name): void
+    {
+        $file_name = is_string($file_name) ? trim($file_name) : '';
+        if ($file_name === '' || preg_match('#^(https?:)?//#i', $file_name)) {
+            return;
         }
-        if(file_exists($original_file)){
-            File::delete($original_file);
+        $file_name = basename(str_replace('\\', '/', $file_name));
+        if ($file_name === '' || $file_name === '.' || $file_name === '..') {
+            return;
         }
+
+        $dir = rtrim(ltrim((string) $image_dir, '/'), '/') . '/';
+        $paths = array_unique([
+            public_path($dir . $file_name),
+            public_path($dir . pathinfo($file_name, PATHINFO_FILENAME) . '.webp'),
+            public_path($dir . 'origin_img/' . $file_name),
+        ]);
+        // inside a DB transaction the files go only once it commits — a rolled-back
+        // delete keeps its images; outside a transaction this runs right away
+        \Illuminate\Support\Facades\DB::afterCommit(function () use ($paths) {
+            foreach ($paths as $path) {
+                if (is_file($path)) {
+                    File::delete($path);
+                }
+            }
+        });
+    }
+
+    /**
+     * Same as delete_file() for a stored public URL such as training image_url
+     * ("https://climbing.ge/images/training_img/x.webp"). Only files under public/images/
+     * of this site are removed; other hosts are left alone.
+     */
+    public static function delete_file_by_url(?string $url): void
+    {
+        if (!$url) return;
+        $host = parse_url($url, PHP_URL_HOST);
+        if ($host && $host !== parse_url((string) config('app.url'), PHP_URL_HOST) && !str_ends_with($host, '.' . (string) parse_url((string) config('app.url'), PHP_URL_HOST)) && $host !== request()->getHost()) {
+            return;
+        }
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        if (!preg_match('#^/?(images/[A-Za-z0-9_\-/]+/)([^/]+)$#', $path, $m) || str_contains($m[1], '..')) {
+            return;
+        }
+        ImageControllService::delete_file($m[1], $m[2]);
     }
 
     private static function generate_image_name()

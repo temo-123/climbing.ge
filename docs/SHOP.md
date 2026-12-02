@@ -174,6 +174,9 @@ orders
     ├── item_price, total_price   # price snapshot at placement (sale price: option discount applied)
     ├── list_price, item_discount # regular price + option sale % at placement (NULL before 2026-11-09)
     ├── stock_warehouse_id        # where stock was taken (NULL = none), cleared on release
+    ├── product_title, product_title_ka, option_name, currency, sale_type
+    │                             # snapshot at placement — the line survives a deleted product / option
+    │                             # (product_id / product_option_id → NULL). docs/BACKEND/DATA_DELETION.md
 ```
 
 Order statuses: `pending` → `processing` → `shipped` → `delivered` / `cancelled`
@@ -244,7 +247,7 @@ tours (global)
 ├── tour_prices (days, persons_min/max, price, per_person|per_group) — calculator rules
 ├── tour_seasons (from/to month+day, yearly) + tours.all_year / duration_* / start_weekdays / booking_lead_days — [schedule](FUNCTIONS_DOCS/shop/tour_schedule.md)
 ├── user_tours (guides, is_main = general guide) — [guides](FUNCTIONS_DOCS/shop/tour_guides.md)
-├── tour_reservations (check_in, persons, days, tour_language, price_total/currency/details, guide_id = guide in charge, completed_at, commission_percent/amount/paid_at, contact, verificate / verified_at / verify_method)
+├── tour_reservations (check_in, persons, days, tour_language, price_total/currency/details, guide_id = guide in charge, completed_at, commission_percent/amount/paid_at, contact, verificate / verified_at / verify_method, tour_title / tour_title_ka = snapshot — a deleted tour leaves its reservations with tour_id NULL, see [data deletion](BACKEND/DATA_DELETION.md))
 │   └── tour_reservation_guide_changes (switch history)
 │   └── tour_reservation_users (pivot → users)
 └── user_tours (pivot → users, for booked tours)

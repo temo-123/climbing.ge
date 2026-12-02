@@ -330,6 +330,8 @@ class TrainingController extends Controller
             return response()->json(['error' => 'Cannot delete a training that is used in a training plan'], 422);
         }
 
+        // cover + step images (a URL a copied workout still uses is kept)
+        \App\Services\DeletionService::training_files($training->id);
         $training->delete();
 
         return response()->json(['success' => true]);
@@ -349,6 +351,9 @@ class TrainingController extends Controller
         $deletable = array_diff($request->ids, $blocked->all());
 
         if (!empty($deletable)) {
+            foreach ($deletable as $id) {
+                \App\Services\DeletionService::training_files((int) $id);
+            }
             Training::whereIn('id', $deletable)->delete();
         }
 

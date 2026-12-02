@@ -29,7 +29,7 @@ The shipping cost itself comes from the region rule `OrderService::region_shippi
 |---|---|---|
 | `GET get_order/get_all_orders` | `order › show` | each row also gets `order_type`, `shipping_method`, `shipping_cost`, `payment_method`, `items_count`, `order_total` (`OrderService::list_summary`, no per-order queries) |
 | `GET get_order/get_user_purchules` | buyer | same summary columns for own orders |
-| `GET get_order/get_order_detals/{id}?locale=` | `order › show` | `order`, `order_type`, `payment_method`, `buyer`, `order_products` (localized `title`, `option_name`, `item_price`, `total_price`, `currency`), `totals`, `delivery`, `related_users` |
+| `GET get_order/get_order_detals/{id}?locale=` | `order › show` | `order`, `order_type`, `payment_method`, `buyer`, `order_products` (localized `title`, `option_name`, `item_price`, `total_price`, `currency`, `product_deleted` — the product was deleted, title/option come from the line's snapshot), `totals`, `delivery`, `related_users` |
 | `GET get_order/get_my_purchase_detail/{id}?locale=` | buyer, own order | same, without `buyer` / `related_users` |
 | `GET get_order/invoice_pdf/{id}?locale=ka\|en` | `order › show` | PDF download `INV-000123.pdf` |
 | `GET get_order/my_invoice_pdf/{id}?locale=ka\|en` | buyer, own order only (404 otherwise) | same PDF |

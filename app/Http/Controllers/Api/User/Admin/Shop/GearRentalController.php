@@ -83,7 +83,11 @@ class GearRentalController extends Controller
             return response()->json(['message' => 'This warehouse has gear out on active rentals — return them first.'], 422);
         }
         $was_general = $warehouse->general;
-        $warehouse->delete();   // stock rows cascade; old rentals keep their history (warehouse → null)
+        DB::transaction(function () use ($warehouse) {
+            // a service page showing this warehouse's prices falls back to the general one
+            \App\Models\Shop\Service::where('link_type', 'gear_rental')->where('link_id', $warehouse->id)->update(['link_id' => null]);
+            $warehouse->delete();   // stock rows cascade; old rentals keep their history (warehouse → null)
+        });
         if ($was_general && ($next = RentalWarehouse::orderBy('id')->first())) $next->update(['general' => true]);
 
         return response()->json(['deleted' => true]);

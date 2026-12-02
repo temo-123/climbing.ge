@@ -83,6 +83,9 @@ class TourReservationService
             'city' => $data['city'] ?? null,
             'text' => $data['text'] ?? null,
             'tour_id' => $tour_id,
+            // kept when the tour is deleted later (tour_id is then NULL)
+            'tour_title' => $tour ? (optional($tour->us_tour)->title ?: (optional($tour->ka_tour)->title ?: $tour->url_title)) : null,
+            'tour_title_ka' => $tour ? (optional($tour->ka_tour)->title ?: optional($tour->us_tour)->title) : null,
             // the tour's general guide is in charge (TourGuideService)
             'guide_id' => TourGuideService::main_guide_id($tour_id),
             'verificate' => 0,

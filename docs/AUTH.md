@@ -415,15 +415,15 @@ Self-service, permanent account deletion — required by the Google Play User Da
 
 - `200 {"message":"Account deleted"}` — all Sanctum tokens are revoked.
 - `422` — missing `confirm`, or `errors.password` = `"The password is incorrect."`.
-- `409` — the user authored blog `posts` (`posts.user_id` is NOT NULL); an admin must handle it.
+- (Until December 2026 a `409` refused users who authored blog posts; posts now stay with `posts.user_id = NULL`.)
 
 ### What is deleted vs kept
 
-- **Deleted:** the user, tokens, social accounts, roles/permissions, notifications, unused addresses, favorites, cart, follows, training sync data, the `non_registered_commenters` row, profile image. Tables with an FK cascade to `users` are cleaned by the database.
+- **Deleted:** the user, tokens, social accounts, roles/permissions, notifications, unused addresses, favorites, cart, follows, training sync data, the `non_registered_commenters` row, the profile image file (own uploads only; before December 2026 a wrong path left it on disk) and the photo files of deleted ascents. Tables with an FK cascade to `users` are cleaned by the database.
 - **User's choice — `keep`** (optional array, values from `AccountDeletionService::KEEPABLE`): `ascents` (summit + multi-pitch + route), `reviews` (route + MTP reviews), `product_feedbacks`, `comments` (article comments). Anything **not** in `keep` is deleted. Anything in `keep` stays public but anonymized: comments, product feedbacks and summit ascents get `name = "Deleted user"`, `surname = ""`, `email = NULL`; route reviews, MTP reviews, MTP ascents and route ascents get `user_id = NULL` (made nullable, `ON DELETE SET NULL` for the two FK tables, by `2026_10_18_140000_make_review_and_ascent_user_id_nullable.php`). The delete page shows these as four "Delete my …" checkboxes, all checked by default; public review/ascent modals label user-less rows `guide.route.deleted_user`.
-- **Kept, detached (`user_id = NULL`):** `orders`, `donations`, and addresses used by an order — accounting records. `2026_10_17_120000_make_user_adreses_user_id_nullable.php` makes `user_adreses.user_id` nullable (`ON DELETE SET NULL`) for this.
+- **Kept, detached (`user_id = NULL`):** `orders`, `donations`, addresses used by an order, `user_training_payments` and blog `posts` — company records. `2026_10_17_120000_make_user_adreses_user_id_nullable.php` and `2026_12_02_150000_fix_delete_rules_and_keep_company_records.php` make these nullable (`ON DELETE SET NULL`). Full rules: [BACKEND/DATA_DELETION.md](BACKEND/DATA_DELETION.md).
 
-No soft-delete or grace period — deletion is immediate. Admin `set_user/del_user` and `bulk_delete` do **not** use this service.
+No soft-delete or grace period — deletion is immediate. Admin `set_user/del_user` and `bulk_delete` use the same service with every `KEEPABLE` kind kept (anonymized) — before December 2026 they deleted the row directly and failed with a 500 for users who had commented.
 
 ### Public web page
 

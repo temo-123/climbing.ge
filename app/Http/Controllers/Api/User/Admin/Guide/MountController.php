@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\User\Admin\Guide;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 use App\Services\MountSystemService;
 use App\Services\PermissionService;
@@ -296,8 +297,17 @@ class MountController extends Controller
     {
         $auth = PermissionService::authorize('mount_massive', 'del');
         if ($auth) return $auth;
-        $deleted_product_category = Mount::where("id", "=", $id)->first();
-        $deleted_product_category -> delete();
+        $mount = Mount::where("id", "=", $id)->first();
+        if (!$mount) return response()->json(['error' => 'Not found'], 404);
+        self::delete_mount($mount);
+    }
+
+    // the mount + its en/ka text rows (they were left behind); article links cascade
+    private static function delete_mount(Mount $mount): void
+    {
+        $locale_ids = array_filter([$mount->us_mount_id, $mount->ka_mount_id]);
+        $mount->delete();
+        if ($locale_ids) \App\Models\Guide\Locale_mount::whereIn('id', $locale_ids)->delete();
     }
 
     public function bulk_delete(Request $request)
@@ -310,9 +320,10 @@ class MountController extends Controller
             'ids.*' => 'integer',
         ]);
 
-        Mount::destroy($request->ids);
+        $mounts = Mount::whereIn('id', $request->ids)->get();
+        DB::transaction(fn () => $mounts->each(fn ($m) => self::delete_mount($m)));
 
-        return response()->json(['success' => true, 'count' => count($request->ids)]);
+        return response()->json(['success' => true, 'count' => $mounts->count()]);
     }
 
     public function bulk_publish(Request $request)

@@ -11,7 +11,7 @@ CLAUDE.md's [Common Backend Pitfalls](../../CLAUDE.md#common-backend-pitfalls) s
 - [Bug Class 1 — Sanctum Guard Mismatch](#bug-class-1--sanctum-guard-mismatch)
 - [Bug Class 2 — Public Endpoints Over-Exposing User Data](#bug-class-2--public-endpoints-over-exposing-user-data)
 - [Bug Class 3 — Dead / Broken Routes](#bug-class-3--dead--broken-routes)
-- [Bug Classes 5–8 — December 2026 audit](#bug-classes-58--december-2026-audit)
+- [Bug Classes 5–9 — December 2026 audit](#bug-classes-59--december-2026-audit)
 - [Other Bugs Found (Not Part of Either Class)](#other-bugs-found-not-part-of-either-class)
 - [Reviewed and Found Clean](#reviewed-and-found-clean)
 - [Known Issues Left Unfixed — Flagged for a Deliberate Decision](#known-issues-left-unfixed--flagged-for-a-deliberate-decision)
@@ -138,7 +138,7 @@ APP_CONFIG_CACHE=/tmp/x.php php artisan route:list
 
 **Quick fix on a server:** `php artisan config:clear`.
 
-## Bug Classes 5–8 — December 2026 audit
+## Bug Classes 5–9 — December 2026 audit
 
 All instances below were fixed on 2026-12-02; `tests/Feature/SecurityHardeningTest.php` keeps them fixed. (The repository is public: this section names the *classes* and the rules, not step-by-step details.)
 
@@ -151,6 +151,8 @@ All instances below were fixed on 2026-12-02; `tests/Feature/SecurityHardeningTe
 **Class 8 — e-mail links and public lookups by sequential id.** The follower unsubscribe deleted any row by id, and the donation "thank you" endpoint returned donor contact details by id. Rules: links that change something carry an HMAC (`ServiceFollowing::unfollow_token()`, like `notifications/unsubscribe`); a public lookup by id returns only what the page shows.
 
 Also changed in this audit: login / register / password endpoints are rate-limited (`auth_login`, `auth_register`, `auth_password` limiters), `TrustProxies` trusts Cloudflare so per-IP limits see the real client, a password change or reset signs out other devices, the forgot-password answer no longer reveals whether an address is registered, baseline security headers (`SecurityHeaders` middleware), `Secure` session cookie on https, and the login RSA key pair moved out of git (`php artisan auth:login-keys`, [AUTH.md](../AUTH.md#password-encryption)).
+
+**Class 9 — deletes that take too much, too little, or crash.** A delete followed whatever the foreign keys happened to say: deleting a product or an option deleted its order lines (also in a `Product_option::deleting` model event); deleting a brand / subcategory deleted its products, a tour category its tours and their reservations; deleting a crag, sector, route, warehouse or commenting user failed half-way (`NO ACTION` keys); child image files were never removed. Rules and the full table: [DATA_DELETION.md](DATA_DELETION.md) — children that can't exist alone `CASCADE`, pointers `SET NULL`, company records (orders, lines, reservations, payments) never go with something else; files first via `DeletionService`, inside a transaction (files are removed after commit). `tests/Feature/DataDeletionTest.php`.
 
 ---
 
@@ -203,7 +205,8 @@ Run through this whenever you add a controller method, or touch one that handles
 5. **Own data?** If the method reads or changes "my" row by an id from the URL, the query must also filter by the caller (`where('user_id', $request->user()->id)`) — an id alone is never proof of ownership (Class 5).
 6. **Does it accept a file, a URL or HTML?** Extension from content, `http(s)`-only URLs, no raw `v-html` of untrusted HTML (Class 7).
 7. **Is it reachable from an e-mail link or keyed on an e-mail address?** Signed link (HMAC + `hash_equals`), and no linking/claiming before the address is verified (Classes 6, 8).
-8. Run `php -l` on every file you touch before considering it done; there's no build step to catch a syntax error for you at review time.
+8. **Does it delete something?** Check every table that references it (the SQL in [DATA_DELETION.md](DATA_DELETION.md)): what goes with it, what stays with a NULL link, and that no order / reservation / payment is lost; remove child files first (Class 9).
+9. Run `php -l` on every file you touch before considering it done; there's no build step to catch a syntax error for you at review time.
 
 ---
 

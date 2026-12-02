@@ -304,7 +304,13 @@
             tour_guides() { return (this.details && this.details.tour_guides) || []; },
             tour_title() {
                 const t = this.tour;
-                if (!t) return this.$t('admin.tour.tour_hash_prefix') + (this.reservation ? this.reservation.tour_id : '');
+                if (!t) {
+                    // the tour was deleted: the title saved with the reservation
+                    const r = (this.details && this.details.tour_title ? this.details : this.reservation) || {};
+                    const saved = (this.locale === 'ka' && r.tour_title_ka) || r.tour_title;
+                    if (saved) return saved + ' (' + this.$t('admin.tour.rd_tour_deleted') + ')';
+                    return this.$t('admin.tour.tour_hash_prefix') + (this.reservation ? this.reservation.tour_id : '');
+                }
                 return t[this.locale + '_title'] || t.us_title || t.url_title;
             },
             tour_location() { return this.tour ? (this.tour[this.locale + '_location'] || this.tour.us_location || '') : ''; },

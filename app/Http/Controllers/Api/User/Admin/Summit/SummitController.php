@@ -7,6 +7,7 @@ use App\Services\ElevationService;
 use App\Services\PermissionService;
 use App\Services\URLTitleService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 use App\Models\Summit\Summit;
 use App\Models\Summit\SummitAscent;
@@ -146,7 +147,12 @@ class SummitController extends Controller
     {
         if ($auth = PermissionService::authorize('summit', 'del')) return $auth;
 
-        Summit::findOrFail($id)->delete();
+        $summit = Summit::findOrFail($id);
+        // cover + ascent photos; ascents, tracks and route links go with the DB cascade
+        DB::transaction(function () use ($summit) {
+            \App\Services\DeletionService::summit_files($summit->id);
+            $summit->delete();
+        });
         return response()->json(['message' => 'Deleted']);
     }
 
@@ -159,9 +165,16 @@ class SummitController extends Controller
             'ids.*' => 'integer',
         ]);
 
-        Summit::destroy($request->ids);
+        $count = 0;
+        DB::transaction(function () use ($request, &$count) {
+            foreach (Summit::whereIn('id', $request->ids)->get() as $summit) {
+                \App\Services\DeletionService::summit_files($summit->id);
+                $summit->delete();
+                $count++;
+            }
+        });
 
-        return response()->json(['success' => true, 'count' => count($request->ids)]);
+        return response()->json(['success' => true, 'count' => $count]);
     }
 
     public function bulk_publish(Request $request)
@@ -201,9 +214,13 @@ class SummitController extends Controller
             'ids.*' => 'integer',
         ]);
 
-        SummitAscent::destroy($request->ids);
+        $ascents = SummitAscent::whereIn('id', $request->ids)->get(['id', 'photo']);
+        foreach ($ascents as $ascent) {
+            \App\Services\Abstract\ImageControllService::delete_file(\App\Services\DeletionService::SUMMIT_ASCENT_IMG, $ascent->photo);
+        }
+        SummitAscent::whereIn('id', $ascents->pluck('id'))->delete();
 
-        return response()->json(['success' => true, 'count' => count($request->ids)]);
+        return response()->json(['success' => true, 'count' => $ascents->count()]);
     }
 
     public function update_coordinates(Request $request, $id)
@@ -556,7 +573,9 @@ class SummitController extends Controller
     {
         if ($auth = PermissionService::authorize('summit', 'del')) return $auth;
 
-        SummitAscent::findOrFail($id)->delete();
+        $ascent = SummitAscent::findOrFail($id);
+        \App\Services\Abstract\ImageControllService::delete_file(\App\Services\DeletionService::SUMMIT_ASCENT_IMG, $ascent->photo);
+        $ascent->delete();
 
         return response()->json(['message' => 'Deleted']);
     }

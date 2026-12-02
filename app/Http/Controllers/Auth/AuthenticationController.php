@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\Blog\Post;
 use App\Services\AccountDeletionService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -138,10 +137,7 @@ class AuthenticationController extends Controller
             ], 422);
         }
 
-        // posts.user_id is NOT NULL — staff who authored blog posts are deleted by an admin
-        if (Post::where('user_id', $user->id)->exists()) {
-            return response()->json(['message' => 'This account owns blog posts. Please contact support to delete it.'], 409);
-        }
+        // blog posts stay (company content) — posts.user_id becomes NULL
 
         AccountDeletionService::delete($user, $request->input('keep', []));
 

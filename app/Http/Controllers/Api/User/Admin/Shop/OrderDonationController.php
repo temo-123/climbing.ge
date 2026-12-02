@@ -20,11 +20,19 @@ class OrderDonationController extends Controller
 {
     public static function has_donation(int $order_id): bool
     {
+        return self::donation_lines()->where('order_products.order_id', $order_id)->exists();
+    }
+
+    /**
+     * Donation lines — by the product's sale type, or by the line's snapshot when the
+     * product has been deleted since (order_products.product_id is then NULL).
+     */
+    private static function donation_lines()
+    {
         return DB::table('order_products')
-            ->join('products', 'products.id', '=', 'order_products.product_id')
-            ->where('order_products.order_id', $order_id)
-            ->where('products.sale_type', 'donation')
-            ->exists();
+            ->leftJoin('products', 'products.id', '=', 'order_products.product_id')
+            ->where(fn ($q) => $q->where('products.sale_type', 'donation')
+                ->orWhere(fn ($q) => $q->whereNull('products.id')->where('order_products.sale_type', 'donation')));
     }
 
     private function own_order(Request $request, $order_id): ?Order
@@ -79,18 +87,13 @@ class OrderDonationController extends Controller
     {
         if ($auth = PermissionService::authorize('order', 'show')) return $auth;
 
-        $order_ids = DB::table('order_products')
-            ->join('products', 'products.id', '=', 'order_products.product_id')
-            ->where('products.sale_type', 'donation')
-            ->distinct()
-            ->pluck('order_products.order_id');
+        $order_ids = self::donation_lines()->distinct()->pluck('order_products.order_id');
 
-        $lines = DB::table('order_products')
-            ->join('products', 'products.id', '=', 'order_products.product_id')
+        $lines = self::donation_lines()
             ->leftJoin('locale_products as lp', 'lp.id', '=', 'products.us_product_id')
             ->whereIn('order_products.order_id', $order_ids)
-            ->where('products.sale_type', 'donation')
-            ->get(['order_products.order_id', 'order_products.quantity', 'order_products.total_price', 'products.url_title', 'lp.title'])
+            ->get(['order_products.order_id', 'order_products.quantity', 'order_products.total_price', 'products.url_title',
+                DB::raw('COALESCE(lp.title, order_products.product_title) as title')])
             ->groupBy('order_id');
 
         $orders = Order::whereIn('id', $order_ids)
@@ -108,7 +111,7 @@ class OrderDonationController extends Controller
                 'created_at'     => (string) $o->created_at,
                 'buyer_name'     => $o->user ? trim($o->user->name . ' ' . $o->user->surname) : null,
                 'buyer_email'    => $o->user->email ?? null,
-                'products_label' => $l->map(fn ($x) => ($x->title ?: $x->url_title) . ' × ' . $x->quantity)->implode(', '),
+                'products_label' => $l->map(fn ($x) => ($x->title ?: ($x->url_title ?: '—')) . ' × ' . $x->quantity)->implode(', '),
                 'donation_total' => round((float) $l->sum('total_price'), 2),
                 'has_info'       => (bool) $i,
                 'display_name'   => $i->display_name ?? null,

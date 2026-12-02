@@ -21,6 +21,7 @@ use App\Models\User\User_permission;
 
 use App\Services\Abstract\ImageControllService;
 use App\Services\PermissionService;
+use App\Services\AccountDeletionService;
 use App\Services\AdminUserOverviewService;
 
 class UsersController extends Controller
@@ -354,37 +355,20 @@ class UsersController extends Controller
         $auth = PermissionService::authorize('user', 'del');
         if ($auth) return $auth;
         $deliting_user = User::where('id', $user_id)->first();
-
-        if (Auth::user()->id != $deliting_user->id) {
-            if(User_role::where('user_id', '=', $deliting_user->id)->count() > 0){
-                $user_roles = User_role::where('user_id', '=', $deliting_user->id)->first();
-                $user_roles -> delete();
-            }
-    
-            if(user_notification::where('user_id', '=', $deliting_user->id)->count() > 0){
-                $user_notifications = user_notification::where('user_id', '=', $deliting_user->id)->first();
-                $user_notifications -> delete();
-            }
-    
-            if(User_permission::where('user_id', '=', $deliting_user->id)->count() > 0){
-                $user_parmissions = User_permission::where('user_id', '=', $deliting_user->id)->get();
-    
-                foreach ($user_parmissions as $user_parmission) {
-                    $user_parmission -> delete();
-                }
-            }
-
-            if ($deliting_user->image) {
-                ImageControllService::image_delete('images/user_profil_img/'.$deliting_user->image.'_img/', $deliting_user, 'image');
-            }
-
-            $deliting_user ->delete();
-
-            return("User deleted socsesful");
+        if (!$deliting_user) {
+            return response()->json(['error' => 'Not found'], 404);
         }
-        else {
+
+        if (Auth::user()->id == $deliting_user->id) {
             return("You don`t can delete yourself! :)");
         }
+
+        // Same path as self-deletion: orders / donations / payments stay with the user
+        // link removed; the user's ascents, reviews and comments stay anonymized
+        // (docs/BACKEND/DATA_DELETION.md)
+        AccountDeletionService::delete($deliting_user, AccountDeletionService::KEEPABLE);
+
+        return("User deleted socsesful");
     }
 
     public function bulk_delete(Request $request)
@@ -404,36 +388,12 @@ class UsersController extends Controller
             return response()->json(['success' => true, 'count' => 0]);
         }
 
-        DB::transaction(function () use ($ids) {
-            foreach ($ids as $id) {
-                $deliting_user = User::find($id);
-                if (!$deliting_user) continue;
+        $count = 0;
+        foreach (User::whereIn('id', $ids)->get() as $deliting_user) {
+            AccountDeletionService::delete($deliting_user, AccountDeletionService::KEEPABLE);
+            $count++;
+        }
 
-                if (User_role::where('user_id', '=', $deliting_user->id)->count() > 0) {
-                    $user_roles = User_role::where('user_id', '=', $deliting_user->id)->first();
-                    $user_roles->delete();
-                }
-
-                if (user_notification::where('user_id', '=', $deliting_user->id)->count() > 0) {
-                    $user_notifications = user_notification::where('user_id', '=', $deliting_user->id)->first();
-                    $user_notifications->delete();
-                }
-
-                if (User_permission::where('user_id', '=', $deliting_user->id)->count() > 0) {
-                    $user_parmissions = User_permission::where('user_id', '=', $deliting_user->id)->get();
-                    foreach ($user_parmissions as $user_parmission) {
-                        $user_parmission->delete();
-                    }
-                }
-
-                if ($deliting_user->image) {
-                    ImageControllService::image_delete('images/user_profil_img/'.$deliting_user->image.'_img/', $deliting_user, 'image');
-                }
-
-                $deliting_user->delete();
-            }
-        });
-
-        return response()->json(['success' => true, 'count' => count($ids)]);
+        return response()->json(['success' => true, 'count' => $count]);
     }
 }

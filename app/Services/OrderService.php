@@ -102,6 +102,29 @@ class OrderService
     }
 
     /**
+     * What an order line remembers about its product, so the order still reads
+     * right after the product / option is deleted (the links are then NULL):
+     * product_title (en), product_title_ka, option_name, currency, sale_type.
+     */
+    public static function line_snapshot(?int $product_id, ?int $option_id, ?int $combination_id = null): array
+    {
+        $option = $option_id ? Product_option::find($option_id, ['id', 'name', 'currency', 'product_id']) : null;
+        $combo  = $combination_id ? \App\Models\Shop\ProductOptionCombination::find($combination_id, ['id', 'name', 'currency', 'product_id']) : null;
+        $product = Product::with(['us_product:id,title', 'ka_product:id,title'])
+            ->find($product_id ?: ($option->product_id ?? $combo->product_id ?? null), ['id', 'url_title', 'sale_type', 'us_product_id', 'ka_product_id']);
+
+        $us = $product?->us_product?->title ?: null;
+        $ka = $product?->ka_product?->title ?: null;
+        return [
+            'product_title'    => $us ?: ($ka ?: $product?->url_title),
+            'product_title_ka' => $ka ?: $us,
+            'option_name'      => $option->name ?? ($combo->name ?? null),
+            'currency'         => ($option->currency ?? null) ?: ($combo->currency ?? null),
+            'sale_type'        => $product?->sale_type,
+        ];
+    }
+
+    /**
      * Order lines with localized product title, snapshotted unit price and line total.
      * Keeps the legacy `product` / `option` / `quantity` / `item_price` / `total_price`
      * keys the modals already read.
@@ -120,7 +143,9 @@ class OrderService
         foreach ($rows as $row) {
             $option  = $options->get($row->product_option_id);
             $product = $products->get($row->product_id) ?? ($option ? $products->get($option->product_id) : null);
-            if (!$option && !$product) continue;
+            // a deleted product / option keeps its line: title, option and price come
+            // from the snapshot taken when the order was placed
+            if (!$option && !$product && !$row->product_title) continue;
 
             $quantity   = (int) $row->quantity;
             // Price snapshotted at order creation; the option's current price
@@ -129,8 +154,8 @@ class OrderService
             $line_total = $row->total_price !== null ? (float) $row->total_price : round($unit_price * $quantity, 2);
 
             $title = $locale === 'ka'
-                ? ($product?->ka_product?->title ?: $product?->us_product?->title)
-                : ($product?->us_product?->title ?: $product?->ka_product?->title);
+                ? ($product?->ka_product?->title ?: $product?->us_product?->title ?: $row->product_title_ka ?: $row->product_title)
+                : ($product?->us_product?->title ?: $product?->ka_product?->title ?: $row->product_title ?: $row->product_title_ka);
 
             $combo = $row->combination_id ? $combos->get($row->combination_id) : null;
 
@@ -140,8 +165,8 @@ class OrderService
                 'option'      => $option ? $option->only(['id', 'name', 'price', 'currency'])
                                : ($combo ? ProductService::combination_option_data($combo) : null),
                 'title'       => $title ?: ($product->url_title ?? '—'),
-                // a deleted combination keeps its line (snapshotted price), just without a name
-                'option_name' => $option->name ?? ($combo->name ?? null),
+                'option_name' => $option->name ?? ($combo->name ?? $row->option_name),
+                'product_deleted' => !$product,
                 'is_combination' => (bool) $row->combination_id,
                 'quantity'    => $quantity,
                 'item_price'  => round($unit_price, 2),
@@ -150,7 +175,7 @@ class OrderService
                 'list_price'    => $row->list_price !== null ? (float) $row->list_price : null,
                 'item_discount' => $row->item_discount !== null ? (float) $row->item_discount : 0.0,
                 'total_price' => round($line_total, 2),
-                'currency'    => ($option->currency ?? null) ?: '₾',
+                'currency'    => ($option->currency ?? null) ?: ($row->currency ?: '₾'),
             ];
         }
         return $items;
@@ -253,7 +278,7 @@ class OrderService
             return [
                 'quantity'    => (int) $row->quantity,
                 'total_price' => $row->total_price !== null ? (float) $row->total_price : round($unit * (int) $row->quantity, 2),
-                'currency'    => ($row->option->currency ?? null) ?: '₾',
+                'currency'    => ($row->option->currency ?? null) ?: ($row->currency ?: '₾'),
             ];
         })->all();
         $totals = self::totals($order, $items);

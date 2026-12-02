@@ -33,7 +33,8 @@ class TrainingPaymentController extends Controller
             ->map(fn(UserTrainingPayment $p) => [
                 'id' => $p->id,
                 'user_id' => $p->user_id,
-                'user_label' => $p->user ? trim($p->user->name . ' ' . $p->user->surname) . ' · ' . $p->user->email : '#' . $p->user_id,
+                // payments of a deleted account stay (accounting) with user_id NULL
+                'user_label' => $p->user ? trim($p->user->name . ' ' . $p->user->surname) . ' · ' . $p->user->email : ($p->user_id ? '#' . $p->user_id : \App\Services\AccountDeletionService::DELETED_NAME),
                 'group_name' => $groups[$p->category_group_id] ?? ('#' . $p->category_group_id),
                 'category_group_id' => $p->category_group_id,
                 'period' => $p->period,

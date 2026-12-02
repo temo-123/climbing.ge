@@ -10,10 +10,13 @@ use Illuminate\Support\Facades\DB;
  * Permanently deletes a user account and its personal data (Google Play User
  * Data policy) — used by POST /api/account/delete.
  *
- * Kept (detached, user_id = NULL): orders, donations and addresses used by
- * orders — retained for accounting. Ascents, reviews, product feedbacks and
- * comments are deleted unless the user chose to keep them anonymized ($keep).
- * Tables with an FK cascade to users are cleaned up by the database itself.
+ * Kept (detached, user_id = NULL): orders, donations, training payments, blog
+ * posts and addresses used by orders — company records. Ascents, reviews,
+ * product feedbacks and comments are deleted unless kept anonymized ($keep);
+ * an admin deleting an account keeps them all (UsersController). Tables with an
+ * FK cascade to users are cleaned up by the database itself; photo files of
+ * deleted ascents and the profile photo are removed here.
+ * Rules: docs/BACKEND/DATA_DELETION.md
  */
 class AccountDeletionService
 {
@@ -69,6 +72,7 @@ class AccountDeletionService
                 DB::table('mtp_ascents')->where('user_id', $id)->update(['user_id' => null]);
                 DB::table('route_ascents')->where('user_id', $id)->update(['user_id' => null]);
             } else {
+                DeletionService::user_ascent_files($id);
                 DB::table('summit_ascents')->whereIn('id', $ascent_ids)->delete();
                 DB::table('mtp_ascents')->where('user_id', $id)->delete();
                 DB::table('route_ascents')->where('user_id', $id)->delete();
@@ -88,9 +92,8 @@ class AccountDeletionService
 
             DB::table('orders')->where('user_id', $id)->update(['user_id' => null]);
 
-            if ($user->image) {
-                ImageControllService::image_delete('images/user_profil_img/'.$user->image.'_img/', $user, 'image');
-            }
+            // own upload only — a Google/Facebook URL is skipped by delete_file()
+            ImageControllService::delete_file('images/user_profil_img/', $user->image);
 
             $user->delete();
         });

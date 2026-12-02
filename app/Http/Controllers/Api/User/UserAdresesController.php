@@ -139,7 +139,17 @@ class UserAdresesController extends Controller
         if ($request->isMethod('delete')) {
             $item = User_adreses::where('id', '=', $request->adres_id)->where('user_id', '=', Auth::user()->id)->first();
             if ($item) {
-                $item -> delete();
+                // an address an order was shipped to is company data: it only leaves the
+                // user's list (user_id = NULL), the order keeps it (docs/BACKEND/DATA_DELETION.md)
+                $on_order = \DB::table('orders')->where('adres_id', $item->id)->exists()
+                    || \DB::table('user_adrese_order')->where('user_adrese_id', $item->id)->exists();
+                if ($on_order) {
+                    $item->user_id = null;
+                    $item->is_default = 0;
+                    $item->save();
+                } else {
+                    $item -> delete();
+                }
             }
         }
     }

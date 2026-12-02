@@ -73,6 +73,8 @@ class ProductSubcategoryController extends Controller
         if ($auth) return $auth;
         
         $deleted_product_subcategory = Product_subcategory::where("id", "=", $request->id)->first();
+        if (!$deleted_product_subcategory) return response()->json(['error' => 'Not found'], 404);
+        // its products stay, without a subcategory (products.subcategory_id → NULL)
         $deleted_product_subcategory -> delete();
     }
 

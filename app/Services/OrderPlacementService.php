@@ -65,6 +65,12 @@ class OrderPlacementService
             throw new OrderPlacementException('Invalid payment method', 'invalid_payment');
         }
 
+        // The address's shipping region was deleted: never ship it for free.
+        $region = Shiped_region::find($address->region_id);
+        if (!$region) {
+            throw new OrderPlacementException('Your address has no shipping region. Edit the address and choose one.', 'address_region_missing');
+        }
+
         $code = $sale_code ? self::valid_sale_code($sale_code) : null;
         // Discounts don't stack — whichever benefits the customer most.
         $discount = max((float) (self::partner_for_user($buyer->id)['discount'] ?? 0), (float) ($code->discount ?? 0));
@@ -74,7 +80,7 @@ class OrderPlacementService
             'user_id'         => $buyer->id,
             'adres_id'        => $address->id,
             'delivery_method' => 'delivery',
-            'region'          => Shiped_region::find($address->region_id),
+            'region'          => $region,
             'payment'         => $payment,
             'items'           => $items,
             'warehouse_id'    => Warehouse::where('general', 1)->value('id'),
@@ -301,7 +307,9 @@ class OrderPlacementService
             ])->save();
 
             foreach ($lines as $line) {
-                Order_products::create([
+                Order_products::create(OrderService::line_snapshot(
+                    $line['product_id'] ?? null, $line['product_option_id'] ?? null, $line['combination_id'] ?? null
+                ) + [
                     'order_id'           => $order->id,
                     'product_id'         => $line['product_id'],
                     'product_option_id'  => $line['product_option_id'],
@@ -506,6 +514,7 @@ class OrderPlacementService
         if (!$address_id) $issues[] = ['code' => 'no_address'];
         if ($address) {
             $r = Shiped_region::find($address->region_id);
+            if (!$r) $issues[] = ['code' => 'address_region_missing'];
             $rule = OrderService::region_shipping($r, $subtotal);
             $shipping = $rule['cost'];
             $region = [

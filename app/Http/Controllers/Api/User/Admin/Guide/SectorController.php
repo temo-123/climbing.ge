@@ -181,7 +181,7 @@ class SectorController extends Controller
         $auth = PermissionService::authorize('sector', 'del');
         if ($auth) return $auth;
 
-        $this->deleteOneSector($request->sector_id);
+        DB::transaction(fn () => $this->deleteOneSector($request->sector_id));
     }
 
     /**
@@ -192,22 +192,9 @@ class SectorController extends Controller
      */
     private function deleteOneSector($sector_id)
     {
-        $sector = Sector::where('id',strip_tags($sector_id))->first();
-
-        // delete product file
-        $sector_images_count = Sector_image::where('sector_id',strip_tags($sector_id))->count();
-
-        if ($sector_images_count > 0) {
-            $sector_images = Sector_image::where('sector_id',strip_tags($sector_id))->get();
-            foreach ($sector_images as $sector_image) {
-                CanvasService::deleteSectorImageCanvasData($sector_image->id);
-                ImageControllService::image_delete('images/sector_img/', $sector_image, 'image');
-                $sector_image->delete();
-            }
-        }
-
-        // delete product from db
-        $sector ->delete();
+        // topo images + drawings, overview images no other sector uses, ascent photos
+        // of its routes / MTPs; routes, MTPs, reviews and ascents go with the cascade
+        return \App\Services\DeletionService::delete_sectors([(int) $sector_id]) > 0;
     }
 
     public function bulk_delete(Request $request)

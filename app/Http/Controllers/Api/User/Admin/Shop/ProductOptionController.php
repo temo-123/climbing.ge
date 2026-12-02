@@ -18,7 +18,6 @@ use App\Services\PermissionService;
 use App\Models\Shop\Product;
 use App\Models\Shop\Product_option;
 use App\Models\Shop\Option_image;
-use App\Models\Shop\Order_products;
 use App\Models\Shop\Cart;
 use Illuminate\Support\Facades\DB;
 
@@ -155,9 +154,8 @@ class ProductOptionController extends Controller
                 return response()->json(['error' => 'Product option not found'], 404);
             }
             
-            // Delete related order_products records to avoid foreign key constraint violation
-            Order_products::where('product_option_id', '=', $option->id)->delete();
-            
+            // Order lines are company records: they keep their snapshot (title, option,
+            // price) and only lose the link — order_products.product_option_id is SET NULL
             // Delete related cart records to avoid foreign key constraint violation
             Cart::where('option_id', '=', $option->id)->delete();
             

@@ -373,8 +373,10 @@ class LocaleContentControllService
                           (is_object($global_model) && $global_model instanceof \App\Models\Shop\Product);
         
         if ($isArticleModel) {
-            // Delete child records first to prevent foreign key constraint violations
-            
+            // Sectors (→ routes, MTPs, topo files), live cameras and mountain-route
+            // images own files the database cascade can't remove (DeletionService)
+            \App\Services\DeletionService::article_children((int) $global_id);
+
             // Delete spot_rocks_images
             $spotRockImages = \App\Models\Guide\Spot_rocks_image::where('article_id', '=', $global_id)->get();
             foreach ($spotRockImages as $spotImage) {
@@ -420,17 +422,17 @@ class LocaleContentControllService
         }
         
         if ($isProductModel) {
-            // Delete child records first to prevent foreign key constraint violations
-            
+            // gallery + option-combination image files (rows go with the DB cascade)
+            \App\Services\DeletionService::product_files((int) $global_id);
+
             // Delete product_options and their associated images
             $productOptions = \App\Models\Shop\Product_option::where('product_id', '=', $global_id)->get();
             foreach ($productOptions as $option) {
                 // Detach from warehouses to avoid foreign key constraint violation
                 $option->warehouse()->detach();
                 
-                // Delete related order_products records to avoid foreign key constraint violation
-                \App\Models\Shop\Order_products::where('product_option_id', '=', $option->id)->delete();
-                
+                // Order lines are company records: they keep their snapshot (title, option,
+                // price) and only lose the link — order_products.product_option_id is SET NULL
                 // Delete related cart records to avoid foreign key constraint violation
                 \App\Models\Shop\Cart::where('option_id', '=', $option->id)->delete();
                 

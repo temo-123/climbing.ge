@@ -69,11 +69,15 @@ class ProductCategoryController extends Controller
     {
         $auth = PermissionService::authorize('product_category', 'del');
         if ($auth) return $auth;
-        // Delete all subcategories first to avoid foreign key constraint violation
-        Product_subcategory::where('category_id', $id)->delete();
-
         $deleted_product_category = Product_category::where("id", "=", $id)->first();
-        $deleted_product_category->delete();
+        if (!$deleted_product_category) return response()->json(['error' => 'Not found'], 404);
+
+        // its subcategories go with it; their products stay, without a subcategory
+        // (products.subcategory_id → NULL), so they can be filed again
+        DB::transaction(function () use ($id, $deleted_product_category) {
+            Product_subcategory::where('category_id', $id)->delete();
+            $deleted_product_category->delete();
+        });
     }
 
     public function bulk_delete(Request $request)

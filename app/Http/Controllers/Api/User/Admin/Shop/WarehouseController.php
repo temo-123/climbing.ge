@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\User\Admin\Shop;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 use App\Models\User\Warehouse;
 use App\Models\User\Warehouse_user;
@@ -58,8 +59,22 @@ class WarehouseController extends Controller
     public function del_warehouse (Request $request) {
         $auth = PermissionService::authorize('warehouse', 'del');
         if ($auth) return $auth;
+        if ($blocked = self::stock_left([(int) $request->id])) return $blocked;
         $deleted = Warehouse::where('id', $request->id)->delete();
         return response()->json(['deleted' => $deleted > 0], $deleted ? 200 : 400);
+    }
+
+    /**
+     * A warehouse that still holds stock is not deleted — the stock rows would go
+     * with it (warehouses_product_options cascades). Empty stock rows are fine.
+     * Orders keep their history (orders.warehouse_id → NULL).
+     */
+    private static function stock_left(array $ids)
+    {
+        $left = DB::table('warehouses_product_options')->whereIn('warehouse_id', $ids)->where('quantity', '>', 0)->count();
+        return $left
+            ? response()->json(['message' => "This warehouse still holds stock ($left product options). Move or write off the stock first."], 422)
+            : null;
     }
 
     /**
@@ -76,6 +91,7 @@ class WarehouseController extends Controller
             'ids.*' => 'integer',
         ]);
 
+        if ($blocked = self::stock_left($request->ids)) return $blocked;
         $deleted_count = Warehouse::destroy($request->ids);
 
         return response()->json(['success' => true, 'count' => $deleted_count]);

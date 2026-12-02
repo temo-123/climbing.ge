@@ -288,6 +288,12 @@ class GooglePlayBillingService
                     $row = $legacy;
                 }
             }
+            // a purchase of a deleted account (row kept for accounting, user_id NULL) goes
+            // to whoever presents its Google-verified token again — e.g. the same person
+            // after signing up anew
+            if ($row && $row->user_id === null) {
+                $row->update(['user_id' => $userId]);
+            }
             // order ids are unique per purchase; one stored for another account is never touched
             if ($row && $row->user_id !== $userId) {
                 Log::warning('Google Play: order belongs to another user', ['order' => $orderId, 'owner' => $row->user_id, 'user' => $userId]);
