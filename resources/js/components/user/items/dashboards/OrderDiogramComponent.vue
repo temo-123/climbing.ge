@@ -240,6 +240,7 @@
             setPeriod(p) {
                 if (p === this.selectedPeriod) return
                 this.selectedPeriod = p
+                this.$emit('period', p)   // the shop dashboard's "All paid" block follows the same period
                 this.fetchAll()
             },
             fetchAll() {

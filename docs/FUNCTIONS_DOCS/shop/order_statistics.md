@@ -46,4 +46,40 @@ The charts must agree with the order screens and never draw what didn't happen.
 
 The dashboard chart defaults to **7 days**; Today / 7 days / 30 days / 3 m / 6 m / 1 y / 2 y / All.
 
-Tests: `tests/Feature/Orders/OrderStatisticsTest.php`.
+## All paid
+
+Below the order charts, `items/dashboards/PaidOverviewComponent.vue` shows **everything the company is paid for**, with the same period (the chart's period buttons emit `period` and drive both). Data: `GET get_order/get_paid_dashboard/{period}` → `PaidRevenueService::build()` — same periods and buckets as the order charts.
+
+| Source | Counted (paid) | Pending | Amount / date | Permission |
+|---|---|---|---|---|
+| Shop orders | confirmed, not failed / cancelled (the chart's rule — the numbers match) | waiting for confirmation / payment | order total, GEL · `created_at` | `order:show` |
+| Tour bookings | confirmed by the guide (`verificate = 1`) | not confirmed yet | `price_total` in the tour's currency (EUR default), commission beside it · `created_at` | `tour_reservation:show` |
+| Donations | `status = paid` | `pending` / `processing` | `amount` · `created_at` | `donation:show` |
+| Training subscriptions | `status = paid` with an amount (free trials, 0-amount grants and refunded / canceled rows are not money) | `pending` | `amount` · `paid_at` (else `created_at`) | `training_payment:show` |
+| Gear rentals | `paid_at` set, not cancelled | active and not paid | `total` (deposit excluded) · `paid_at` | `gear_rental:show` |
+
+- A viewer gets only the sources they may see (403 when none). A colour belongs to its source (fixed slot), so a hidden source never repaints the others.
+- **Money is kept per currency, never added across currencies**: headline tiles "Total GEL", "Total EUR" + paid items; per source: paid count, money, % vs the previous same-length window (per currency), pending badge.
+- The per-source table is always visible (exact values, colour key, the counting rule under each name); the stacked column chart shows paid items per source per bucket. Palette: validated categorical slots 1–5, light + dark.
+
+## All data
+
+The bottom card of the shop dashboard (`dashboards/shop/assets/ShopDataTabsComponent.vue`) has tabs; each appears only for staff with that area's `show` permission:
+
+| Tab | Content | Data |
+|---|---|---|
+| **All data** (default) | one card per area with its current state, all time; counts that need action (waiting, overdue, ended not completed, unpaid, ending soon) are highlighted; "Table" opens the area's tab, "Open full page" its admin page (only when `can_open_route` allows) | `GET get_order/get_shop_overview` → `ShopOverviewService` |
+| Orders | the existing recent-orders list (status edit, details, custom order) | `get_order/get_all_orders` |
+| Tour reservations | id, tour, client, check-in, people, price, confirmed, completed, guide, date | `set_tour/get_reservation/get_all_reservations` |
+| Gear rentals | id, renter, gear, from, due, status, total, paid, warehouse | `set_gear_rental/rentals?scope=all` |
+| Workout subscriptions | id, user, program, period, amount, status, paid via, active now, until, date | `set_training_payment/get_all_payments` |
+
+Tables load the first time their tab is opened, use the admin data table (search, sort, no bulk actions) and link to the full page.
+
+`get_shop_overview` blocks (only areas the viewer may see, 403 when none):
+- **orders** — all, open (confirmed, not done / failed / cancelled), awaiting confirmation or payment, delivered / completed, failed + cancelled, this month, revenue all time (GEL, same rule as the charts).
+- **tours** — all, waiting for the guide, upcoming confirmed trips + people, completed, ended but not marked completed, guide fees not settled (per currency).
+- **rentals** — out now + pieces, overdue, out and unpaid, returned, cancelled, all.
+- **workouts** — active paying subscribers (distinct users), running trials, ending in 7 days, auto-renewing, unfinished payments, paid subscriptions + money per currency, workouts and plans free vs paid.
+
+Tests: `tests/Feature/Orders/OrderStatisticsTest.php`, `tests/Feature/Orders/PaidDashboardTest.php`, All data overview + per-area permissions (each source's rule, currencies apart, previous window, buckets, per-source permissions).

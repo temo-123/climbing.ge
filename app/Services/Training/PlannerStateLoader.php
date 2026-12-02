@@ -23,7 +23,7 @@ class PlannerStateLoader
     public static function trainings(): array
     {
         $out = [];
-        Training::with(['steps', 'products:id'])->where('is_published', 1)->orderBy('slug')->get()
+        Training::with(['steps', 'products:id', 'categoryGroups:id'])->where('is_published', 1)->orderBy('slug')->get()
             ->each(function (Training $t) use (&$out) {
                 $out[$t->slug] = NextSessionPlanner::trainingMeta(self::trainingRow($t));
             });
@@ -37,7 +37,7 @@ class PlannerStateLoader
             'intensity' => $t->intensity, 'stress_areas' => $t->stress_areas, 'min_rest_hours' => $t->min_rest_hours,
             'progression' => $t->progression, 'min_experience_years' => $t->min_experience_years,
             'hang_time' => $t->hang_time, 'rest_time' => $t->rest_time, 'reps' => $t->reps, 'sets' => $t->sets,
-            'recover_time' => $t->recover_time, 'category_group_id' => $t->category_group_id,
+            'recover_time' => $t->recover_time, 'category_group_id' => $t->category_group_id, 'category_group_ids' => $t->category_group_ids,
             'product_ids' => $t->products->pluck('id')->all(),
             'steps' => $t->steps->map(fn($s) => ['phase' => $s->phase, 'duration_seconds' => (int) $s->duration_seconds])->all(),
         ];
@@ -83,8 +83,10 @@ class PlannerStateLoader
 
         $plan = null;
         if (!empty($ctx['active_plan_id']) && !empty($ctx['plan_start_date'])) {
-            $p = TrainingPlan::with(['sessions.planSessionTrainings.training'])
+            $p = TrainingPlan::with(['categoryGroups:id', 'sessions.planSessionTrainings.training'])
                 ->where('slug', $ctx['active_plan_id'])->where('is_published', 1)->first();
+            // a paid plan the user doesn't hold (expired, refunded) is ignored, like a locked training
+            if ($p && !TrainingEntitlementService::canOpen($p->category_group_ids, TrainingEntitlementService::groupIds($user))) $p = null;
             if ($p) {
                 $plan = [
                     'id' => $p->slug, 'start_date' => $ctx['plan_start_date'], 'weeks' => (int) $p->weeks,

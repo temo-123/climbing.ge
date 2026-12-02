@@ -591,6 +591,29 @@ class OrderController extends Controller
         return response()->json($data);
     }
 
+    // Shop dashboard → "All paid": orders, tours, donations, training subscriptions,
+    // gear rentals — each only when the viewer may see it (PaidRevenueService).
+    public function get_paid_dashboard(Request $request)
+    {
+        $sources = \App\Services\PaidRevenueService::visible_sources();
+        if (!$sources) return response()->json(['error' => 'Unauthorized'], 403);
+
+        $data = \App\Services\PaidRevenueService::build((string) $request->route('period'), $sources);
+        if (!$data) return response()->json(['error' => 'Invalid period'], 400);
+
+        return response()->json($data);
+    }
+
+    // Shop dashboard → "All data": current state of orders, tour reservations, gear
+    // rentals and workout subscriptions — only the areas the viewer may see.
+    public function get_shop_overview()
+    {
+        $areas = \App\Services\ShopOverviewService::visible_areas();
+        if (!$areas) return response()->json(['error' => 'Unauthorized'], 403);
+
+        return response()->json(\App\Services\ShopOverviewService::build($areas));
+    }
+
     // Older table-shaped endpoints ([['Date','Orders'], [key, n], …]) — kept
     // for any caller still using them, now from the same corrected numbers.
     public function get_order_statistics(Request $request)

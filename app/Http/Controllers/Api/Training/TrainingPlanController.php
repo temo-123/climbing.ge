@@ -10,7 +10,7 @@ class TrainingPlanController extends Controller
 {
     function get_all_plans()
     {
-        $plans = TrainingPlan::with(['translations', 'sessions.planSessionTrainings.training.steps', 'sessions.planSessionTrainings.training.translations'])
+        $plans = TrainingPlan::with(['translations', 'categoryGroups:id', 'sessions.planSessionTrainings.training.steps', 'sessions.planSessionTrainings.training.translations', 'sessions.planSessionTrainings.training.products', 'sessions.planSessionTrainings.training.categoryGroups:id'])
             ->where('is_published', 1)
             ->get();
 
@@ -21,7 +21,7 @@ class TrainingPlanController extends Controller
 
     function get_plan_data($id)
     {
-        $plan = TrainingPlan::with(['translations', 'sessions.planSessionTrainings.training.steps', 'sessions.planSessionTrainings.training.translations'])
+        $plan = TrainingPlan::with(['translations', 'categoryGroups:id', 'sessions.planSessionTrainings.training.steps', 'sessions.planSessionTrainings.training.translations', 'sessions.planSessionTrainings.training.products', 'sessions.planSessionTrainings.training.categoryGroups:id'])
             ->where('slug', strip_tags($id))
             ->where('is_published', 1)
             ->first();
@@ -33,8 +33,15 @@ class TrainingPlanController extends Controller
         return self::format($plan, TrainingEntitlementService::groupIds(auth('sanctum')->user()));
     }
 
+    /**
+     * A paid plan (linked to one or more categories) the caller holds none of keeps its name and
+     * schedule for the paywall, but every workout in it comes back locked (no steps).
+     * docs/FUNCTIONS_DOCS/training/paid_categories.md
+     */
     public static function format(TrainingPlan $plan, array $entitledGroupIds = []): array
     {
+        $locked = !TrainingEntitlementService::canOpen($plan->category_group_ids, $entitledGroupIds);
+
         return [
             'id' => $plan->slug,
             'name' => $plan->name,
@@ -46,11 +53,14 @@ class TrainingPlanController extends Controller
             'daysPerWeek' => $plan->days_per_week,
             'weeks' => $plan->weeks,
             'isPreset' => true,
+            'categoryGroupId' => $plan->category_group_id,   // lowest tier, older app builds
+            'categoryGroupIds' => $plan->category_group_ids,
+            'isLocked' => $locked,
             'sessions' => $plan->sessions->map(fn($session) => [
                 'dayIndex' => $session->day_index,
                 'dayLabel' => $session->day_label,
                 'workouts' => $session->planSessionTrainings->map(
-                    fn($pst) => TrainingController::format($pst->training, $entitledGroupIds)
+                    fn($pst) => TrainingController::format($pst->training, $entitledGroupIds, $locked)
                 )->values(),
             ])->values(),
             'translations' => $plan->translations->mapWithKeys(fn($t) => [

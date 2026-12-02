@@ -75,8 +75,12 @@ class DashboardOverviewController extends Controller
     {
         $week = now()->subDays(7);
         $blocks = [];
+        // ?blocks=shop,rentals → only those cards (a page showing one card skips the rest);
+        // no parameter = every card the user may see (admin home, menu badges)
+        $only = array_filter(explode(',', (string) $request->query('blocks', '')));
+        $want = fn (string $block) => !$only || in_array($block, $only, true);
 
-        if (PermissionService::checkPermission('article', 'show')) {
+        if ($want('guide') && PermissionService::checkPermission('article', 'show')) {
             $blocks['guide'] = [
                 'draft_articles'    => DB::table('articles')->where('published', 0)->count(),
                 'hazard_reports'    => DB::table('area_condition_reports')->whereIn('condition', AreaConditionReport::WARNINGS)->where('admin_hidden', false)->where('created_at', '>=', now()->subDays(AreaConditionReport::WARNING_DAYS))->count(),
@@ -88,7 +92,7 @@ class DashboardOverviewController extends Controller
                 'draft_category' => DB::table('articles')->where('published', 0)->selectRaw('category, COUNT(*) n')->groupBy('category')->orderByDesc('n')->value('category'),
             ];
         }
-        if (PermissionService::checkPermission('comment', 'show')) {
+        if ($want('moderation') && PermissionService::checkPermission('comment', 'show')) {
             $blocks['moderation'] = [
                 'comment_complaints' => DB::table('article_comment_complaints')->count(),
                 'new_comments'       => DB::table('article_comments')->where('created_at', '>=', $week)->whereNull('deleted_at')->count(),
@@ -97,12 +101,12 @@ class DashboardOverviewController extends Controller
             ];
         }
         // open content reports (App Store 1.2: act within 24 h) — docs/FUNCTIONS_DOCS/user/content_reports.md
-        if (PermissionService::checkPermission('content_report', 'show')) {
+        if ($want('moderation') && PermissionService::checkPermission('content_report', 'show')) {
             $blocks['moderation'] = array_merge($blocks['moderation'] ?? [], [
                 'content_reports' => DB::table('content_reports')->where('status', 'open')->count(),
             ]);
         }
-        if (PermissionService::checkPermission('order', 'show')) {
+        if ($want('shop') && PermissionService::checkPermission('order', 'show')) {
             // Same rules as the shop dashboard charts (OrderStatisticsService):
             // confirmed, not failed / cancelled; revenue = products − discount
             // + shipping. revenue_week used to sum orders.payment_amount, which
@@ -116,7 +120,7 @@ class DashboardOverviewController extends Controller
                 'back_in_stock_waiting' => DB::table('stock_notifications')->whereNull('notified_at')->count(),
             ];
         }
-        if (PermissionService::checkPermission('tour_reservation', 'show')) {
+        if ($want('tours') && PermissionService::checkPermission('tour_reservation', 'show')) {
             // check_in is "YYYY-MM-DD" (older rows "…THH:mm") — string compare against today works
             $today = now()->toDateString();
             $upcoming = fn ($q) => $q->whereNotNull('check_in')->where('check_in', '>=', $today);
@@ -127,8 +131,40 @@ class DashboardOverviewController extends Controller
                 'tour_upcoming'      => DB::table('tour_reservations')->where('verificate', 1)->where($upcoming)->count(),
                 'tour_new_week'      => DB::table('tour_reservations')->where('created_at', '>=', $week)->count(),
             ];
+            // same counting as the shop dashboard's "All data" card (ShopOverviewService)
+            $t = \App\Services\ShopOverviewService::tours();
+            $blocks['tours']['tour_to_complete'] = $t['to_complete'];
+            $blocks['tours']['tour_fees_unpaid'] = $t['fees_unpaid_count'];
         }
-        if (PermissionService::checkPermission('user', 'show')) {
+        if ($want('training') && PermissionService::checkPermission('training_payment', 'show')) {
+            // workout (training app) subscriptions — paid = status paid with an amount (no trials)
+            $w = \App\Services\ShopOverviewService::workouts();
+            $paid_week = DB::table('user_training_payments')->where('status', 'paid')->where('amount', '>', 0)
+                ->whereRaw('COALESCE(paid_at, created_at) >= ?', [$week]);
+            $blocks['training'] = [
+                'training_paid_week'    => (clone $paid_week)->count(),
+                'training_revenue_week' => round((float) (clone $paid_week)->where(fn ($q) => $q->whereNull('currency')->orWhere('currency', 'GEL'))->sum('amount'), 2),
+                'training_subscribers'  => $w['subscribers'],
+                // ending within 7 days and not renewing by itself — a reminder may keep them
+                'training_ending_soon'  => DB::table('user_training_payments')->where('status', 'paid')->where('period', '!=', 'trial')
+                    ->where('auto_renew', 0)->whereBetween('expires_at', [now(), now()->addDays(7)])->count(),
+                'training_pending'      => $w['pending'],
+            ];
+        }
+        if ($want('rentals') && PermissionService::checkPermission('gear_rental', 'show')) {
+            // same numbers as the Gear rental page (GearRentalService::summary)
+            $r = \App\Services\GearRentalService::summary();
+            $blocks['rentals'] = [
+                'rental_overdue'       => $r['overdue'],
+                'rental_due_today'     => $r['due_today'],
+                'rental_unpaid'        => $r['unpaid'],
+                'rental_out'           => $r['active'],
+                'rental_pieces_out'    => $r['pieces_out'],
+                'rental_pieces_total'  => $r['pieces_total'],
+                'rental_revenue_month' => $r['revenue_month'],
+            ];
+        }
+        if ($want('users') && PermissionService::checkPermission('user', 'show')) {
             $blocks['users'] = [
                 'total'      => DB::table('users')->count(),
                 'new_week'   => DB::table('users')->where('created_at', '>=', $week)->count(),
@@ -150,6 +186,8 @@ class DashboardOverviewController extends Controller
         if (isset($blocks['moderation'])) $series['comments'] = $daily('article_comments');
         if (isset($blocks['shop'])) $series['orders'] = $daily('orders');
         if (isset($blocks['tours'])) $series['reservations'] = $daily('tour_reservations');
+        if (isset($blocks['training'])) $series['training_payments'] = $daily('user_training_payments');
+        if (isset($blocks['rentals'])) $series['rentals'] = $daily('rentals');
 
         return response()->json(['blocks' => $blocks, 'series' => $series]);
     }

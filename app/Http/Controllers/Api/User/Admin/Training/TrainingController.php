@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Training\Training;
 use App\Services\Abstract\ImageControllService;
 use App\Services\PermissionService;
+use App\Services\Training\TrainingAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -28,11 +29,19 @@ class TrainingController extends Controller
         'category_group_id' => 'nullable|integer|exists:training_category_groups,id',
     ];
 
+    /** Paid categories from the form (several allowed); not sent = unchanged. */
+    private static function sync_groups(Request $request, int $id): void
+    {
+        $groups = TrainingAccessService::requested($request);
+        if ($groups !== null) TrainingAccessService::apply('training', [$id], 'set', $groups);
+    }
+
     /** Only the planner keys the request actually sent, so older clients can't wipe them. */
     private static function plannerAttributes(Request $request, array $data): array
     {
         $out = [];
-        foreach (['intensity', 'min_rest_hours', 'min_experience_years', 'category_group_id'] as $k) {
+        // category_group_id is the mirror written by TrainingAccessService (see sync_groups)
+        foreach (['intensity', 'min_rest_hours', 'min_experience_years'] as $k) {
             if ($request->exists($k)) $out[$k] = $data[$k] ?? null;
         }
         if ($request->exists('stress_areas')) {
@@ -127,7 +136,7 @@ class TrainingController extends Controller
         $auth = PermissionService::authorize('training', 'show');
         if ($auth) return $auth;
 
-        $training = Training::with(['steps', 'translations', 'product.us_product', 'product.product_subcategory', 'products.us_product'])->where('id', strip_tags($id))->first();
+        $training = Training::with(['steps', 'translations', 'product.us_product', 'product.product_subcategory', 'products.us_product', 'categoryGroups:id'])->where('id', strip_tags($id))->first();
         if (!$training) {
             return response()->json(['error' => 'Not found'], 404);
         }
@@ -200,7 +209,7 @@ class TrainingController extends Controller
             'translations' => 'nullable|array',
             'product_ids' => 'nullable|array',
             'product_ids.*' => 'integer|exists:products,id',
-        ] + self::PLANNER_RULES);
+        ] + self::PLANNER_RULES + TrainingAccessService::form_rules());
 
         $image_url = $data['image_url'] ?? null;
         if ($request->hasFile('image')) {
@@ -232,11 +241,12 @@ class TrainingController extends Controller
             $this->syncSteps($training, $data['steps'] ?? [], $request);
             $this->syncTranslations($training, $data['translations'] ?? []);
             $training->products()->sync(self::linkedProductIds($data));
+            self::sync_groups($request, $training->id);
 
             return $training;
         });
 
-        return $training->load(['steps', 'translations', 'products']);
+        return $training->load(['steps', 'translations', 'products', 'categoryGroups:id']);
     }
 
     function update_training(Request $request, $id)
@@ -280,7 +290,7 @@ class TrainingController extends Controller
             'translations' => 'nullable|array',
             'product_ids' => 'nullable|array',
             'product_ids.*' => 'integer|exists:products,id',
-        ] + self::PLANNER_RULES);
+        ] + self::PLANNER_RULES + TrainingAccessService::form_rules());
 
         $image_url = $data['image_url'] ?? null;
         if ($request->hasFile('image')) {
@@ -311,9 +321,10 @@ class TrainingController extends Controller
             $this->syncSteps($training, $data['steps'] ?? [], $request);
             $this->syncTranslations($training, $data['translations'] ?? []);
             $training->products()->sync(self::linkedProductIds($data));
+            self::sync_groups($request, $training->id);
         });
 
-        return $training->fresh(['steps', 'translations', 'products']);
+        return $training->fresh(['steps', 'translations', 'products', 'categoryGroups:id']);
     }
 
     function del_training($id)

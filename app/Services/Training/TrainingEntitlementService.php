@@ -9,10 +9,11 @@ use Illuminate\Support\Facades\DB;
 /**
  * Which paid training category groups a user can open right now.
  *
- *   trainings.category_group_id NULL → free for everyone
- *   = <id>                           → needs an active paid / trial payment for that
- *                                      group, or for a higher tier whose group has
- *                                      includes_lower_tiers = 1 (Elite ⇒ Pro)
+ *   a workout / plan with no linked categories → free for everyone
+ *   linked to one or more (Pro, Gold…)        → needs an active paid / trial payment for
+ *                                               ANY of them, or for a higher tier whose group
+ *                                               has includes_lower_tiers = 1 (Elite ⇒ Pro)
+ *   (links: training_category_group_training / _training_plan — TrainingAccessService)
  *
  * Docs: docs/FUNCTIONS_DOCS/training/paid_categories.md
  */
@@ -58,10 +59,14 @@ class TrainingEntitlementService
         return array_map(fn($e) => $e['category_group_id'], self::entitlements($user));
     }
 
-    /** Free, or the user holds the group. */
-    public static function canOpen(?int $categoryGroupId, array $entitledGroupIds): bool
+    /**
+     * Free (no category), or the user holds ANY of the item's categories.
+     * @param int|int[]|null $categoryGroupIds the item's linked categories (category_group_ids)
+     */
+    public static function canOpen(int|array|null $categoryGroupIds, array $entitledGroupIds): bool
     {
-        return $categoryGroupId === null || in_array($categoryGroupId, $entitledGroupIds, true);
+        $ids = array_map('intval', array_filter((array) $categoryGroupIds, fn ($v) => $v !== null));
+        return !$ids || (bool) array_intersect($ids, $entitledGroupIds);
     }
 
     /** Group ids whose free trial this user has already used (any status). */

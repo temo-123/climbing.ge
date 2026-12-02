@@ -11,7 +11,7 @@ class TrainingController extends Controller
 {
     function get_all_trainings(Request $request)
     {
-        $query = Training::with(['steps', 'translations', 'products'])->where('is_published', 1);
+        $query = Training::with(['steps', 'translations', 'products', 'categoryGroups:id'])->where('is_published', 1);
 
         if ($request->filled('type')) {
             $query->where('type', $request->type);
@@ -29,7 +29,7 @@ class TrainingController extends Controller
 
     function get_training_data($id)
     {
-        $training = Training::with(['steps', 'translations', 'products'])
+        $training = Training::with(['steps', 'translations', 'products', 'categoryGroups:id'])
             ->where('slug', strip_tags($id))
             ->where('is_published', 1)
             ->first();
@@ -40,23 +40,25 @@ class TrainingController extends Controller
 
         $entitled = TrainingEntitlementService::groupIds(auth('sanctum')->user());
         // the full training (steps) only for callers who can open it — lists / plans show it locked instead
-        if (!TrainingEntitlementService::canOpen($training->category_group_id, $entitled)) {
-            return response()->json(['message' => 'subscription_required', 'categoryGroupId' => $training->category_group_id], 403);
+        if (!TrainingEntitlementService::canOpen($training->category_group_ids, $entitled)) {
+            return response()->json(['message' => 'subscription_required', 'categoryGroupId' => $training->category_group_id,
+                'categoryGroupIds' => $training->category_group_ids], 403);
         }
 
         return self::format($training, $entitled);
     }
 
     /**
-     * Public Workout object. Paid trainings (category_group_id set) the caller isn't
+     * Public Workout object. Paid trainings (linked to one or more categories) the caller holds none of
      * entitled to come back with isLocked: true and no steps —
      * docs/FUNCTIONS_DOCS/training/paid_categories.md
      *
      * @param int[] $entitledGroupIds TrainingEntitlementService::groupIds() of the caller
+     * @param bool  $forceLock        the training sits in a paid plan the caller can't open
      */
-    public static function format(Training $training, array $entitledGroupIds = []): array
+    public static function format(Training $training, array $entitledGroupIds = [], bool $forceLock = false): array
     {
-        $locked = !TrainingEntitlementService::canOpen($training->category_group_id, $entitledGroupIds);
+        $locked = $forceLock || !TrainingEntitlementService::canOpen($training->category_group_ids, $entitledGroupIds);
 
         return [
             'id' => $training->slug,
@@ -74,7 +76,10 @@ class TrainingController extends Controller
             'reps' => $training->reps,
             'sets' => $training->sets,
             'recoverTime' => $training->recover_time,
+            // every paid category that opens it (any one is enough); categoryGroupId = the
+            // lowest tier of them, kept for older app builds
             'categoryGroupId' => $training->category_group_id,
+            'categoryGroupIds' => $training->category_group_ids,
             'isLocked' => $locked,
             'steps' => $locked ? [] : $training->steps->map(fn($step) => [
                 'order' => $step->step_order,

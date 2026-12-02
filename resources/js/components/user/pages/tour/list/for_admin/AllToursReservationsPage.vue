@@ -12,7 +12,8 @@
             <!-- dashboard: stat cards, calendar of reserved trips, month chart, top tours -->
             <div class="row">
                 <div class="col-sm-12">
-                    <reservationsDashboard ref="dashboard" @open="show_reservation_details" />
+                    <admin_attention ref="glance" :blocks="['tours']" :title="$t('admin.overview.tours_title')" />
+                    <reservationsDashboard ref="dashboard" glance @open="show_reservation_details" />
                 </div>
             </div>
             <div class="row">
@@ -57,6 +58,7 @@
 </template>
 
 <script>
+    import admin_attention from '../../../../items/dashboards/AdminAttentionComponent.vue'
     import { money } from '../../../../../../services/shop/tourPrice.js'
     import tabsComponent  from '../../../../items/data_table/TabsComponent.vue'
     import reservationsDashboard from './ReservationsDashboardComponent.vue'
@@ -68,7 +70,7 @@
     import tourReservationDetailsModal from '../../modal/TourReservationDetailsModal.vue'
 
     export default {
-        components: {
+        components: { admin_attention,
             reservationsDashboard,
             tour_guide_modal,
             tabsComponent,
@@ -222,6 +224,7 @@
             refresh_all(){
                 this.get_reservations();
                 if (this.$refs.dashboard) this.$refs.dashboard.load();
+                if (this.$refs.glance) this.$refs.glance.load();
             },
             onReservationDeleted(deletedId){
                 // Refresh the reservations list + dashboard after deletion

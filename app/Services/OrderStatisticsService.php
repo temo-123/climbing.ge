@@ -146,7 +146,7 @@ class OrderStatisticsService
         ];
     }
 
-    private static function period_start(string $period, Carbon $now): Carbon
+    public static function period_start(string $period, Carbon $now): Carbon
     {
         return match ($period) {
             'today'   => $now->copy()->startOfDay(),
@@ -172,7 +172,7 @@ class OrderStatisticsService
         };
     }
 
-    private static function bucket_start(Carbon $d, string $unit): Carbon
+    public static function bucket_start(Carbon $d, string $unit): Carbon
     {
         return match ($unit) {
             'hour'  => $d->copy()->startOfHour(),
@@ -182,7 +182,7 @@ class OrderStatisticsService
         };
     }
 
-    private static function next_bucket(Carbon $d, string $unit): Carbon
+    public static function next_bucket(Carbon $d, string $unit): Carbon
     {
         return match ($unit) {
             'hour'  => $d->copy()->addHour(),
@@ -193,7 +193,7 @@ class OrderStatisticsService
     }
 
     /** hour → 'Y-m-d H:00', day / week → 'Y-m-d' (week = its Monday), month → 'Y-m'. */
-    private static function bucket_key(Carbon $d, string $unit): string
+    public static function bucket_key(Carbon $d, string $unit): string
     {
         return match ($unit) {
             'hour'  => $d->format('Y-m-d H:00'),

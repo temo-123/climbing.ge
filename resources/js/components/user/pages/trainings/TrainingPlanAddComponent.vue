@@ -104,6 +104,25 @@
                     </div>
                 </div>
 
+                <div class="form-group clearfix row">
+                    <label class="col-md-2 control-label">{{ $t('admin.training.category_group_label') }}</label>
+                    <div class="col-md-10">
+                        <div class="cg-cat-checks">
+                            <span v-if="!groups.length" class="text-muted small">{{ $t('admin.training.category_free') }}</span>
+                            <div v-for="g in groups" :key="g.id" class="form-check form-check-inline">
+                                <input :id="'pcg-' + g.id" v-model="form.category_group_ids" type="checkbox" class="form-check-input" :value="g.id">
+                                <label :for="'pcg-' + g.id" class="form-check-label">
+                                    {{ g.us_name }} <span class="text-muted small">({{ $t('admin.training.tier', { tier: g.tier }) }}){{ g.is_published ? '' : ' — ' + $t('admin.common.not_public') }}</span>
+                                </label>
+                            </div>
+                            <span class="badge" :class="form.category_group_ids.length ? 'text-bg-primary' : 'text-bg-secondary'">
+                                {{ form.category_group_ids.length ? $t('admin.training.category_paid_in', { n: form.category_group_ids.length }) : $t('admin.training.category_free') }}
+                            </span>
+                        </div>
+                        <small class="text-muted">{{ $t('admin.training.plan_category_group_hint') }}</small>
+                    </div>
+                </div>
+
             </div>
 
             <!-- Tab 2: Sessions -->
@@ -172,6 +191,7 @@ export default {
             is_loading: false,
             levels: ['beginner', 'intermediate', 'expert', 'maintenance'],
             availableTrainings: [],
+            groups: [],
             form: {
                 name: '',
                 emoji: '',
@@ -182,6 +202,7 @@ export default {
                 days_per_week: 3,
                 weeks: 0,
                 is_published: 1,
+                category_group_ids: [],   // several allowed; [] = free
                 sessions: [],
                 translations: {
                     ka: { name: '', tagline: '', description: '', coach_note: '' },
@@ -203,6 +224,7 @@ export default {
         document.querySelector('body').style.marginLeft = '0';
         document.querySelector('.admin_page_header_navbar').style.marginLeft = '0';
         this.load_trainings();
+        axios.get('/set_training/get_category_groups').then(r => { this.groups = r.data || [] }).catch(() => {});
     },
     methods: {
         load_trainings() {

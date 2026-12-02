@@ -85,7 +85,8 @@ export function load_menu_badges(router, ability, { force = false } = {}) {
             .then(r => {
                 const b = (r.data && r.data.blocks) || {}
                 attention_defs(r.data).forEach(([block, key, , candidates, urgent]) => {
-                    if (!urgent || !b[block]) return
+                    // rentals: the gear-rental job below already badges overdue rentals
+                    if (!urgent || !b[block] || block === 'rentals') return
                     const to = candidates.find(c => can_open_route(router, ability, c))
                     if (to) add(routes, path_of(router, to), 'urgent', Number(b[block][key]) || 0)
                 })

@@ -11,18 +11,26 @@ Contract: the app repo's `docs/BACKEND_TRAINING_SUBSCRIPTIONS_CONTRACT.md` (Clim
 ## Access model
 
 ```
-trainings.category_group_id IS NULL   → free (everyone)
-trainings.category_group_id = <id>    → needs a paid / trial payment running now for that group,
-                                        or for a higher tier whose group has includes_lower_tiers = 1
-                                        (Elite tier 2 ⇒ also Pro tier 1)
+no linked category                  → free (everyone)
+linked to one or more (Pro, Gold…)  → needs a paid / trial payment running now for ANY of them,
+                                      or for a higher tier whose group has includes_lower_tiers = 1
+                                      (Elite tier 2 ⇒ also Pro tier 1)
 ```
+
+### Several categories
+
+A workout or plan can sit in several paid categories at once, e.g. **Pro AND Gold**: a subscriber of either opens it. Links live in `training_category_group_training` (training_id × category_group_id) and `training_category_group_training_plan` (training_plan_id × category_group_id) — migration `2026_12_03_120000_create_training_category_group_links.php`, which copied every existing single choice over. The link goes with its workout / plan (`CASCADE`); a linked category can't be deleted (`RESTRICT`).
+
+`trainings.category_group_id` / `training_plans.category_group_id` stay as a **mirror** = the lowest-tier linked category (then lowest id), `NULL` when free — so older app builds reading `categoryGroupId` still show a sensible paywall target. Only `App\Services\Training\TrainingAccessService` writes links and mirror (`apply(kind, ids, set|add|remove, group_ids)`); raw SQL must write the link rows too (the mirror alone does not grant or lock anything). `TrainingEntitlementService::canOpen()` takes the item's `category_group_ids` (an int still works); `NextSessionPlanner::opens()` does the same for planner rows.
+
+**Plans** follow the same rule (their links; the column from migration `2026_12_03_100000_add_category_group_id_to_training_plans_table.php` is the plan's mirror). A paid plan the caller can't open still comes back (name, schedule, `categoryGroupId`, `isLocked: true`) for the paywall, but **every workout inside it is locked** (`steps: []`), even workouts that are free on their own — the same training outside the plan stays free. The adaptive planner ignores an active plan the user doesn't hold (expired, refunded).
 
 `TrainingEntitlementService::entitlements($user)` returns one row per accessible **published** group with its expiry (`null` = lifetime). Access needs a payment that has started (`starts_at ≤ now`); renewals already paid that start later (stacked periods) still count towards the reported `expiresAt`.
 
 Where it's enforced:
 
-- `GET /api/get_training/get_all_trainings`, `get_training_plan/*` (dual-flow, `auth('sanctum')`): every Workout has `categoryGroupId` + `isLocked`; locked ones keep the paywall metadata (name, description, type, difficulty, image, hang/rest/reps/sets) but have `steps: []`. Plans nest the same objects.
-- `GET /api/get_training/get_training_data/{id}` for a paid training the caller can't open → `403 {"message":"subscription_required","categoryGroupId":2}`. The app re-fetches by id before starting a training that was locked in a cached list.
+- `GET /api/get_training/get_all_trainings`, `get_training_plan/*` (dual-flow, `auth('sanctum')`): every Workout has `categoryGroupIds` (all categories that open it, `[]` = free), `categoryGroupId` (lowest tier of them — older builds) + `isLocked`; locked ones keep the paywall metadata (name, description, type, difficulty, image, hang/rest/reps/sets) but have `steps: []`. Plans nest the same objects; a Plan also has `categoryGroupIds`, `categoryGroupId` + `isLocked` (added December 2026 — older app builds ignore them and simply see locked workouts).
+- `GET /api/get_training/get_training_data/{id}` for a paid training the caller can't open → `403 {"message":"subscription_required","categoryGroupId":2,"categoryGroupIds":[2,3]}`. The app re-fetches by id before starting a training that was locked in a cached list.
 - The [adaptive planner](adaptive_planner.md) never recommends a training the user can't open (filtered when planning and re-checked when the response is built).
 
 ---
@@ -31,7 +39,7 @@ Where it's enforced:
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| GET | `/api/get_training/get_category_groups` | — | Published groups: `id, slug, tier, includesLowerTiers, name, description, features, translations.ka, color, icon, currency, prices{month,quarter,year,lifetime}, storeProductIds, trialDays, trainingCount, sortOrder` |
+| GET | `/api/get_training/get_category_groups` | — | Published groups: `id, slug, tier, includesLowerTiers, name, description, features, translations.ka, color, icon, currency, prices{month,quarter,year,lifetime}, storeProductIds, trialDays, trainingCount, planCount, sortOrder` |
 | GET | `/api/user_training/entitlements` | sanctum | `{ accessibleCategoryGroups: [{id, expiresAt}], subscriptions: [payment…], usedTrialGroupIds: [ids], serverTime }` — access after tier inclusion; `subscriptions` = the user's payment rows of the last 12 months (all statuses), newest first; times ISO-8601 UTC with `Z` |
 | POST | `/api/user_training/payments/trial` | sanctum, verified e-mail | `{categoryGroupId?}` — default: highest-tier published group with a trial. → **the entitlements body**; `409 {"message":"trial_already_used"}`; `422 no_trial` |
 | POST | `/api/user_training/payments/checkout` | sanctum, verified e-mail | `{categoryGroupId, period: month|quarter|year|lifetime, returnUrl?, lang?}` → `201 {paymentId, checkoutUrl, gateway, amount, currency}`; `422 period_not_offered`; `503` gateway not configured; `502` gateway error |
@@ -119,7 +127,8 @@ Migration `2026_11_15_150000_create_training_category_groups_table.php`:
 | Table | Notes |
 |---|---|
 | `training_category_groups` | slug, names / descriptions / features (us / ka), `tier`, `includes_lower_tiers`, colour, icon, currency, `price_month/quarter/year/lifetime` (NULL = not offered), `store_product_ids`, `trial_days`, `sort_order`, `is_published` |
-| `trainings.category_group_id` | FK `ON DELETE RESTRICT` — deleting a group never silently frees its trainings |
+| `training_category_group_training`, `training_category_group_training_plan` | the paid categories of each workout / plan (several allowed); `CASCADE` with the workout / plan, `RESTRICT` on the category |
+| `trainings.category_group_id`, `training_plans.category_group_id` | mirror = lowest-tier linked category (older app builds); FK `ON DELETE RESTRICT` |
 | `user_training_payments` | one row per purchase / renewal / trial (`purchase_token`: Google Play purchase the row belongs to — migration `2026_11_16_120000`): `period`, `amount` (snapshot), `status` (pending / paid / failed / canceled / refunded), `provider` (tbc / keepz / google_play / app_store / manual / trial), `provider_payment_id` (unique with provider), `starts_at`, `expires_at` (NULL only for lifetime — CHECK), `meta` (return token / URL, gateway status, raw store payload) |
 
 ## Admin
@@ -130,7 +139,9 @@ Migration `2026_11_15_150000_create_training_category_groups_table.php`:
 |---|---|---|---|
 | **Price categories** list (tier, prices, trial, trainings, active users, published) | `/training_categories` | `training_category:show` | `GET set_training_category/get_all_category_groups` |
 | Add / edit a category: slug, tier, includes lower tiers, sort, published, us / ka name · description · features (one per line), currency, 4 period prices (empty = not offered), trial days, store SKUs per period, badge colour, icon | `/training_category/add`, `/training_category/edit/:id` (`TrainingCategoryGroupFormComponent.vue`) | `add` / `edit` | `POST create_category_group`, `update_category_group/{id}`, `GET get_category_group/{id}` |
-| Delete | — | `del` | `DELETE del_category_group/{id}` → `422 trainings_in_use` (move its trainings first) / `payments_exist` (unpublish instead) |
+| **Access table** tab (same page, `?view=access`; `items/TrainingAccessMatrix.vue`): one table — Plans / Workouts toggle (one list at a time), 25 rows a page with a pager, compact rows (name, #id, details on one cell); columns = **Free** + each paid category (tier, unpublished marked, how many plans / workouts it holds). A checkbox at each crossing: a category column adds / removes just that category (a row can tick Pro AND Gold); ticking **Free** drops them all. Saved at once (optimistic, reverted with a message if the save fails). Multi-selection (needs `edit`): a checkbox per row, a header checkbox for the page, "Select all N" for every row matching the search / filter; a sticky bar then, in one request, adds them to a category (+), removes them from one (−) or makes them free (selection clears when switching Plans ↔ Workouts). Search by name / #id; filters All / Free / Paid; sticky header. Never touches payments | `/training_categories`, 2nd tab | `training_category:show`, radios need `edit` | `GET get_plans_access`, `GET get_trainings_access`, `POST set_plans_access` / `set_trainings_access` `{ids: [..], mode: set\|add\|remove, category_group_ids: [..]}` → `{count, groups: {id: [category ids]}}` (`set` + `[]` = free; old body `{ids, category_group_id: id\|null}` still means set) |
+| Plan form (add / edit) and the workout form's Planner tab: a checkbox per paid category (none = free), sent as `category_group_ids` (FormData: `''` = free); a form that doesn't send it leaves the categories alone | `/training_plan/add`, `/training_plan/edit/:id` | `training_plan:add/edit` | `create_plan` / `update_plan` / `create_training` / `update_training` accept `category_group_ids` (old `category_group_id` = that one); the edit data has `category_groups` |
+| Delete | — | `del` | `DELETE del_category_group/{id}` → `422 trainings_in_use` / `plans_in_use` (move its trainings first) / `payments_exist` (unpublish instead) |
 | **Payments**: tabs Active / All / Pending / Trials / Failed-ended (newest 2000), user, category, period, amount, status, provider, active now, dates, note | `/training_payments` | `training_payment:show` | `GET set_training_payment/get_all_payments` |
 | Grant manually (user id or e-mail, category, period, optional end date, note) — `provider manual`, amount 0, stacks after current access | button on Payments | `training_payment:add` | `POST set_training_payment/grant` |
 | Refund / cancel a row — access ends now (money goes back in the gateway / store dashboard) | row buttons | `training_payment:edit` | `POST set_training_payment/set_status/{id}` `{status: refunded|canceled}` |
@@ -141,7 +152,7 @@ The training form's **Planner & access** tab puts a training in a category (`GET
 
 ## Tests
 
-`tests/Feature/Training/TrainingAdminSubscriptionsTest.php` (category CRUD + delete guards, non-admin 403, manual grant by e-mail / id with stacking and custom end, refund ends access) and `tests/Feature/Training/TrainingPaidCategoriesTest.php`: locking (single, list, nested in plans), price list, entitlements with tier inclusion / lifetime / expiry / non-inclusive tier, trial once + default tier + no trial + unverified, checkout → callback → paid → stacked renewal, failed payment, unsafe return URL, gateway not configured, return-page token, Google Play subscription / lifetime / repeat / other account / bad token / unknown product / 501.
+`tests/Feature/Training/TrainingAdminSubscriptionsTest.php` (category CRUD + delete guards, access table endpoints move plans / workouts free ↔ paid, a workout / plan in Pro AND Gold (add / remove / set, mirror, counts, delete guard, either subscription opens it, plan form keeps / replaces / clears), planner `opens()`, plan form, plans_in_use guard, non-admin 403, manual grant by e-mail / id with stacking and custom end, refund ends access) and `tests/Feature/Training/TrainingPaidCategoriesTest.php`: locking (single, list, nested in plans, paid plan locks all its workouts, planner skips a locked plan), price list, entitlements with tier inclusion / lifetime / expiry / non-inclusive tier, trial once + default tier + no trial + unverified, checkout → callback → paid → stacked renewal, failed payment, unsafe return URL, gateway not configured, return-page token, Google Play subscription / lifetime / repeat / other account / bad token / unknown product / 501.
 
 ---
 

@@ -22,33 +22,9 @@
                 <i class="fa fa-info-circle" aria-hidden="true"></i> {{ $t('admin.gear_rental.start_hint') }}
             </div>
 
-            <!-- numbers -->
-            <div v-if="summary" class="gr-stats">
-                <button type="button" class="gr-stat" @click="go('rentals', 0)">
-                    <i class="fa fa-handshake-o" aria-hidden="true"></i>
-                    <strong>{{ summary.active }}</strong><span>{{ $t('admin.gear_rental.stat_active') }}</span>
-                </button>
-                <button type="button" class="gr-stat" :class="{ 'is-hot': summary.overdue > 0 }" @click="go('rentals', 0)">
-                    <i class="fa fa-clock-o" aria-hidden="true"></i>
-                    <strong>{{ summary.overdue }}</strong><span>{{ $t('admin.gear_rental.stat_overdue') }}</span>
-                </button>
-                <button type="button" class="gr-stat" :class="{ 'is-warn': summary.due_today > 0 }" @click="go('rentals', 0)">
-                    <i class="fa fa-calendar-check-o" aria-hidden="true"></i>
-                    <strong>{{ summary.due_today }}</strong><span>{{ $t('admin.gear_rental.stat_due_today') }}</span>
-                </button>
-                <button type="button" class="gr-stat" @click="go('gear')">
-                    <i class="fa fa-cubes" aria-hidden="true"></i>
-                    <strong>{{ summary.pieces_out }} / {{ summary.pieces_total }}</strong><span>{{ $t('admin.gear_rental.stat_pieces_out') }}</span>
-                </button>
-                <div class="gr-stat is-static">
-                    <i class="fa fa-money" aria-hidden="true"></i>
-                    <strong>{{ money(summary.revenue_month) }}</strong><span>{{ $t('admin.gear_rental.stat_revenue_month') }}</span>
-                </div>
-                <div class="gr-stat is-static" :class="{ 'is-warn': summary.unpaid > 0 }">
-                    <i class="fa fa-credit-card" aria-hidden="true"></i>
-                    <strong>{{ summary.unpaid }}</strong><span>{{ $t('admin.gear_rental.stat_unpaid') }}</span>
-                </div>
-            </div>
+            <!-- numbers: the same "at a glance" card as the shop dashboard / admin home;
+                 a tile switches to its section -->
+            <admin_attention ref="glance" :blocks="['rentals']" :title="$t('admin.overview.rentals_title')" self_click @tile="on_tile" />
 
             <!-- sections -->
             <ul class="nav nav-pills gr-sections" role="tablist">
@@ -100,6 +76,7 @@
 </template>
 
 <script>
+    import admin_attention from '../../items/dashboards/AdminAttentionComponent.vue'
     import tabsComponent from '../../items/data_table/TabsComponent.vue'
     import breadcrumb from '../../items/BreadcrumbComponent.vue'
     import rentalFormModal from './RentalFormModal.vue'
@@ -109,11 +86,10 @@
     import { rental_money, period_label } from './rentalFormat.js'
 
     export default {
-        components: { tabsComponent, breadcrumb, rentalFormModal, rentalDetailsModal, gearFormModal, warehouseModal },
+        components: { admin_attention, tabsComponent, breadcrumb, rentalFormModal, rentalDetailsModal, gearFormModal, warehouseModal },
         data() {
             return {
                 section: 'rentals',
-                summary: null,
                 active_rentals: [],
                 history_rentals: [],
                 gear: [],
@@ -272,8 +248,13 @@
                 const query = { ...this.$route.query, section }
                 this.$router.replace({ query }).catch(() => {})
             },
+            // refresh the "at a glance" card after a change
             load_summary() {
-                return axios.get('/set_gear_rental/summary').then(r => { this.summary = r.data }).catch(() => {})
+                if (this.$refs.glance) this.$refs.glance.load()
+                return Promise.resolve()
+            },
+            on_tile(key) {
+                this.go(key === 'rental_pieces_out' ? 'gear' : 'rentals', 0)
             },
             load_rentals() {
                 return Promise.all([
@@ -364,37 +345,6 @@
 </script>
 
 <style scoped>
-.gr-stats {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: .75rem;
-    margin-bottom: 1.25rem;
-}
-@media (min-width: 768px) { .gr-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (min-width: 1200px) { .gr-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-.gr-stat {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: .1rem;
-    padding: .85rem 1rem;
-    text-align: left;
-    background: #fff;
-    border: 1px solid var(--cg-line);
-    border-radius: var(--cg-r-lg);
-    box-shadow: var(--cg-shadow-sm);
-    color: var(--cg-ink-2);
-    transition: border-color .15s;
-}
-.gr-stat:hover { border-color: var(--cg-accent); }
-.gr-stat.is-static { cursor: default; }
-.gr-stat.is-static:hover { border-color: var(--cg-line); }
-.gr-stat .fa { color: var(--cg-accent); font-size: 1.05rem; }
-.gr-stat strong { font-family: var(--cg-font-display); font-size: 1.6rem; line-height: 1.1; color: var(--cg-ink); }
-.gr-stat span { font-size: .85rem; font-weight: 700; }
-.gr-stat.is-hot { border-color: #e0632a; background: #fff6f0; }
-.gr-stat.is-hot .fa, .gr-stat.is-hot strong { color: #e0632a; }
-.gr-stat.is-warn { border-color: #f2d48a; background: #fffaf0; }
 .gr-sections { gap: .4rem; margin-bottom: 1rem; flex-wrap: wrap; }
 .gr-sections .nav-link { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; }
 </style>

@@ -4,12 +4,19 @@
 
         <div class="form-group">
             <label>{{ $t('admin.training.category_group_label') }}</label>
-            <select class="form-control" v-model="form.category_group_id">
-                <option :value="null">{{ $t('admin.training.category_free') }}</option>
-                <option v-for="g in groups" :key="g.id" :value="g.id">
-                    {{ g.us_name }} ({{ $t('admin.training.tier', { tier: g.tier }) }}){{ g.is_published ? '' : ' — ' + $t('admin.common.not_public') }}
-                </option>
-            </select>
+            <!-- several allowed: any one of them opens the workout; none = free -->
+            <div class="cg-cat-checks">
+                <span v-if="!groups.length" class="text-muted small">{{ $t('admin.training.category_free') }}</span>
+                <div v-for="g in groups" :key="g.id" class="form-check form-check-inline">
+                    <input :id="'cg-' + uid + '-' + g.id" v-model="form.category_group_ids" type="checkbox" class="form-check-input" :value="g.id">
+                    <label :for="'cg-' + uid + '-' + g.id" class="form-check-label">
+                        {{ g.us_name }} <span class="text-muted small">({{ $t('admin.training.tier', { tier: g.tier }) }}){{ g.is_published ? '' : ' — ' + $t('admin.common.not_public') }}</span>
+                    </label>
+                </div>
+                <span class="badge" :class="form.category_group_ids.length ? 'text-bg-primary' : 'text-bg-secondary'">
+                    {{ form.category_group_ids.length ? $t('admin.training.category_paid_in', { n: form.category_group_ids.length }) : $t('admin.training.category_free') }}
+                </span>
+            </div>
             <small class="text-muted">{{ $t('admin.training.category_group_hint') }}</small>
         </div>
 
@@ -76,6 +83,7 @@ export default {
     data() {
         return {
             groups: [],
+            uid: Math.random().toString(36).slice(2, 8),
             areas: ['fingers', 'wrist', 'elbow', 'shoulder', 'back', 'skin'],
         }
     },
@@ -113,7 +121,9 @@ export function planner_form_from(data) {
         min_rest_hours: data.min_rest_hours ?? null,
         min_experience_years: data.min_experience_years != null ? Number(data.min_experience_years) : null,
         progression: { maxHangTime: p.maxHangTime ?? null, maxReps: p.maxReps ?? null, maxSets: p.maxSets ?? null, minRestTime: p.minRestTime ?? null },
-        category_group_id: data.category_group_id ?? null,
+        // linked paid categories (several allowed); older rows only had the single id
+        category_group_ids: Array.isArray(data.category_groups) ? data.category_groups.map(g => g.id)
+            : (data.category_group_id ? [data.category_group_id] : []),
     }
 }
 
@@ -127,7 +137,12 @@ export function append_planner_fields(formData, form) {
     formData.append('intensity', val(form.intensity))
     formData.append('min_rest_hours', val(form.min_rest_hours))
     formData.append('min_experience_years', val(form.min_experience_years))
-    formData.append('category_group_id', val(form.category_group_id))
+    // empty list can't travel in FormData: '' = free
+    if (form.category_group_ids && form.category_group_ids.length) {
+        form.category_group_ids.forEach(id => formData.append('category_group_ids[]', id))
+    } else {
+        formData.append('category_group_ids', '')
+    }
     if (form.stress_areas && form.stress_areas.length) {
         form.stress_areas.forEach(a => formData.append('stress_areas[]', a))
     } else {

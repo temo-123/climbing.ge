@@ -101,6 +101,48 @@ class TrainingPaidCategoriesTest extends TestCase
         $plan->assertJsonPath('sessions.0.workouts.0.isLocked', true)->assertJsonPath('sessions.0.workouts.0.steps', []);
     }
 
+    public function test_a_paid_plan_locks_all_its_workouts_until_bought(): void
+    {
+        $pro = $this->group('pro', 1);
+        $free = $this->training('fingerboard', [], [['hang', 10]]);
+        $planId = $this->paidPlan([$pro]);
+        $s = DB::table('plan_sessions')->insertGetId(['plan_id' => $planId, 'day_index' => 0, 'day_label' => 'Mon']);
+        DB::table('plan_session_trainings')->insert(['plan_session_id' => $s, 'training_id' => DB::table('trainings')->where('slug', $free)->value('id'), 'sort_order' => 0]);
+        $slug = DB::table('training_plans')->where('id', $planId)->value('slug');
+
+        // guest: plan visible for the paywall, the (otherwise free) workout locked
+        $this->getJson('/api/get_training_plan/get_plan_data/' . $slug)->assertOk()
+            ->assertJsonPath('categoryGroupId', $pro)->assertJsonPath('isLocked', true)
+            ->assertJsonPath('name', 'Paid plan')
+            ->assertJsonPath('sessions.0.workouts.0.isLocked', true)->assertJsonPath('sessions.0.workouts.0.steps', []);
+        // the same training on its own stays free
+        $all = collect($this->getJson('/api/get_training/get_all_trainings')->json())->keyBy('id');
+        $this->assertFalse($all[$free]['isLocked']);
+
+        $user = $this->trainingUser();
+        $this->grant($user, $pro);
+        \Laravel\Sanctum\Sanctum::actingAs($user);
+        $this->getJson('/api/get_training_plan/get_plan_data/' . $slug)->assertOk()
+            ->assertJsonPath('isLocked', false)->assertJsonPath('sessions.0.workouts.0.isLocked', false)
+            ->assertJsonCount(1, 'sessions.0.workouts.0.steps');
+
+        $groups = collect($this->getJson('/api/get_training/get_category_groups')->json())->keyBy('id');
+        $this->assertSame(1, $groups[$pro]['planCount']);
+    }
+
+    public function test_planner_ignores_a_paid_plan_the_user_does_not_hold(): void
+    {
+        $pro = $this->group('pro', 1);
+        $user = $this->trainingUser();
+        $planId = $this->paidPlan([$pro]);
+        $slug = DB::table('training_plans')->where('id', $planId)->value('slug');
+        $ctx = ['active_plan_id' => $slug, 'plan_start_date' => '2026-11-16'];
+
+        $this->assertNull(\App\Services\Training\PlannerStateLoader::load($user, $ctx, \Carbon\CarbonImmutable::now())['plan']);
+        $this->grant($user, $pro);
+        $this->assertSame($slug, \App\Services\Training\PlannerStateLoader::load($user, $ctx, \Carbon\CarbonImmutable::now())['plan']['id']);
+    }
+
     public function test_category_groups_price_list(): void
     {
         $pro = $this->group('pro', 1, ['price_lifetime' => null, 'us_features' => json_encode(['A'])]);

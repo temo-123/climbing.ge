@@ -23,7 +23,10 @@
              sidebar / top bar carry the badges (services/menuBadges.js). -->
 
         <!-- 1. staff: what needs handling, then the system checks and the inbox -->
-        <admin_attention />
+        <!-- split by area; each part asks only for its own cards and hides when the user has none -->
+        <admin_attention :blocks="['moderation', 'users']" :title="$t('admin.overview.general_title')" />
+        <admin_attention :blocks="['shop', 'tours', 'rentals', 'training']" :title="$t('admin.overview.shop_title')" />
+        <admin_attention :blocks="['guide']" :title="$t('admin.overview.guide_title')" />
         <entity_locale_errors v-if="$can('show', 'database')" summary />
         <div v-if="$can('show', 'mail')" class="cg-dashboard__mail">
             <mail_notification_widget compact />

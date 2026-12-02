@@ -63,8 +63,9 @@ snapshot (`OrderDonationController::donation_lines()`).
 | Delete | Removed with it | Kept |
 |---|---|---|
 | Summit | cover image, ascents (+ photos), tracks, route links | — |
-| Training | steps, translations, product links, cover / step image files (a URL a copied workout still uses is kept) | refused while used in a plan |
-| Training category group | — | refused while trainings / payments use it (`RESTRICT`) |
+| Training | steps, translations, product links, paid category links, cover / step image files (a URL a copied workout still uses is kept) | refused while used in a plan |
+| Training category group | — | refused while trainings / plans are linked to it (`training_category_group_training` / `_training_plan`, `RESTRICT`) or payments use it |
+| Training plan | its paid category links (`CASCADE`) | — |
 
 ### Users
 

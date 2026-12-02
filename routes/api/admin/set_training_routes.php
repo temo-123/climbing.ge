@@ -24,6 +24,10 @@ Route::group(['namespace'=>'Api\User\Admin\Training', 'middleware'=>['auth:sanct
         Route::post('/create_category_group', 'create_category_group');
         Route::post('/update_category_group/{id}', 'update_category_group');
         Route::delete('/del_category_group/{id}', 'del_category_group');
+        Route::get('/get_trainings_access', 'get_trainings_access');
+        Route::post('/set_trainings_access', 'set_trainings_access');
+        Route::get('/get_plans_access', 'get_plans_access');
+        Route::post('/set_plans_access', 'set_plans_access');
     });
 
     // Training subscriptions: list, manual grant, refund / cancel — permission training_payment

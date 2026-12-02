@@ -22,13 +22,20 @@
                     <span v-else class="aa-group__ok"><i class="fa fa-check" aria-hidden="true"></i> {{ $t('admin.overview.all_clear') }}</span>
                 </header>
                 <div class="aa__tiles">
-                    <component :is="t.link ? 'router-link' : 'div'" v-for="t in g.items" :key="t.key" :to="t.link ? t.to : undefined" class="aa-tile" :class="{ 'is-hot': t.hot, 'is-static': !t.link }">
+                    <component
+                        :is="t.link ? 'router-link' : (t.self ? 'button' : 'div')"
+                        v-for="t in g.items" :key="t.key"
+                        :to="t.link ? t.to : undefined"
+                        :type="t.self ? 'button' : undefined"
+                        class="aa-tile" :class="{ 'is-hot': t.hot, 'is-static': !t.link && !t.self }"
+                        @click="t.self && $emit('tile', t.key)"
+                    >
                         <span class="aa-tile__icon"><i class="fa" :class="t.icon" aria-hidden="true"></i></span>
                         <span class="aa-tile__text">
                             <strong>{{ t.value }}</strong>
                             <span>{{ $t('admin.overview.items.' + t.key) }}</span>
                         </span>
-                        <i v-if="t.link" class="fa fa-angle-right aa-tile__go" aria-hidden="true"></i>
+                        <i v-if="t.link || t.self" class="fa fa-angle-right aa-tile__go" aria-hidden="true"></i>
                     </component>
                 </div>
             </section>
@@ -60,7 +67,11 @@
             // limit to some blocks (e.g. ['shop'] on the shop dashboard); empty = all allowed
             blocks: { type: Array, default: () => [] },
             title: { type: String, default: '' },
+            // the page handles clicks on tiles that point at itself (@tile="key"), e.g. switch a tab;
+            // without it such tiles just show the number
+            self_click: { type: Boolean, default: false },
         },
+        emits: ['tile'],
         data() {
             return { data: null, loading: false };
         },
@@ -75,10 +86,13 @@
                     .filter(([block, key]) => b[block] && b[block][key] !== undefined)
                     .map(([block, key, icon, routes, urgent]) => {
                         const to = routes.find(r => can_open_route(this.$router, this.$ability, r)) || null;
+                        // a tile that links to the page it is shown on doesn't reload it
+                        const here = !!to && to.name === this.$route.name;
                         return {
                         block, key, icon, to,
-                        link: !!to,
-                        value: key === 'revenue_week' ? (Number(b[block][key]) || 0).toFixed(2) + ' ₾' : b[block][key],
+                        link: !!to && !here,
+                        self: here && this.self_click,
+                        value: this.format(block, key, b),
                         // only work this user can open counts as "to handle"
                         hot: urgent && b[block][key] > 0 && !!to,
                         };
@@ -92,6 +106,8 @@
                     ['moderation', 'fa-shield'],
                     ['shop', 'fa-shopping-bag'],
                     ['tours', 'fa-compass'],
+                    ['rentals', 'fa-suitcase'],
+                    ['training', 'fa-heartbeat'],
                     ['guide', 'fa-book'],
                     ['users', 'fa-users'],
                 ];
@@ -106,7 +122,7 @@
             sparks() {
                 if (!this.data) return [];
                 // series key → block it belongs to
-                const owner = { users: 'users', ascents: 'guide', comments: 'moderation', orders: 'shop', reservations: 'tours' };
+                const owner = { users: 'users', ascents: 'guide', comments: 'moderation', orders: 'shop', reservations: 'tours', training_payments: 'training', rentals: 'rentals' };
                 return Object.entries(this.data.series || {}).filter(([key]) => !this.blocks.length || this.blocks.includes(owner[key])).map(([key, values]) => {
                     const max = Math.max(1, ...values);
                     const pts = values.map((v, i) => [(i * 120 / (values.length - 1)).toFixed(1), (30 - v * 28 / max).toFixed(1)]);
@@ -117,9 +133,18 @@
         },
         mounted() { this.load(); },
         methods: {
+            format(block, key, b) {
+                const v = b[block][key];
+                if (key.includes('revenue')) return (Number(v) || 0).toFixed(2) + ' ₾';
+                // pieces of gear out of all pieces in the rental warehouses
+                if (key === 'rental_pieces_out' && b[block].rental_pieces_total !== undefined) return v + ' / ' + b[block].rental_pieces_total;
+                return v;
+            },
             load() {
                 this.loading = true;
-                axios.get('/get_dashboard/get_admin_overview')
+                // only the cards this instance shows (the admin home asks for all)
+                const params = this.blocks.length ? { blocks: this.blocks.join(',') } : {};
+                axios.get('/get_dashboard/get_admin_overview', { params })
                     .then(r => { this.data = r.data; })
                     .catch(() => {})
                     .finally(() => { this.loading = false; });
@@ -146,6 +171,7 @@
     .aa-tile { display: flex; align-items: center; gap: .7rem; padding: .7rem .8rem; background: #fff; border: 1px solid var(--cg-line); border-radius: var(--cg-r); color: var(--cg-ink-2); text-decoration: none; transition: border-color .15s; }
     .aa-tile:hover { border-color: var(--cg-accent); color: var(--cg-ink-2); }
     .aa-tile.is-static:hover { border-color: var(--cg-line); }
+    button.aa-tile { width: 100%; text-align: left; cursor: pointer; font: inherit; }
     .aa-tile__icon { flex: 0 0 2.4rem; height: 2.4rem; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--cg-accent-soft); color: var(--cg-accent-dark); }
     .aa-tile__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
     .aa-tile__text strong { font-family: var(--cg-font-display); font-size: 1.5rem; color: var(--cg-ink); }

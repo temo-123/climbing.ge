@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\User\Admin\Training;
 use App\Http\Controllers\Controller;
 use App\Models\Training\TrainingPlan;
 use App\Services\PermissionService;
+use App\Services\Training\TrainingAccessService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -13,7 +14,7 @@ class TrainingPlanController extends Controller
 {
     protected function withRelations()
     {
-        return ['translations', 'sessions.planSessionTrainings.training'];
+        return ['translations', 'categoryGroups:id', 'sessions.planSessionTrainings.training'];
     }
 
     function get_all_plans()
@@ -44,7 +45,7 @@ class TrainingPlanController extends Controller
 
         $data = $this->validatePlan($request);
 
-        $plan = DB::transaction(function () use ($data) {
+        $plan = DB::transaction(function () use ($data, $request) {
             $plan = TrainingPlan::create([
                 'slug' => $this->generateId($data['name']),
                 'name' => $data['name'],
@@ -60,6 +61,7 @@ class TrainingPlanController extends Controller
 
             $this->syncSessions($plan, $data['sessions'] ?? []);
             $this->syncTranslations($plan, $data['translations'] ?? []);
+            $this->syncGroups($request, $plan->id);
 
             return $plan;
         });
@@ -79,7 +81,7 @@ class TrainingPlanController extends Controller
 
         $data = $this->validatePlan($request);
 
-        DB::transaction(function () use ($plan, $data) {
+        DB::transaction(function () use ($plan, $data, $request) {
             $plan->update([
                 'name' => $data['name'],
                 'emoji' => $data['emoji'] ?? null,
@@ -94,6 +96,7 @@ class TrainingPlanController extends Controller
 
             $this->syncSessions($plan, $data['sessions'] ?? []);
             $this->syncTranslations($plan, $data['translations'] ?? []);
+            $this->syncGroups($request, $plan->id);
         });
 
         return $plan->fresh($this->withRelations());
@@ -159,6 +162,13 @@ class TrainingPlanController extends Controller
         return response()->json(['success' => true, 'count' => count($request->ids)]);
     }
 
+    // Paid categories (several allowed); not sent = unchanged. docs/FUNCTIONS_DOCS/training/paid_categories.md
+    protected function syncGroups(Request $request, int $id): void
+    {
+        $groups = TrainingAccessService::requested($request);
+        if ($groups !== null) TrainingAccessService::apply('plan', [$id], 'set', $groups);
+    }
+
     protected function validatePlan(Request $request): array
     {
         return $request->validate([
@@ -171,6 +181,8 @@ class TrainingPlanController extends Controller
             'days_per_week' => 'required|integer|min:1|max:7',
             'weeks' => 'nullable|integer|min:0',
             'is_published' => 'nullable|boolean',
+            'category_group_id' => 'nullable|integer|exists:training_category_groups,id',
+        ] + TrainingAccessService::form_rules() + [
             'sessions' => 'nullable|array',
             'sessions.*.day_index' => 'required_with:sessions|integer|min:0|max:6',
             'sessions.*.day_label' => 'required_with:sessions|string|max:40',

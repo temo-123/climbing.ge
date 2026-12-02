@@ -136,6 +136,9 @@ final class NextSessionPlanner
             ],
             'steps'             => array_values($row['steps'] ?? []),
             'category_group_id' => isset($row['category_group_id']) ? (int) $row['category_group_id'] : null,
+            // any one of these opens it; older rows only carry the single id
+            'category_group_ids' => array_values(array_map('intval', $row['category_group_ids']
+                ?? (isset($row['category_group_id']) ? [$row['category_group_id']] : []))),
             'product_ids'       => array_values(array_map('intval', $row['product_ids'] ?? [])),
         ];
     }
@@ -665,10 +668,17 @@ final class NextSessionPlanner
         return (self::TYPE_DEFAULTS[$f['training_type']] ?? self::TYPE_DEFAULTS['strength'])['stress'];
     }
 
+    /** Free, or the user holds any of the training's paid categories. */
+    public static function opens(array $t, array $entitled): bool
+    {
+        $ids = $t['category_group_ids'] ?? ($t['category_group_id'] !== null ? [$t['category_group_id']] : []);
+        return !$ids || (bool) array_intersect($ids, $entitled);
+    }
+
     /** §4.5 filters except the recovery window (date-dependent, checked separately). */
     public static function allowed(array $t, array $state, array $excludedAreas): bool
     {
-        if ($t['category_group_id'] !== null && !in_array($t['category_group_id'], $state['entitled'] ?? [], true)) return false;
+        if (!self::opens($t, $state['entitled'] ?? [])) return false;
 
         $profile = $state['profile'] ?? [];
         $exp = $profile['experience_years'] ?? null;
@@ -811,7 +821,7 @@ final class NextSessionPlanner
             if ($end && $d->gte($end)) return null;
             foreach ($byDay[$d->dayOfWeekIso - 1] ?? [] as $id) {
                 $t = $trainings[$id] ?? null;
-                if ($t && ($t['category_group_id'] === null || in_array($t['category_group_id'], $entitled, true))) return [$d, $t];
+                if ($t && self::opens($t, $entitled)) return [$d, $t];
             }
         }
         return null;

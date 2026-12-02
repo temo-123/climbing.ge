@@ -8,6 +8,8 @@
                 </div>
             </div>
 
+            <admin_attention :blocks="['training']" :title="$t('admin.overview.training_title')" />
+
             <div class="card mb-3" v-if="grant_open">
                 <div class="card-body">
                     <h6>{{ $t('admin.training_payment.grant_title') }}</h6>
@@ -66,13 +68,14 @@
 </template>
 
 <script>
+    import admin_attention from '../../items/dashboards/AdminAttentionComponent.vue'
     import tabsComponent from '../../items/data_table/TabsComponent.vue'
     import breadcrumb from '../../items/BreadcrumbComponent.vue'
 
     // Training → Payments: every subscription row (web, Google Play, trial, manual),
     // manual grant, refund / cancel. docs/FUNCTIONS_DOCS/training/paid_categories.md#admin
     export default {
-        components: { tabsComponent, breadcrumb },
+        components: { admin_attention, tabsComponent, breadcrumb },
 
         data() {
             return {

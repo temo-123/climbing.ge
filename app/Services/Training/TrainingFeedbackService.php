@@ -289,10 +289,10 @@ class TrainingFeedbackService
     {
         $training = null;
         if ($rec->training_id) {
-            $t = Training::with(['steps', 'translations', 'products'])->where('slug', $rec->training_id)->where('is_published', 1)->first();
+            $t = Training::with(['steps', 'translations', 'products', 'categoryGroups:id'])->where('slug', $rec->training_id)->where('is_published', 1)->first();
             $entitled = TrainingEntitlementService::groupIds($user);
             // never hand out a paid training the user can't open (e.g. the subscription ran out meanwhile)
-            if ($t && TrainingEntitlementService::canOpen($t->category_group_id, $entitled)) {
+            if ($t && TrainingEntitlementService::canOpen($t->category_group_ids, $entitled)) {
                 $training = TrainingController::format($t, $entitled);
                 $adj = $rec->adjusted_params ?? [];
                 foreach ($adj['params'] ?? [] as $k => $v) $training[$k] = $v;

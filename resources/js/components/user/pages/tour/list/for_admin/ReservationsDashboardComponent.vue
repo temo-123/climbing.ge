@@ -10,12 +10,12 @@
         <template v-else-if="stats">
             <!-- stat cards -->
             <div class="cg-rdb__cards">
-                <div class="cg-rdb__card is-accent">
+                <div v-if="!glance" class="cg-rdb__card is-accent">
                     <span class="cg-rdb__label"><i class="fa fa-calendar" aria-hidden="true"></i> {{ $t('admin.tour_dashboard.upcoming') }}</span>
                     <strong>{{ stats.totals.upcoming }}</strong>
                     <span class="cg-rdb__sub">{{ $t('admin.tour_dashboard.persons_n', { n: stats.totals.persons_upcoming }) }}</span>
                 </div>
-                <div class="cg-rdb__card is-warn">
+                <div v-if="!glance" class="cg-rdb__card is-warn">
                     <span class="cg-rdb__label"><i class="fa fa-hourglass-half" aria-hidden="true"></i> {{ $t('admin.tour_dashboard.waiting') }}</span>
                     <strong>{{ stats.totals.waiting }}</strong>
                     <span class="cg-rdb__sub">{{ $t('admin.tour_dashboard.waiting_sub') }}</span>
@@ -30,12 +30,12 @@
                     <strong>{{ money_line('upcoming') }}</strong>
                     <span class="cg-rdb__sub">{{ $t('admin.tour_dashboard.this_year', { sum: money_line('this_year') }) }}</span>
                 </div>
-                <div class="cg-rdb__card" :class="{ 'is-danger': stats.fees && stats.fees.unpaid_count }">
+                <div v-if="!glance" class="cg-rdb__card" :class="{ 'is-danger': stats.fees && stats.fees.unpaid_count }">
                     <span class="cg-rdb__label"><i class="fa fa-percent" aria-hidden="true"></i> {{ $t('admin.tour_fee.unpaid_card') }}</span>
                     <strong>{{ fee_line('unpaid') }}</strong>
                     <span class="cg-rdb__sub">{{ $t('admin.tour_fee.unpaid_sub', { n: (stats.fees && stats.fees.unpaid_count) || 0, done: (stats.fees && stats.fees.to_complete) || 0 }) }}</span>
                 </div>
-                <div class="cg-rdb__card">
+                <div v-if="!glance" class="cg-rdb__card">
                     <span class="cg-rdb__label"><i class="fa fa-bolt" aria-hidden="true"></i> {{ $t('admin.tour_dashboard.new_7') }}</span>
                     <strong>{{ stats.totals.new_7_days }}</strong>
                     <span class="cg-rdb__sub">{{ $t('admin.tour_dashboard.total', { n: stats.totals.all }) }}</span>
@@ -133,6 +133,9 @@
         props: {
             // guide's own dashboard: only the reservations they are in charge of
             mine: { type: Boolean, default: false },
+            // the page shows the "at a glance" card above: keep only the cards it doesn't have
+            // (confirmed + rate, revenue)
+            glance: { type: Boolean, default: false },
         },
         emits: ['open'],
         data() {

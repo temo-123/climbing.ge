@@ -341,6 +341,8 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
         Route::get('/get_order_statistics/{period}', 'get_order_statistics');
         Route::get('/get_order_finance_statistics/{period}', 'get_order_finance_statistics');
         Route::get('/get_order_dashboard/{period}', 'get_order_dashboard');
+        Route::get('/get_paid_dashboard/{period}', 'get_paid_dashboard');
+        Route::get('/get_shop_overview', 'get_shop_overview');
     });
     // Route::apiResource('/sale_code', 'SaleCodeController');
 

@@ -52,6 +52,8 @@ trait TrainingFixtures
     {
         $slug = $attrs['slug'] ?? ('t-' . $type . '-' . Str::lower(Str::random(6)));
         unset($attrs['slug']);
+        $links = $attrs['category_group_ids'] ?? null;
+        unset($attrs['category_group_ids']);
         foreach (['stress_areas', 'progression'] as $j) {
             if (isset($attrs[$j]) && is_array($attrs[$j])) $attrs[$j] = json_encode($attrs[$j]);
         }
@@ -60,10 +62,23 @@ trait TrainingFixtures
             'hang_time' => 10, 'rest_time' => 3, 'reps' => 6, 'sets' => 4, 'recover_time' => 180,
             'is_published' => 1, 'created_at' => now(), 'updated_at' => now(),
         ], $attrs));
+        // paid: category_group_id (one) and / or category_group_ids (several) → link rows,
+        // written like the admin does (TrainingAccessService keeps the mirror column)
+        $groups = $links ?? (isset($attrs['category_group_id']) ? [$attrs['category_group_id']] : []);
+        if ($groups) \App\Services\Training\TrainingAccessService::apply('training', [$id], 'set', $groups);
         foreach (array_values($steps) as $i => $s) {
             DB::table('training_steps')->insert(['training_id' => $id, 'step_order' => $i + 1, 'phase' => $s[0], 'duration_seconds' => $s[1], 'label' => $s[0]]);
         }
         return $slug;
+    }
+
+    /** A published plan in the given paid categories; returns its id. */
+    protected function paidPlan(array $groupIds, array $attrs = []): int
+    {
+        $id = DB::table('training_plans')->insertGetId(array_merge(['slug' => 'pp-' . Str::lower(Str::random(8)), 'name' => 'Paid plan', 'level' => 'beginner',
+            'days_per_week' => 1, 'weeks' => 4, 'is_published' => 1, 'created_at' => now(), 'updated_at' => now()], $attrs));
+        \App\Services\Training\TrainingAccessService::apply('plan', [$id], 'set', $groupIds);
+        return $id;
     }
 
     /** Published paid group; returns id. */

@@ -9,6 +9,7 @@
                         <breadcrumb />
                     </div>
                 </div>
+                <admin_attention :blocks="['shop']" :title="$t('admin.overview.orders_title')" />
                 <div class="row">
                     <div class="col-sm-12">
                         <tabsComponent
@@ -43,6 +44,7 @@
 </template>
 
 <script>
+    import admin_attention from '../../items/dashboards/AdminAttentionComponent.vue'
     import tabsComponent  from '../../items/data_table/TabsComponent.vue'
     import breadcrumb from '../../items/BreadcrumbComponent.vue'
 
@@ -55,7 +57,7 @@
     import shipedRegionEditModal from "../../items/modal/tab_modals/edit/EditShipingRegionModalComponent.vue";
     import shipedRegionAddModal from "../../items/modal/tab_modals/add/AddShipingRegionModalComponent.vue";
     export default {
-        components: {
+        components: { admin_attention,
             breadcrumb,
             tabsComponent,
 

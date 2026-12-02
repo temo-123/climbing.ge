@@ -45,7 +45,7 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Deleting things: what goes with what (cascade / keep / company records), order & reservation snapshots, image-file cleanup, `storage:orphan-images` | [../BACKEND/DATA_DELETION.md](../BACKEND/DATA_DELETION.md) |
 | Service maps: one map embed per service (guide / shop / blog / summit / films) in site global data, shown on each About us page; admin-only save | [global/service_maps.md](global/service_maps.md) |
 | Order placement: one service for checkout / manual / legacy orders, stock, buyer linking, test suite | [shop/order_placement.md](shop/order_placement.md) |
-| Shop dashboard order & revenue charts | [shop/order_statistics.md](shop/order_statistics.md) |
+| Shop dashboard: order & revenue charts, All paid, All data tabs (orders, tour reservations, gear rentals, workout subscriptions) | [shop/order_statistics.md](shop/order_statistics.md) |
 | Gear rental (admin): rental warehouses, gear with prices per period and stock, rentals with renter + ID card photo (upload / camera, private), user link, return / overdue, price list on linked shop services | [shop/gear_rental.md](shop/gear_rental.md) |
 | Tour reservation: email confirmation, admin notice, verified column & row colors | [shop/tour_reservation_verification.md](shop/tour_reservation_verification.md) |
 | Tour guides: general guide, guide in charge per reservation, switch / hand over, 15 % fee & completion, tour language, mails, "Manage tour & guides" modal | [shop/tour_guides.md](shop/tour_guides.md) |

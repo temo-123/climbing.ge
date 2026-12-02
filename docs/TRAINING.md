@@ -176,6 +176,7 @@ Field names are camelCase to match the mobile app's TypeScript models directly:
   "sets": 4,
   "recoverTime": 180,
   "categoryGroupId": null,
+  "categoryGroupIds": [],
   "isLocked": false,
   "steps": [
     { "order": 1, "phase": "hang", "label": "Hang", "durationSeconds": 20, "imageUrl": null, "instructions": "..." }
@@ -186,7 +187,7 @@ Field names are camelCase to match the mobile app's TypeScript models directly:
 }
 ```
 
-`categoryGroupId` / `isLocked`: paid trainings the caller can't open (guest, or no entitlement — read with `auth('sanctum')` on these public routes) come back with `isLocked: true` and `steps: []`; plans nest the same objects.
+`categoryGroupIds` (every paid category that opens it — any one is enough; `[]` = free) / `categoryGroupId` (lowest tier of them, for older builds) / `isLocked`: paid trainings the caller can't open (guest, or no entitlement — read with `auth('sanctum')` on these public routes) come back with `isLocked: true` and `steps: []`; plans nest the same objects.
 
 `productId` is the single "primary suggested" product (`trainings.product_id`); `productIds` is the full list of compatible products from the `training_products` pivot, including the primary one.
 
