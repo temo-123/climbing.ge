@@ -17,12 +17,16 @@ class TrainingPlanController extends Controller
         return ['translations', 'categoryGroups:id', 'sessions.planSessionTrainings.training'];
     }
 
-    function get_all_plans()
+    // ?sort=name|id (default id). docs/TRAINING.md
+    function get_all_plans(Request $request)
     {
         $auth = PermissionService::authorize('training_plan', 'show');
         if ($auth) return $auth;
 
-        return TrainingPlan::with($this->withRelations())->orderByDesc('created_at')->get();
+        $query = TrainingPlan::with($this->withRelations());
+        $request->query('sort') === 'name' ? $query->orderBy('name')->orderBy('id') : $query->orderBy('id');
+
+        return $query->get();
     }
 
     function get_plan_data($id)

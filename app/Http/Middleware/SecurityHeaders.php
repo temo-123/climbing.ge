@@ -28,7 +28,16 @@ class SecurityHeaders
             $base = implode('.', array_slice(explode('.', $host), -2));   // climbing.ge / climbing.loc
             $headers->set('Content-Security-Policy', "frame-ancestors 'self' https://*.{$base} https://{$base}");
         }
-        if ($request->isSecure() && !app()->environment('local')) {
+        // HSTS on https only. Keyed off the real client scheme — isSecure() honours the
+        // trusted-proxy X-Forwarded-Proto, with a direct header fallback in case proxy
+        // trust is misconfigured on the host (the previous isSecure()+APP_ENV gate silently
+        // produced no header when either was off). Never on a dev host (.loc/.test/localhost),
+        // so APP_ENV doesn't matter; a browser ignores HSTS received over http anyway.
+        $https = $request->isSecure()
+            || strtolower((string) $request->headers->get('X-Forwarded-Proto')) === 'https';
+        $host = $request->getHost();
+        $devHost = $host === 'localhost' || str_ends_with($host, '.loc') || str_ends_with($host, '.test');
+        if ($https && !$devHost && !$headers->has('Strict-Transport-Security')) {
             $headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
         return $response;

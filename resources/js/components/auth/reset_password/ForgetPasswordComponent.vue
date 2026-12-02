@@ -42,6 +42,9 @@
           <div class="alert alert-success" role="alert">
             A password reset link has been sent to <strong>{{ email }}</strong>. Please check your inbox.
           </div>
+          <div class="alert alert-warning" role="alert">
+            ⏱️ <strong>The link is valid for 120 seconds.</strong> Open the email and choose your new password right away — after that you'll need to request a new link.
+          </div>
           <router-link :to="{name: 'login'}" exact class="btn btn-primary mt-2">
             Back to Login
           </router-link>

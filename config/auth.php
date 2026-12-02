@@ -113,7 +113,9 @@ return [
         'users' => [
             'provider' => 'users',
             'table' => 'password_resets',
-            'expire' => 60,
+            // Reset link lifetime. Laravel measures this in MINUTES; 2 = 120 seconds,
+            // the short window the mail and the "sent" page tell the user about.
+            'expire' => 2,
             'throttle' => 60,
         ],
     ],

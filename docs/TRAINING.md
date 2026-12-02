@@ -150,7 +150,7 @@ Join table: which trainings run on a given session day, and in what order.
 |---|---|---|
 | GET | `/api/get_training/get_all_trainings?type=<type>&product_id=<id>` | All published trainings, optional `type` filter and optional `product_id` filter — **`product_id` only matches `trainings.product_id` (the single primary-suggested product), not the `training_products` many-to-many pivot** (`Api\Training\TrainingController::get_all_trainings` does a plain `where('product_id', ...)`, no `orWhereHas('products', ...)`) — a training that lists a product only as a secondary/compatible option via `training_products` will **not** appear when filtering by that product's id here |
 | GET | `/api/get_training/get_training_data/{id}` | Single published training incl. `steps` + `translations` |
-| GET | `/api/get_training_plan/get_all_plans` | All published plans |
+| GET | `/api/get_training_plan/get_all_plans?sort=id\|name` | All published plans, ordered by `id` (default) or by `name` (`?sort=name`) |
 | GET | `/api/get_training_plan/get_plan_data/{id}` | Single published plan incl. `sessions` (each with nested training objects) + `translations` |
 | GET | `/api/get_training/get_category_groups` | Paid category price list — see [paid_categories.md](FUNCTIONS_DOCS/training/paid_categories.md) |
 
@@ -247,7 +247,7 @@ Note: `isActive`, `startDate`, `notificationsEnabled` and similar per-device sta
 
 | Method | Path | Permission | Description |
 |---|---|---|---|
-| GET | `/api/set_training_plan/get_all_plans` | `training_plan:show` | All plans incl. unpublished |
+| GET | `/api/set_training_plan/get_all_plans?sort=id\|name` | `training_plan:show` | All plans incl. unpublished, ordered by `id` (default) or `name`; the admin list loads by id and its column headers re-sort client-side |
 | GET | `/api/set_training_plan/get_plan_data/{id}` | `training_plan:show` | Single plan incl. sessions + nested trainings |
 | POST | `/api/set_training_plan/create_plan` | `training_plan:add` | Create |
 | POST | `/api/set_training_plan/update_plan/{id}` | `training_plan:edit` | Update |
@@ -342,7 +342,7 @@ Add/Edit pages are tabbed:
 
 - **Planner & access tab** (5th, Add + Edit — `trainings/items/TrainingPlannerTab.vue`) and **Feedback tab** (6th, Edit only — `TrainingFeedbackTab.vue`): see [adaptive_planner.md#admin](FUNCTIONS_DOCS/training/adaptive_planner.md#admin).
 - **Training form (4 original tabs):** Global Info (name, type, difficulty, target muscle, coach tip, image URL **or** cover-image upload via a `single_image_add` widget, hang/rest/reps/sets/recover formula, publish toggle) / Steps (repeatable phase + duration + instructions list) / Georgian translation (optional overrides) / **Products** — a shop-product picker with a custom-vs-shop_product mode toggle, cascading category → subcategory → product selects (backed by `GET /api/set_training/search_products`), and a multi-select "compatible products" search box wired to `product_ids[]`.
-- **Plan form (3 tabs):** Global Info (name, emoji, level, tagline, description, coach note, days/week, weeks, publish toggle) / Sessions (repeatable day with a multi-select of published trainings for that day) / Georgian translation.
+- **Plan form (3 tabs):** Global Info (name, emoji, level, tagline, description, coach note, publish toggle, access) / Weekly schedule (`items/TrainingPlanWeekEditor.vue`: program length in weeks, a Mon–Sun strip of training/rest days, one card per training day with its session name and an ordered workout list; days/week follows the number of training days) / Georgian translation. See [admin_training_forms.md](FUNCTIONS_DOCS/training/admin_training_forms.md#weekly-schedule--itemstrainingplanweekeditorvue).
 
 Left-menu entry ("Training" → "Workouts" / "Training Plans" in `resources/js/mixins/navbar_pages_mixin.js`) is permission-gated on `[['show', 'training']]` / `[['show', 'training_plan']]` like every other admin section, but the individual **route guards** in `resources/js/routes/UserRoutes.js` are more granular than that single check: the List routes use `show`, the Add routes use `add`, and the Edit routes use `edit` (and the `_plan` equivalents) — so e.g. a `training_creator` with `show`/`add`/`edit` but no `del` can still reach every page, while a hypothetical role with only `show` could see the lists but not open the Add/Edit forms.
 
@@ -357,7 +357,7 @@ POST /api/set_training/create_training  (or /update_training/:id)
          ↓
 Training row created/updated; steps + translations fully replaced
          ↓
-Admin adds the training to a plan session (Sessions tab, multi-select)
+Admin adds the training to a plan day (Weekly schedule tab, search → add)
          ↓
 POST /api/set_training_plan/create_plan  (or /update_plan/:id)
          ↓

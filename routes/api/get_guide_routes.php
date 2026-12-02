@@ -33,11 +33,11 @@ Route::group(['namespace'=>'Api\Guide'], function() {
     });
 
     Route::controller(CommentController::class)->prefix('set_guide_comment_by_gest')->group( function() {
-        Route::post('/create_comment/{article_id}', 'create_comment');
+        Route::post('/create_comment/{article_id}', 'create_comment')->middleware('throttle:10,1');
     });
 
     Route::controller(CommentController::class)->prefix('set_guide_comment')->group( function() {
-        Route::post('/confirm_email/{email}', 'confirm_email');
+        Route::post('/confirm_email/{email}', 'confirm_email')->middleware('throttle:10,1');
     });
 
     // tech tip categories (docs/FUNCTIONS_DOCS/guide/tech_tip_categories.md)
@@ -160,7 +160,7 @@ Route::group(['namespace'=>'Api\Guide'], function() {
         Route::get('/get_spot_sectors_data_for_model/{article_id}', 'get_spot_sectors_data_for_model');
 
         Route::get('/sectors_and_routes_quantity', 'get_sectors_and_routes_quantity');
-        Route::post('/sectors_and_routes_quantity_by_categories', 'sectors_and_routes_quantity_by_categories');
+        Route::post('/sectors_and_routes_quantity_by_categories', 'sectors_and_routes_quantity_by_categories')->middleware('throttle:60,1');
         Route::get('/get_spot_rocks_images/{article_id}', 'get_spot_rocks_images');
 
         Route::controller(SpotRockController::class)->prefix('get_spot_rock_images')->group( function() {
@@ -194,7 +194,7 @@ Route::group(['namespace'=>'Api\Guide'], function() {
         Route::get('/get_all_routes', 'get_all_routes');
         Route::get('/get_route_for_modal/{route_id}', 'get_route_for_modal');
         Route::get('/routes_authers', 'routes_authers');
-        Route::post('/routes_authers_by_categories', 'routes_authers_by_categories');
+        Route::post('/routes_authers_by_categories', 'routes_authers_by_categories')->middleware('throttle:60,1');
 
         Route::get('/get_routes_by_category/{category}', 'get_routes_by_category');
         Route::get('/get_routes_by_category_array', 'get_routes_by_category_array');

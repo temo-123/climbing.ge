@@ -48,7 +48,7 @@ All in `app/Services/GearRentalService.php`.
 
 ## Panel page (`resources/js/components/user/pages/gear_rental/`)
 
-`GearRentalPage.vue`: title + **New rental** + refresh, a start hint while there is no warehouse, six number cards (out on rental, overdue — orange when > 0, due back today, pieces out / total, this month's revenue, unpaid active), then three sections (pills with counts, kept in `?section=`):
+`GearRentalPage.vue`: title + **New rental** + refresh, a start hint while there is no warehouse, six number cards (out on rental, overdue — orange when > 0, due back today, pieces out / total, this month's revenue, unpaid active), then three sections (`nav-tabs` like the other admin pages, with counts, kept in `?section=`):
 
 - **Rentals** — tabs *Active* (soonest due first) and *Returned & cancelled*. Columns: renter (opens details), phone, gear ("2× Harness, 1× Helmet"), from · period, due back, total (+ deposit), paid ✓, account ✓, ID card ✓, status, details / edit / delete. Rows: red = overdue, yellow = due back today, grey = closed. Quick filters come from the ✓ columns.
 - **Gear** — prices ("1 day 20 ₾ · 2 days 35 ₾"), total, out, available, per warehouse (free / total), who has it, rented ✓, on the shop ✓. Rows: yellow = none left, accent = some out.

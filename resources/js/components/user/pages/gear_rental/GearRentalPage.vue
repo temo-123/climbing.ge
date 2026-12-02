@@ -27,11 +27,11 @@
             <admin_attention ref="glance" :blocks="['rentals']" :title="$t('admin.overview.rentals_title')" self_click @tile="on_tile" />
 
             <!-- sections -->
-            <ul class="nav nav-pills gr-sections" role="tablist">
+            <ul class="nav nav-tabs mb-3 gr-sections" role="tablist">
                 <li v-for="s in sections" :key="s.key" class="nav-item" role="presentation">
                     <button type="button" class="nav-link" :class="{ active: section === s.key }" role="tab" :aria-selected="section === s.key" @click="go(s.key)">
                         <i class="fa" :class="s.icon" aria-hidden="true"></i> {{ $t('admin.gear_rental.section_' + s.key) }}
-                        <span v-if="s.count !== null" class="badge rounded-pill" :class="section === s.key ? 'text-bg-light' : 'text-bg-secondary'">{{ s.count }}</span>
+                        <span v-if="s.count !== null" class="badge rounded-pill text-bg-secondary">{{ s.count }}</span>
                     </button>
                 </li>
             </ul>
@@ -345,6 +345,6 @@
 </script>
 
 <style scoped>
-.gr-sections { gap: .4rem; margin-bottom: 1rem; flex-wrap: wrap; }
-.gr-sections .nav-link { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; }
+.gr-sections .nav-link { display: inline-flex; align-items: center; gap: .4rem; }
+.gr-sections .nav-link.active { border-bottom-color: var(--cg-accent); }
 </style>

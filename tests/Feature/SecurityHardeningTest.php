@@ -257,4 +257,18 @@ class SecurityHardeningTest extends TestCase
         $this->assertSame(1, $user->tokens()->count());
         $this->assertTrue(\Hash::check('long-enough-1', $user->fresh()->password));
     }
+
+    // ---- headers --------------------------------------------------------------------------
+
+    public function test_hsts_sent_on_https_production_host_but_not_on_a_dev_host(): void
+    {
+        // Behind Cloudflare the origin connection looks plain but the client scheme arrives as
+        // X-Forwarded-Proto: https; HSTS must still fire on a real host (pen-test M1).
+        $prod = $this->withHeaders(['X-Forwarded-Proto' => 'https'])->get('http://climbing.ge/api/__hsts_probe__');
+        $this->assertNotNull($prod->headers->get('Strict-Transport-Security'));
+
+        // A dev host never gets HSTS, even over https — so APP_ENV can't accidentally suppress it.
+        $dev = $this->get('https://climbing.loc/api/__hsts_probe__');
+        $this->assertNull($dev->headers->get('Strict-Transport-Security'));
+    }
 }

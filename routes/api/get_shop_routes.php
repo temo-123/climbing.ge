@@ -52,8 +52,8 @@ Route::group(['namespace'=>'Api\Shop'], function() {
     });
 
     Route::controller(ProductFeedbackController::class)->prefix('set_product_feedback_by_gest')->group( function() {
-        Route::post('/create_feedback/{product_id}', 'create_feedback');
-        Route::post('/confirm_email/{email}', 'confirm_email');
+        Route::post('/create_feedback/{product_id}', 'create_feedback')->middleware('throttle:10,1');
+        Route::post('/confirm_email/{email}', 'confirm_email')->middleware('throttle:10,1');
     });
 
     // review page from the "order complete" email (shop /order_review/{id}/{token}); token = access

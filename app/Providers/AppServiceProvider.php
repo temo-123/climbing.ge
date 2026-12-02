@@ -60,7 +60,8 @@ class AppServiceProvider extends ServiceProvider
                 ->markdown('emails.auth.reset_password', [
                     'action_url' => $url,
                     'name' => $user->name ?? null,
-                    'expire' => config('auth.passwords.' . config('auth.defaults.passwords') . '.expire', 60),
+                    // config expire is in minutes; show the user seconds (60s link)
+                    'expire_seconds' => (int) config('auth.passwords.' . config('auth.defaults.passwords') . '.expire', 1) * 60,
                 ]);
         });
 

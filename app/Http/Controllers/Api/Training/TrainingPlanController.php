@@ -5,13 +5,17 @@ namespace App\Http\Controllers\Api\Training;
 use App\Http\Controllers\Controller;
 use App\Models\Training\TrainingPlan;
 use App\Services\Training\TrainingEntitlementService;
+use Illuminate\Http\Request;
 
 class TrainingPlanController extends Controller
 {
-    function get_all_plans()
+    // ?sort=name|id (default id). docs/TRAINING.md
+    function get_all_plans(Request $request)
     {
         $plans = TrainingPlan::with(['translations', 'categoryGroups:id', 'sessions.planSessionTrainings.training.steps', 'sessions.planSessionTrainings.training.translations', 'sessions.planSessionTrainings.training.products', 'sessions.planSessionTrainings.training.categoryGroups:id'])
             ->where('is_published', 1)
+            ->when($request->query('sort') === 'name', fn($q) => $q->orderBy('name'))
+            ->orderBy('id')
             ->get();
 
         $entitled = TrainingEntitlementService::groupIds(auth('sanctum')->user());

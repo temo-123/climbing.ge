@@ -225,7 +225,10 @@ class UsersController extends Controller
         }
     }
 
-    public function create_user_notifications($user_id)
+    // private: internal helper for store() only (called with a freshly created, trusted
+    // user id). Must never be routed — as a public action it would take an arbitrary
+    // {user_id} with no ownership/permission check (see docs/AUDIT pen-test I1).
+    private function create_user_notifications($user_id)
     {
         // notification_type has been a single JSON column since the
         // 2025_10_25_173638 migration dropped the individual per-preference

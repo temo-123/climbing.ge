@@ -29,6 +29,16 @@ Shared by Add and Edit. Edits `form.steps` in place; a step is `{ phase, label (
 - **Generate steps from formula:** effort → rest → … → effort per set (rest only *between* reps), one recover between sets; never a rest before/after a recover. Labels: `generated_work_label` ("Set {set} • {phase} {rep}").
 - **Shop-product mode** requires an image on every step; on save, the form switches to the Steps tab and lists the step numbers that are missing one.
 
+## Weekly schedule — `items/TrainingPlanWeekEditor.vue`
+Plan add/edit, tab 2. Shared by Add and Edit; edits `form.sessions` in place and `days_per_week` / `weeks` through `v-model:`. A session is `{ day_index (0 = Mon … 6 = Sun), day_label, training_ids[] }`. The backend is unchanged (full replace of sessions, `training_ids` order = workout order).
+
+- **Program length** (`weeks`, 0 = ongoing) with the total number of sessions. **Days per week** is not typed any more once there is a schedule: it follows the number of training days, set when the schedule changes, including when an old plan with a different number loads. With no training days the number input stays.
+- **Week strip:** seven tiles, Monday first. A training day is filled with the accent colour and shows its workout count; a rest day is dashed with a +. Clicking a rest day makes it a training day; clicking a training day scrolls to its card. A weekday can only hold one day (`day_index` is unique per plan), so duplicates can't be made.
+- **Summary:** training days · rest days · workouts · about how long per week (from the trainings' step durations).
+- **Day card:** weekday, workout count and time. **Move to** another free weekday, **Copy to…** a free weekday (same workouts and custom name), **Make rest day** (asks first if the day has workouts). **Session name** (`day_label`, ≤ 40) is what the app shows. It defaults to the English weekday ("Monday", the app's base language), an emptied field falls back to it on blur, and a default name follows the day when it is moved.
+- **Workouts:** numbered in order, with type, difficulty, duration, and a "Not public" badge for an unpublished training. ↑ ↓ reorder, × removes. **Add:** type to search, filter by type, click a result or press Enter for the first one. The same training may be added twice (e.g. a warm-up repeated).
+- A 422 on any `sessions.*` field switches the form to this tab.
+
 ## Backend rules worth knowing
 - `validate()` returns only keys that have rules, so `steps.*.label|instructions|image_url|image` have explicit rules. Without them, every save dropped step labels, instructions and kept images. That made a shop-product training impossible to edit: after one save its steps had no images.
 - Plan sessions: `sessions.*.training_ids.*` must exist in `trainings` (a 422, not an FK 500).

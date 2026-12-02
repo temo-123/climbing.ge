@@ -329,6 +329,8 @@ Tests: `tests/Feature/MobileBrowserSocialLoginTest.php` (Socialite mocked).
 
 Both are rate-limited (`throttle:auth_password`: 3 a minute per address, 10 per IP). Login is `throttle:auth_login` (5 a minute per address + IP, 20 per IP), registration `throttle:auth_register` (10 an hour per IP) — limiters in `RouteServiceProvider`. Per-IP limits need the real client IP: `TrustProxies` trusts `X-Forwarded-For` from Cloudflare's ranges only (`config/trustedproxy.php`).
 
+**Reset link lifetime: 120 seconds.** `config/auth.php` → `passwords.users.expire = 2` (Laravel counts this in minutes; 2 = 120 s). The reset mail (`emails/auth/reset_password.blade.php`) and the "mail sent" page (`ForgetPasswordComponent.vue`) both tell the user the link is valid for 120 seconds; the mail's figure is passed as `expire_seconds` from `AppServiceProvider` (`expire × 60`). After deploy, run `php artisan config:cache` for the new value to take effect.
+
 ### Request: send reset mail
 
 ```json
