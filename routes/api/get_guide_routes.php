@@ -41,6 +41,11 @@ Route::group(['namespace'=>'Api\Guide'], function() {
         Route::post('/confirm_email/{email}', 'confirm_email');
     });
 
+    // tech tip categories (docs/FUNCTIONS_DOCS/guide/tech_tip_categories.md)
+    Route::controller(TechTipCategoryController::class)->prefix('get_tech_tip_category')->group( function() {
+        Route::get('/get_all_categories', 'get_all_categories');
+    });
+
     Route::controller(TeamMemberController::class)->prefix('get_team')->group( function() {
         Route::get('/get_member_status/{id}', 'get_member_status');
         Route::get('/get_team_members', 'get_team_members');

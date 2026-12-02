@@ -43,6 +43,16 @@
                         </div>
                     </div>
 
+                    <div class="form-group clearfix row" v-if="this.category == 'tech_tip'">
+                        <label for="tech_tip_category_id" class='col-md-2 control-label'> {{ $t('admin.tech_tip_categories.category_col') }} </label>
+                        <div class="col-md-10">
+                            <select class="form-control" id="tech_tip_category_id" v-model="data.tech_tip_category_id" name="tech_tip_category_id">
+                                <option :value="null">{{ $t('admin.tech_tip_categories.without_category') }}</option>
+                                <option v-for="tip_category in tech_tip_categories" :key="tip_category.id" :value="tip_category.id">{{ tip_category.us_name }}</option>
+                            </select>
+                        </div>
+                    </div>
+
                     <div class="form-group clearfix row" v-if="this.category == 'mount_route'">
                         <label for="name" class='col-md-2 control-label'> {{ $t('admin.articles.global_form.mountain_label') }} </label>
                         <div class="col-md-10">
@@ -184,6 +194,7 @@
                 
                 regions: [],
                 mount_masive: [],
+                tech_tip_categories: [],
 
                 french_grades: FRENCH_ALPINE_GRADES,
                 russian_grades: RUSSIAN_ALPINE_GRADES,
@@ -195,6 +206,8 @@
                     show_donation: 0,
                     // Not an articles column — saved as the article_region relation (ArticleController::description_img)
                     region_id: null,
+                    // tech tips only (ArticleController::normalize_tech_tip_category)
+                    tech_tip_category_id: null,
                     work_status: null,
                     price_status: null,
                     // indoor: per-day hours when work_status is 'per_day' (ArticleController::save_weekly_hours)
@@ -234,6 +247,9 @@
             },
         },
         mounted() {
+            if (this.category == 'tech_tip') {
+                this.get_tech_tip_categories()
+            }
             if (['outdoor', 'indoor', 'ice'].includes(this.category)) {
                 this.get_regions(this.category)
             }
@@ -244,6 +260,16 @@
             this.$emit('global_form_data', this.data)
         },
         methods: {
+            get_tech_tip_categories(){
+                axios
+                .get("/get_tech_tip_category/get_all_categories")
+                .then(response => {
+                    this.tech_tip_categories = response.data
+                })
+                .catch(
+                    error => console.log(error)
+                );
+            },
             get_mount_massive_data: function(category){
                 if(category == 'mount_route'){
                     axios

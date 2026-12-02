@@ -66,8 +66,16 @@ class Article extends Model
 
 		'open_time',
 		'closed_time',
-		'work_status'
+		'work_status',
+
+		'tech_tip_category_id'
 	];
+
+	// tech tips only (category = 'tech_tip') — docs/FUNCTIONS_DOCS/guide/tech_tip_categories.md
+	public function tech_tip_category()
+	{
+		return $this->belongsTo(Tech_tip_category::class, 'tech_tip_category_id');
+	}
 
 	// Indoor gyms whose hours differ by weekday (empty = same hours every day)
 	public function working_hours()

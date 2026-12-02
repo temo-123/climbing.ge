@@ -58,6 +58,15 @@ Route::group(['namespace'=>'Api\User\Admin\Guide', 'middleware'=>['auth:sanctum'
 
     });
 
+    // tech tip categories (docs/FUNCTIONS_DOCS/guide/tech_tip_categories.md)
+    Route::controller(TechTipCategoryController::class)->prefix('set_tech_tip_category')->group( function() {
+        Route::get('/get_editing_category/{category_id}', 'get_editing_category');
+        Route::post('/add_category', 'add_category');
+        Route::post('/edit_category/{category_id}', 'edit_category');
+        Route::delete('/del_category/{category_id}', 'del_category');
+        Route::post('/bulk_delete', 'bulk_delete');
+    });
+
     Route::controller(RegionController::class)->prefix('set_region')->group( function() {
         Route::post('/add_region', 'add_region');
         Route::get('/get_editing_region_data/{id}', 'get_editing_region_data');

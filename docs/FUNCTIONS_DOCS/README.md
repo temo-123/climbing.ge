@@ -15,6 +15,7 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Holiday animations: New Year / Halloween / Orthodox Easter switched on by date: a lasting New Year garland (all season) + one-off scenes (once per session, thin out slowly, follow the animation switch), testing mode `?cg_season=` | [global/seasonal_animations.md](global/seasonal_animations.md) |
 | Indoor gym opening hours (every day / per weekday / status) | [guide/indoor_gym_hours.md](guide/indoor_gym_hours.md) |
 | Climber points & active-climbers list | [guide/climber_points.md](guide/climber_points.md) |
+| Tech tip categories: add/edit/delete + sort order, admin Categories tab and filter, category chips and card badge on the tips block | [guide/tech_tip_categories.md](guide/tech_tip_categories.md) |
 | Mountaineering route page: mountain massif card | [guide/mount_massif_card.md](guide/mount_massif_card.md) |
 | Map info for the mobile app: `map_info` (place / My Maps / text, roadmap vs satellite, coordinates) parsed from the `map` embed on articles, mounts, events | [guide/map_info.md](guide/map_info.md) |
 | Map geometry: own `latitude`/`longitude` + `map_features` (points / lines / areas) on articles, events, mounts, regions; Google import (`maps:import-google`), admin map editor, map API, Google / OpenStreetMap tabs | [guide/map_geometry.md](guide/map_geometry.md) |

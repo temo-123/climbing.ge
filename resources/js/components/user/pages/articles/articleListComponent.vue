@@ -26,6 +26,10 @@
                         @del_mount_massive="del_mount_massive"
                         @filtr_outdoors="filtr_outdoors"
                         @filtr_ice_sectors="filtr_ice_sectors"
+                        @filtr_tech_tips="filtr_tech_tips"
+                        @show_add_tech_tip_category_modal="show_add_tech_tip_category_modal"
+                        @show_edit_tech_tip_category_modal="show_edit_tech_tip_category_modal"
+                        @del_tech_tip_category="del_tech_tip_category"
                         @show_spot_sectors_modal="show_spot_sectors_modal"
                         @show_spot_rock_images_modal="show_spot_rock_images_modal"
                         @quick_wiev_action="quick_wiev_action"
@@ -44,6 +48,7 @@
         <spot_rock_images_modal ref="show_spot_rock_images_modal" />
         <sectorModal ref="sector_modal" />
         <ArticleQuickViewModal ref="quick_view_modal" />
+        <techTipCategoryModal ref="tech_tip_category_modal" @restart="get_articles" />
     </div>
 </template>
 
@@ -54,6 +59,7 @@ import spot_sectors_modal from "../../items/modal/tab_modals/ArticleSectorSequen
 import spot_rock_images_modal from "../../items/modal/tab_modals/SpotRockImagesModalComponent.vue";
 import sectorModal from "../../items/modal/tab_modals/SectorModalComponent.vue";
 import ArticleQuickViewModal from "../../items/modal/ArticleQuickViewModal.vue";
+import techTipCategoryModal from "../../items/modal/tab_modals/TechTipCategoryModalComponent.vue";
 
 export default {
     components: {
@@ -63,6 +69,7 @@ export default {
         spot_sectors_modal,
         spot_rock_images_modal,
         ArticleQuickViewModal,
+        techTipCategoryModal,
     },
     computed: {
         safeDataForTab() {
@@ -79,6 +86,8 @@ export default {
             articles: [],
             article_loading: true,
             current_article_category: 'mount_route',
+            // tech_tip: full list, so the category filter can work client-side
+            all_tech_tips: [],
         }
     },
     mounted() {
@@ -451,6 +460,16 @@ export default {
                     if(category == 'mount_route'){
                         return this.get_mounts(tabs).then(() => tabs)
                     }
+                    if(category == 'tech_tip'){
+                        tabs[0].tab_data.data.forEach(item => {
+                            item.tech_tip_category_name = item.tech_tip_category ? item.tech_tip_category.us_name : '—'
+                        })
+                        this.all_tech_tips = tabs[0].tab_data.data
+                        tabs[0].tab_data.tab.head.splice(2, 0, this.$t('admin.tech_tip_categories.category_col'))
+                        tabs[0].tab_data.tab.body.splice(2, 0, ['data', ['tech_tip_category_name']])
+                        tabs[0].tab_data.tab.perm.splice(2, 0, ['no'])
+                        return this.get_tech_tip_categories(tabs).then(() => tabs)
+                    }
                     if(category == 'indoor'){
                         tabs[0].tab_data.tab.head.splice(2, 0, this.$t('admin.articles.work_status_col'))
                         tabs[0].tab_data.tab.body.splice(2, 0, ['data', ['work_status_label']])
@@ -510,6 +529,86 @@ export default {
                 }
             }).catch(error => console.log(error))
         },
+        // Tech tips: "Categories" tab + category filter on the tips tab
+        // (docs/FUNCTIONS_DOCS/guide/tech_tip_categories.md)
+        get_tech_tip_categories(tabs){
+            return axios.get("/get_tech_tip_category/get_all_categories").then(response => {
+                const validData = this.validateData(response.data)
+                tabs.push({
+                    id: 2,
+                    table_name: this.$t('admin.tech_tip_categories.table'),
+                    add_action: {
+                        action: 'fun',
+                        link: 'show_add_tech_tip_category_modal',
+                        class: 'btn btn-primary'
+                    },
+                    tab_data: {
+                        data: validData,
+                        tab: {
+                            head: [
+                                this.$t('common.id'),
+                                this.$t('admin.tech_tip_categories.field_us_name'),
+                                this.$t('admin.tech_tip_categories.field_ka_name'),
+                                this.$t('admin.tech_tip_categories.field_sort_num'),
+                                this.$t('admin.tech_tip_categories.tips_col'),
+                                this.$t('common.edit'),
+                                this.$t('common.delete'),
+                            ],
+                            body: [
+                                ['data', ['id']],
+                                ['data', ['us_name']],
+                                ['data', ['ka_name']],
+                                ['data', ['sort_num']],
+                                ['data', ['tips_total']],
+                                ['action_fun_id', 'show_edit_tech_tip_category_modal', 'btn btn-primary', '<i aria-hidden="true" class="fa fa-pencil"></i>'],
+                                ['action_fun_id', 'del_tech_tip_category', 'btn btn-danger', '<i aria-hidden="true" class="fa fa-trash"></i>'],
+                            ],
+                            perm: [
+                                ['no'],
+                                ['no'],
+                                ['no'],
+                                ['no'],
+                                ['no'],
+                                ['article', 'edit'],
+                                ['article', 'del'],
+                            ]
+                        }
+                    },
+                })
+                // all tips (published or not) per category, counted from the loaded list
+                validData.forEach(cat => {
+                    cat.tips_total = this.all_tech_tips.filter(tip => tip.tech_tip_category_id == cat.id).length
+                })
+                if (tabs[0]) {
+                    tabs[0].filter_data = {
+                        title: this.$t('admin.tech_tip_categories.filter_by_category'),
+                        data: validData,
+                        action_fun_id: 'filtr_tech_tips',
+                        array_key: 'us_name'
+                    }
+                }
+            }).catch(error => console.log(error))
+        },
+        filtr_tech_tips(category_id){
+            const tips_tab = this.data_for_tab.find(tab => tab.id === 1)
+            if (!tips_tab?.tab_data) return
+            if (category_id == 0 || category_id == 'all' || category_id == 'All' || category_id == null) {
+                tips_tab.tab_data.data = this.all_tech_tips
+            } else {
+                tips_tab.tab_data.data = this.all_tech_tips.filter(tip => tip.tech_tip_category_id == category_id)
+            }
+        },
+        show_add_tech_tip_category_modal(){
+            this.$refs.tech_tip_category_modal.open_modal()
+        },
+        show_edit_tech_tip_category_modal(category_id){
+            this.$refs.tech_tip_category_modal.open_modal(category_id)
+        },
+        del_tech_tip_category(id){
+            if(confirm(this.$t('admin.tech_tip_categories.confirm_delete'))){
+                axios.delete('/set_tech_tip_category/del_category/' + id).then(() => this.get_articles()).catch(error => console.log(error))
+            }
+        },
         show_sector_model(sector_id){
             this.$refs.sector_modal.show_sector_modal(sector_id)
         },
@@ -551,6 +650,8 @@ export default {
                 axios.post('/set_mount/bulk_delete', { ids }).then(() => this.get_articles()).catch(error => console.log(error))
             } else if(tab_num === 3 && category === 'ice'){
                 axios.post('/set_route/bulk_delete', { ids }).then(() => this.get_articles()).catch(error => console.log(error))
+            } else if(tab_num === 2 && category === 'tech_tip'){
+                axios.post('/set_tech_tip_category/bulk_delete', { ids }).then(() => this.get_articles()).catch(error => console.log(error))
             }
         },
         bulk_publish_dispatch(ids){

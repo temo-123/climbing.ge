@@ -54,6 +54,10 @@ class ArticleController extends Controller
         if ($request->category == 'indoor') {
             $articles->withCount('working_hours');
         }
+        // Admin tech tips table: category column + filter
+        if ($request->category == 'tech_tip') {
+            $articles->with('tech_tip_category:id,us_name,ka_name,sort_num');
+        }
         return $articles->get();
     }
 
@@ -202,6 +206,10 @@ class ArticleController extends Controller
             // Indoor and ice list pages filter by region client-side
             if (in_array($category, ['indoor', 'ice'])) {
                 $global_articles->load('outdoor_region:regions.id');
+            }
+            // Tech tips block: category badge on the card + filter chips
+            if ($category == 'tech_tip') {
+                $global_articles->load('tech_tip_category:id,us_name,ka_name,sort_num');
             }
             $articles = ArticlesService::get_locale_article_use_locale($global_articles, $lang);
         }

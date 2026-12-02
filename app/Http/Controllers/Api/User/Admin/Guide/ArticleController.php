@@ -15,6 +15,7 @@ use App\Services\PermissionService;
 use App\Models\Guide\Article_image;
 
 use App\Models\Guide\Article;
+use App\Models\Guide\Tech_tip_category;
 use App\Models\Guide\Locale_article;
 
 use App\Models\Guide\Comment;
@@ -84,6 +85,17 @@ class ArticleController extends Controller
      * any other work_status (closed / coming soon / no info) replaces the hours,
      * so both are cleared.
      */
+    // tech_tip_category_id: only tech tips have one; '' / 0 / unknown id → null
+    private function normalize_tech_tip_category(array $data): array
+    {
+        if (!isset($data['global_article']) || !is_array($data['global_article'])) return $data;
+        $id = $data['global_article']['tech_tip_category_id'] ?? null;
+        $is_tip = ($data['global_article']['category'] ?? null) === 'tech_tip';
+        $data['global_article']['tech_tip_category_id'] =
+            ($is_tip && $id && Tech_tip_category::whereKey((int) $id)->exists()) ? (int) $id : null;
+        return $data;
+    }
+
     private function normalize_work_status(array $data): array
     {
         $status = $data['global_article']['work_status'] ?? null;
@@ -129,7 +141,7 @@ class ArticleController extends Controller
         $auth = PermissionService::authorize('article', 'add');
         if ($auth) return $auth;
         $data = json_decode($request->data, true );
-        $data = $this->normalize_price_status($this->normalize_work_status($this->normalize_mount_grade($data)));
+        $data = $this->normalize_tech_tip_category($this->normalize_price_status($this->normalize_work_status($this->normalize_mount_grade($data))));
         $global_blocks = json_decode($request->global_blocks, true );
 
         $image_path = 'images/'.$data['global_article']['category'].'_img/';
@@ -168,7 +180,7 @@ class ArticleController extends Controller
         $auth = PermissionService::authorize('article', 'edit');
         if ($auth) return $auth;
         $data = json_decode($request->data, true );
-        $data = $this->normalize_price_status($this->normalize_work_status($this->normalize_mount_grade($data)));
+        $data = $this->normalize_tech_tip_category($this->normalize_price_status($this->normalize_work_status($this->normalize_mount_grade($data))));
         // edit_content() re-reads $request->data itself — hand it the normalized version
         $request->merge(['data' => json_encode($data)]);
         $global_blocks = json_decode($request->global_blocks, true );

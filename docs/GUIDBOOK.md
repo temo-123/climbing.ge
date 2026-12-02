@@ -45,7 +45,7 @@ Sections:
 - Special/featured articles (`SpecialArticleComponent`)
 - Upcoming events (`EventComponent`)
 - Other articles (`OtherArticlesComponent`)
-- Tech tips (`TechtipsComponent`)
+- Tech tips (`TechtipsComponent`): category filter chips + category badge on each card. See [FUNCTIONS_DOCS/guide/tech_tip_categories.md](FUNCTIONS_DOCS/guide/tech_tip_categories.md)
 - Gallery (`IndexGalleryComponent`)
 - Team members slider
 - Products slider (cross-promo from shop)

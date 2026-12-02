@@ -3909,6 +3909,20 @@
             "load_error": "Couldn't load the data. Try again.",
             "saved": "Big sale saved",
             "save_error": "Couldn't save. Try again."
+        },
+        "tech_tip_categories": {
+            "table": "Categories",
+            "add_title": "Add tech tip category",
+            "edit_title": "Edit tech tip category",
+            "field_us_name": "English name",
+            "field_ka_name": "Georgian name",
+            "field_sort_num": "Sort order",
+            "sort_num_help": "Lower numbers come first.",
+            "category_col": "Category",
+            "tips_col": "Tips",
+            "filter_by_category": "Filter by category",
+            "without_category": "Without category",
+            "confirm_delete": "Delete this category? Its tips stay, without a category."
         }
     },
     "guide": {
@@ -4818,7 +4832,11 @@
             "view": "View tour",
             "all": "See all tours"
         },
-        "serch": "Search"
+        "serch": "Search",
+        "tech_tips": {
+            "filter_label": "Filter tips by category",
+            "all_categories": "All"
+        }
     },
     "shop": {
         "order_review": {
