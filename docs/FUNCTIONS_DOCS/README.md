@@ -14,6 +14,7 @@ One page per function: flows, design concept, states and rules. Update a functio
 | SEO: crawler HTML, breadcrumbs, search box, page locale | [global/seo_crawler_html.md](global/seo_crawler_html.md) |
 | Holiday animations: New Year / Halloween / Orthodox Easter switched on by date: a lasting New Year garland (all season) + one-off scenes (once per session, thin out slowly, follow the animation switch), testing mode `?cg_season=` | [global/seasonal_animations.md](global/seasonal_animations.md) |
 | Indoor gym opening hours (every day / per weekday / status) | [guide/indoor_gym_hours.md](guide/indoor_gym_hours.md) |
+| Crag for today: 5-day rock-condition forecast per outdoor area (rain, drying, seepage, snow), best day, hourly strip, ranking | [guide/crag_forecast.md](guide/crag_forecast.md) |
 | Climber points & active-climbers list | [guide/climber_points.md](guide/climber_points.md) |
 | Tech tip categories: add/edit/delete + sort order, admin Categories tab and filter, category chips and card badge on the tips block | [guide/tech_tip_categories.md](guide/tech_tip_categories.md) |
 | Mountaineering route page: mountain massif card | [guide/mount_massif_card.md](guide/mount_massif_card.md) |

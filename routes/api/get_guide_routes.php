@@ -61,6 +61,7 @@ Route::group(['namespace'=>'Api\Guide'], function() {
         Route::get('/get_filtred_outdoor_spots/{lang}/{filter_id}/{published}', 'get_filtred_outdoor_spots');
         Route::get('/get_filtred_outdoor_spots_for_gest/{lang}/{filter_id}', 'get_filtred_outdoor_spots_for_gest');
         Route::get('/get_area_profiles', 'get_area_profiles');
+        Route::get('/get_area_forecast', 'get_area_forecast');
         Route::get('/get_spots_by_regions/{lang}', 'get_spots_by_regions');
     });
 

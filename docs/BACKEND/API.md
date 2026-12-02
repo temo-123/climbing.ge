@@ -163,6 +163,7 @@ Password must be **RSA-encrypted** by the client using the server's public key.
 | GET | `/api/get_region/get_all_outdoor_regions` | All outdoor regions |
 | GET | `/api/get_region/get_local_regions/{lang}` | Regions in locale |
 | GET | `/api/get_outdoor/get_area_profiles` | Per-area facts for "Crag for today" (grade spread, aspect…) — [GUIDBOOK.md](../GUIDBOOK.md) |
+| GET | `/api/get_outdoor/get_area_forecast` | 5-day climbing-conditions forecast + outlook per outdoor area (Open-Meteo, cached 1 h) — [crag_forecast.md](../FUNCTIONS_DOCS/guide/crag_forecast.md) |
 
 ### Current conditions & partner board
 

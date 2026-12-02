@@ -19,6 +19,7 @@ use App\Models\Guide\Article_region;
 use App\Models\Guide\Sector;
 use App\Models\Guide\Route;
 use Illuminate\Support\Facades\Cache;
+use App\Services\CragForecastService;
 class OutdoorController extends Controller
 {    
     public function get_spots_by_regions(Request $request)
@@ -201,6 +202,22 @@ class OutdoorController extends Controller
                 ];
             })->filter(fn ($p) => $p['routes'] > 0)->values();
         });
+    }
+
+    /**
+     * 3-day weather + climbing-conditions score per published outdoor area
+     * (with coordinates) for the "Crag for today" picker. Cached for an hour
+     * (10 minutes when the weather API is down). CragForecastService.
+     */
+    public function get_area_forecast()
+    {
+        $coords = Article::where('category', 'outdoor')->where('published', 1)
+            ->whereNotNull('latitude')->whereNotNull('longitude')
+            ->get(['id', 'latitude', 'longitude'])
+            ->mapWithKeys(fn ($a) => [$a->id => [(float) $a->latitude, (float) $a->longitude]])
+            ->all();
+
+        return CragForecastService::forecast($this->get_area_profiles(), $coords);
     }
 
     public function get_filtred_outdoor_spots_for_gest(Request $request)
