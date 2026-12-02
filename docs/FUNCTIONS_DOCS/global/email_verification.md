@@ -25,7 +25,7 @@ Technical reference: [docs/AUTH.md › Email Verification](../../AUTH.md#email-v
 
 **`ALWAYS_OPEN`** (see the constant for exact URIs):
 - auth and account — login / register / password reset, logout, delete account, Options (`get_options/*`: profile, e-mail change, notifications, preferences), password, avatar, addresses, own profile links, Strava disconnect;
-- read-style POSTs — every search, similar-article / category counts, view tracking, checkout price quote, sale-code check, wall-calculator PDF, canvas image;
+- read-style POSTs — every search, similar-article / category counts, view tracking, checkout price quote, sale-code check, wall-calculator PDF (the canvas-image save is no longer open: verified users only);
 - cart (checkout itself is closed);
 - removing / hiding your own things — unfollow, favorites removal, back-in-stock unsubscribe, delete own ascents and tracks, hide / show / delete own comments and reviews, delete own area report;
 - contact message (support must stay reachable), donations, payment callbacks, guest e-mail-confirmation links, tour reservation status;
@@ -60,3 +60,7 @@ Both in the **Manage user** modal › Profile tab and in the **User info** modal
 - **Resend verification e-mail** — `POST set_user/resend_verification/{id}` sends the user a new link (answers "already verified" without sending when the user is verified already).
 
 See [user/admin_user_manage.md](../user/admin_user_manage.md) and [user/admin_user_info.md](../user/admin_user_info.md).
+
+## Guest data waits for verification (Dec 2026)
+
+Donations, guest comments, summit ascents and a partner-organization membership made with an address are attached to an account (`GuestDataLinkingService::link_all()`) only when that address is proven: on the verification link (`VerificationController::verify()`) or on Google / Facebook login. Registration alone links nothing — see [AUTH.md › Guest Data Linking](../../AUTH.md#guest-data-linking).

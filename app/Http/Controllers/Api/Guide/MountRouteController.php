@@ -19,7 +19,8 @@ class MountRouteController extends Controller
     public function get_mount_routes_by_maunt(Request $request)
     {
         $mounts_array = [];
-        $mount_systems = MountSystemService::get_local_mounts_use_locale(Mount::listed()->latest('id')->get(), $request->lang);
+        // every mount's routes in one query (was one per mount)
+        $mount_systems = MountSystemService::get_local_mounts_use_locale(Mount::listed()->latest('id')->with('articles')->get(), $request->lang);
 
         foreach($mount_systems as $mount){
             $global_mount_routes = $mount['global_data']->articles->where('published', '=', '1');
@@ -49,12 +50,13 @@ class MountRouteController extends Controller
         
 
         $other_articles = [];
+        $others = $results ? Article::whereIn('id', $results)->where('published', '=', '1')->get()->keyBy('id') : collect();   // one query
         foreach($results as $result){
-            $other_article = Article::where('id', '=', $result)->where('published', '=', '1')->get();
-            
+            $other_article = $others->has($result) ? collect([$others[$result]]) : collect();
+
             if($other_article->count() > 0){
                 $art = ArticlesService::get_locale_article_use_locale($other_article, $request->lang);
-                array_push($other_articles, $art[0]);
+                if ($art) array_push($other_articles, $art[0]);
             }
         }
         if(count($other_articles)){

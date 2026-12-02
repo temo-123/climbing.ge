@@ -135,7 +135,7 @@ See [Extra Drawing Tables](#extra-drawing-tables) for the three `*_extra_drawing
 
 | Method | URI | Controller | Auth |
 |---|---|---|---|
-| POST | `/api/save-canvas-image` | `CanvasController@saveImage` | None |
+| POST | `/api/save-canvas-image` | `CanvasController@saveImage` | `auth:sanctum` + verified e-mail, `throttle:20,1` |
 
 ---
 

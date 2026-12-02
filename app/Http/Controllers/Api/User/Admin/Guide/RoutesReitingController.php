@@ -22,14 +22,19 @@ class RoutesReitingController extends Controller
         // return Sport_route_review::get();
 
         if(Sport_route_review::count() > 0){
-            $all_reviews = Sport_route_review::latest('id')->get();   // newest first
+            $all_reviews = Sport_route_review::with(['route', 'user:id,name,surname,email'])->latest('id')->get();   // newest first
 
             $reviews = [];
             foreach ($all_reviews as $review) {
-                
+                $user = $review->user;
                 array_push($reviews, [
-                    'review' => $review, 
+                    'review' => $review,
                     'route' => $review->route,
+                    'user' => [
+                        'name' => $user ? $user->name : '',
+                        'surname' => $user ? $user->surname : '',
+                        'email' => $user ? $user->email : '',
+                    ],
                 ]);
             }
             
@@ -203,6 +208,8 @@ class RoutesReitingController extends Controller
     }
 
     public function hide_route_review(Request $request, $review_id) {
+        // moderators only — users hide their own with user_hide_review
+        if ($auth = PermissionService::authorize('routes_rewiew', 'edit')) return $auth;
         $review = Sport_route_review::find(strip_tags($review_id));
         if ($review) {
             $review->published = 0;

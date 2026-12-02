@@ -69,6 +69,8 @@ class ResetPasswordController extends Controller
                     'password'       => Hash::make($request->data['password']),
                     'remember_token' => Str::random(60),
                 ])->save();
+                // a reset means the old password may be known to someone else: sign out every device
+                $user->tokens()->delete();
             }
         );
 

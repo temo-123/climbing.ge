@@ -155,9 +155,7 @@ export default {
             show_mtp_modal: false,
             modalClass: [],
 
-            route_detals: [],
 
-            mtp_detals: [],
             id: 0,
 
             route_tools: new_route_tools(),
@@ -237,32 +235,6 @@ export default {
                     // counts for the page (mobile scene banner)
                     const sectors = flat_sectors(response.data);
                     this.$emit('loaded', { sectors: sectors.length, routes: flat_routes(response.data).length });
-                })
-                .catch((error) => {});
-        },
-
-
-        show_route_model(id) {
-            this.show_route_modal = true;
-            this.route_detals = [];
-
-            axios
-                .get("../../api/route/" + id)
-                .then((response) => {
-                    this.route_detals = response.data;
-                    // this.route_post_list = true;
-                })
-                .catch((error) => {});
-        },
-        show_mtp_madel(id) {
-            this.show_mtp_modal = true;
-            this.mtp_detals = [];
-
-            axios
-                .get("../../api/MTP/" + id)
-                .then((response) => {
-                    this.mtp_detals = response.data;
-                    // this.mtp_post_list = true;
                 })
                 .catch((error) => {});
         },

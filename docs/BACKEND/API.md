@@ -31,7 +31,8 @@ Full reference for all API endpoints. All responses are JSON. All requests requi
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | POST | `/api/register` | No | Register new user |
-| POST | `/api/login` | No | Login with RSA-encrypted password |
+| POST | `/api/login` | No | Login with RSA-encrypted password (`throttle:auth_login`) |
+| GET | `/api/login/public_key` | No | `{public_key}` the password is encrypted with — fetch it, don't hard-code it ([AUTH.md](../AUTH.md#password-encryption)) |
 | GET | `/api/login/{provider}` | No | OAuth redirect (facebook/google) |
 | GET | `/api/login/{provider}/callback` | No | OAuth callback |
 | POST | `/api/login/social/create_password/{email}` | No | Set password after social login |
@@ -121,6 +122,7 @@ Password must be **RSA-encrypted** by the client using the server's public key.
 | POST | `/api/set_site_data/add_site_local_data`, `edit_site_local_data/{id}/{lang}` | Yes (`site_data` edit) | Site texts |
 | GET | `/api/set_site_data/site_data_counts` | Yes | Guide dashboard counts |
 | GET | `/api/get_site_social_links/get_site_social_links` | No | Social media links |
+| POST / DELETE | `/api/set_site_social_links/add_site_social_links`, `del_site_social_links/{id}` | Yes — `site_data › edit` | Add / remove a footer social link (http(s) URLs only) |
 | POST | `/api/search/suggest` | No | Live search suggest (locale-aware, ≥ 2 chars) |
 | POST | `/api/guide/search` | No | Full guide search with locale + fuzzy support |
 | POST | `/api/shop/search` | No | Full shop search |
@@ -129,11 +131,11 @@ Password must be **RSA-encrypted** by the client using the server's public key.
 | POST | `/api/productSearch/{query}` | No | *(legacy)* Search products |
 | POST | `/api/articleSearch/{query}` | No | *(legacy)* Search articles |
 | POST | `/api/filmSearch/{query}` | No | *(legacy)* Search films |
-| POST | `/api/save-canvas-image` | No | Save canvas PNG to `storage/images/` |
+| POST | `/api/save-canvas-image` | Yes (verified, `throttle:20,1`) | Save canvas PNG to `storage/images/` |
 | POST | `/api/ckeditor/upload` | Yes | Upload image from CKEditor |
 | GET | `/api/get_follow/following_users_list` | Yes | Followed users/services |
 | POST | `/api/set_follow/{service_id}` | Yes | Follow a service |
-| DELETE | `/api/set_follow/del_follower/{id}` | Yes | Unfollow |
+| DELETE | `/api/set_follow/del_follower/{id}?t=` | No — `t` = HMAC from the follow mail's link (`ServiceFollowing::unfollow_token`) | Unfollow (wrong / missing `t` → 404) |
 
 ---
 
@@ -279,7 +281,8 @@ DONATION_TBC_BANK_NAME="TBC Bank"
 | GET | `/api/get_product/get_local_product_in_page/{lang}/{url_title}` | Single product |
 | GET | `/api/get_product/get_similar_product/{lang}/{product_id}` | Similar products |
 | GET | `/api/get_product/get_product_options/{product_id}` | Product size/color options |
-| GET | `/api/get_product/get_product_price_interval` | Min/max price range |
+| GET | `/api/get_product/get_product_price_interval` | Highest option price of a published product |
+| GET | `/api/set_product/get_all_products` | Admin products table: every product + seller (`product › show`; was public as `get_product/get_all_products`) |
 | GET | `/api/get_product/get_brand/get_all_brands` | All brands |
 | GET | `/api/get_product/get_product_category/get_all_product_category` | All categories |
 
@@ -592,7 +595,7 @@ There's no public endpoint: pages get the values in `window.__COEFFICIENTS__`, p
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/get_task/get_all_tasks` | All tasks |
+| GET | `/api/get_task/get_all_tasks` | All tasks — needs a task-board permission (`task`, `guide_task` or `shop_task`); users only as id / name / surname / image |
 | GET | `/api/get_task/get_user_tasks` | Current user's tasks |
 | POST | `/api/set_task/create_task` | Create task |
 | POST | `/api/set_task/update_task/{task_id}` | Update task |

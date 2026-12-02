@@ -16,33 +16,6 @@ use Auth;
 
 class RoutesReitingController extends Controller
 {
-    public function get_all_review() {
-        // return Sport_route_review::get();
-
-        if ($auth = PermissionService::authorize('comment', 'show')) return $auth;
-
-        if(Sport_route_review::count() > 0){
-            $all_reviews = Sport_route_review::latest('id')->get();   // newest first
-
-            $reviews = [];
-            foreach ($all_reviews as $review) {
-                $user = $review->user;
-                
-                array_push($reviews, [
-                    'review' => $review, 
-                    'route' => $review->route,
-                    'user' => [
-                        'name' => $user ? $user->name : '',
-                        'surname' => $user ? $user->surname : '',
-                        'email' => $user ? $user->email : '',
-                    ],
-                ]);
-            }
-            
-            return $reviews;
-        }
-    }
-
     public function get_all_route_reviews(Request $request) {
         $rews = Sport_route_review::where('route_id', '=', $request->route_id)
             ->tap(fn ($q) => UserBlockService::exclude_blocked($q))   // blocked climbers (user_blocks.md)

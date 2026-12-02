@@ -77,6 +77,10 @@ class SocialController extends Controller
             return response()->json(['message' => 'Social login failed: could not retrieve user from provider.'], 422);
         }
 
+        if (!self::provider_email_verified($social_user)) {
+            return response()->json(['message' => 'Your e-mail address is not verified with ' . ucfirst($provider) . '.'], 422);
+        }
+
         $return_url = self::safe_return_url(self::decode_state($request->query('state')));
 
         return $this->login_or_register(
@@ -165,6 +169,9 @@ class SocialController extends Controller
 
         if (!$social_user->getEmail()) {
             return self::app_redirect(['error' => 'no_email'], $scheme);
+        }
+        if (!self::provider_email_verified($social_user)) {
+            return self::app_redirect(['error' => 'email_not_verified'], $scheme);
         }
 
         $code = Str::random(48);
@@ -372,9 +379,21 @@ class SocialController extends Controller
                 ], 403);
             }
 
-            // The provider has confirmed this address, so it counts as verified
+            // The provider has confirmed this address, so it counts as verified.
+            // An account that was never verified may have been registered by someone else
+            // with this address ("pre-account hijacking"): the password they chose and any
+            // token they hold stop working — the real owner can set a password later
+            // ("Forgot password" or account settings).
             if (!$user->hasVerifiedEmail()) {
+                $user->forceFill([
+                    'password'           => Hash::make(Str::random(32)),
+                    'password_is_random' => true,
+                    'remember_token'     => Str::random(60),
+                ])->save();
+                $user->tokens()->delete();
                 $user->markEmailAsVerified();
+                // guest donations / comments / ascents / partner membership — only now that the address is proven
+                \App\Services\GuestDataLinkingService::link_all($user);
             }
 
             // Remember the link for accounts that were created with e-mail + password and
@@ -435,6 +454,13 @@ class SocialController extends Controller
             return $new_user;
         });
 
+        // the provider confirmed the address → attach what this e-mail did as a guest
+        try {
+            \App\Services\GuestDataLinkingService::link_all($new_user);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
         // the provider already confirmed the address → welcome mail now (queued, never blocks sign-up)
         try {
             $new_user->notify(new \App\Notifications\WelcomeEmailNotification());
@@ -455,6 +481,19 @@ class SocialController extends Controller
             // what the "complete your profile" form will ask for (ProfileCompletionService)
             'profile_missing' => \App\Services\ProfileCompletionService::missing($new_user->fresh()),
         ], $extra));
+    }
+
+    /**
+     * False only when the provider says the address is NOT verified (Google's
+     * email_verified / verified_email). Facebook returns only confirmed addresses.
+     */
+    private static function provider_email_verified($social_user): bool
+    {
+        $raw = is_array($social_user->user ?? null) ? $social_user->user : [];
+        foreach (['email_verified', 'verified_email'] as $key) {
+            if (array_key_exists($key, $raw)) return in_array($raw[$key], [true, 'true', 1, '1'], true);
+        }
+        return true;
     }
 
     /** [name, surname]: the provider's first / last name, else the full name split at the first space. */

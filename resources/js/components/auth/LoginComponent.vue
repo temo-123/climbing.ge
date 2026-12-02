@@ -99,6 +99,7 @@
 
 <script>
 import { track } from '../../services/analytics.js';
+import { get_login_public_key } from '../../services/auth/loginKey.js';
   import AuthAside from './AuthAsideComponent.vue'
 // Dynamic import for JSEncrypt with CDN fallback for production environment
 let JSEncrypt = null;
@@ -164,16 +165,6 @@ export default {
         MIX_APP_SSH: process.env.MIX_APP_SSH,
         MIX_BASE_URL_SSH: process.env.MIX_BASE_URL_SSH,
         
-        // RSA Public Key for password encryption
-        publicKey: `-----BEGIN PUBLIC KEY-----
-          MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuydxIbJIeJhsmra7QKZa
-          eXo12J/17Q5Yah+K0hFP7BWvvnDZ1D3IZ0GvIh2PhZLvBc/wzXMK3gyH3qUCuqmh
-          rG9+4pg2OMFtD9fbNhFP2cIEL+B4qIFVh589JLBs6uduHHloofKElIzBlN7sxHfF
-          R1fNag6AbqDJfB/aXW0XpK8oABDblGO44/m64Kh6OpWvolxEfC+Mnhs+SXIdj3rn
-          R39id5+axL6sdWnXpW5uMRqy633JuKiGamvVkEk+BzzWqMMVoGLvKRJR67w52DG9
-          jfcB6GWPL237h6UE9vcCGfIdHOk9l3nErU5N9s8Q1taebwsMDgLe2FrOtM+FmkfH
-          2wIDAQAB
-          -----END PUBLIC KEY-----`
       };
     },
     async mounted() {
@@ -289,7 +280,7 @@ export default {
               // Encrypt password before sending
               const EncryptClass = this.getJSEncrypt();
               const encrypt = new EncryptClass();
-              encrypt.setPublicKey(this.publicKey)
+              encrypt.setPublicKey(await get_login_public_key())
               const encryptedPassword = encrypt.encrypt(this.password)
 
               if (!encryptedPassword) {

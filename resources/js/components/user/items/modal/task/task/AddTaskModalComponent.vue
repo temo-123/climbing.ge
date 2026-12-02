@@ -88,7 +88,7 @@
                 this.is_modal = false
             },
             get_users() {
-                axios.get('get_user/get_worker_users/')
+                axios.get('set_user/get_worker_users/')
                     .then(response => { this.users = response.data })
                     .catch(() => {});
             },

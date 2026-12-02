@@ -73,9 +73,14 @@ class UserOptionController extends Controller
     }
 
     function get_selected_user_data(Request $request) {
+        // your own profile; anyone else's only with the admin user:show permission
+        $me = $request->user();
+        if ((int) $request->user_id !== (int) $me->id) {
+            if ($auth = \App\Services\PermissionService::authorize('user', 'show')) return $auth;
+        }
         $user = User::where('id', '=', $request->user_id)->first();
-        // dd($user -> sites);
-        $user -> sites;
+        if (!$user) return response()->json(['message' => 'Not found'], 404);
+        $user->sites;
         return $user;
     }
 

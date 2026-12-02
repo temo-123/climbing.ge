@@ -39,7 +39,7 @@ Most community functions need to know who is acting: reports show who sent them,
 4. reCAPTCHA v3 runs invisibly when configured.
 5. After sign-up the user is logged in, and on the public sites the welcome questions open next.
 
-**Login:** the browser encrypts the password with the server's RSA public key (jsencrypt) before sending it. The server decrypts it, checks it and returns a Bearer token, which is stored in `localStorage`.
+**Login:** the browser fetches the server's RSA public key (`GET /api/login/public_key`, `services/auth/loginKey.js`) and encrypts the password with it (jsencrypt) before sending it. Login is rate-limited (5 tries a minute per address). The server decrypts it, checks it and returns a Bearer token, which is stored in `localStorage`.
 
 ## Design concept
 

@@ -514,9 +514,11 @@ import { profile_img } from '../../../../services/image/profileImage.js'
                                 alert(response.data)
                             }
                         })
-                        .catch(
-                            error => console.log(error)
-                        );
+                        .catch(error => {
+                            // 422: new password too short (min 8)
+                            if (typeof error.response?.data === 'string') alert(error.response.data)
+                            else console.log(error)
+                        });
                     }
                 }
                 else{
@@ -640,9 +642,7 @@ import { profile_img } from '../../../../services/image/profileImage.js'
                     this.user_site_form_data.url = ''
                     this.get_user_sites()
                 })
-                .catch(
-                    //
-                );
+                .catch(error => this.site_url_error(error));
             },
             close_edit_modal(){
                 this.is_edit_user_site = false
@@ -659,9 +659,12 @@ import { profile_img } from '../../../../services/image/profileImage.js'
                     this.get_user_sites()
                     this.editing_site_id = 0
                 })
-                .catch(
-                    //
-                );
+                .catch(error => this.site_url_error(error));
+            },
+            // 422 from user_site: only http(s) links are accepted
+            site_url_error(error){
+                if (error.response?.status === 422) alert(this.$t('user.profile.site_url_invalid'))
+                else console.log(error)
             },
             get_editing_user_site(site_id){
                 axios

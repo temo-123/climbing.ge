@@ -106,7 +106,7 @@
         methods: {
             grt_all_users(){
                 axios
-                .get("/get_user/get_all_users/")
+                .get("/set_user/get_all_users/")
                 .then(response => {
                     this.users = response.data
                 })

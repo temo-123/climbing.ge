@@ -180,10 +180,11 @@ class DonationPaymentController extends Controller
             }
         }
 
+        // public and looked up by a sequential id → only what the "thank you" page shows,
+        // never the donor's name / e-mail / phone (they used to be returned here)
         return response()->json([
             'success'     => true,
             'donation_id' => $donation->id,
-            'donator'     => $this->donatorData($donation),
             'donation'    => array_merge($this->donationData($donation), ['is_paid' => $donation->isPaid()]),
         ]);
     }

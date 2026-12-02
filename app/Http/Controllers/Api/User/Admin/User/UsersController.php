@@ -85,22 +85,13 @@ class UsersController extends Controller
     }
 
     public function get_worker_users() {
-        $auth = PermissionService::authorize('user', 'show');
+        // the task modals need the worker list — task managers get it without user:show
+        $auth = PermissionService::authorizeAny([['user', 'show'], ['task', 'add'], ['task', 'edit']]);
         if ($auth) return $auth;
-        $all_users = User::get();
-        $prmishened_users = [];
 
-        foreach ($all_users as $user) {
-            $user_perms = $user->permissions;
-            // dd($user_perms);
-            foreach ($user_perms as $user_perm) {
-                if ($user_perm['subject'] == 'worker') {
-                    array_push($prmishened_users, $user);
-                }
-            }
-        }
-
-        return $prmishened_users;
+        // only what the "assign to" select shows — never e-mail / phone / birthday
+        return User::whereHas('permissions', fn ($q) => $q->where('subject', 'worker'))
+            ->get(['id', 'name', 'surname', 'image']);
     }
 
     public function get_team_members() {

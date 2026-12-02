@@ -44,20 +44,26 @@ class ArticlesService extends LocaleContentService
      */
     public static function get_route_quantity_for_outdoors($global_outdoors, bool $publicOnly = false)
     {
+        // three grouped queries for the whole list (was 3 queries per area)
+        $article_ids = collect($global_outdoors)->pluck('id')->all();
+        if (!$article_ids) return [];
+
+        $sectors = Sector::whereIn('article_id', $article_ids)
+            ->when($publicOnly, fn ($q) => $q->where('published', '=', 1))
+            ->get(['id', 'article_id']);
+        $sector_ids = $sectors->pluck('id')->all();
+        $routes = $sector_ids ? Route::whereIn('sector_id', $sector_ids)->selectRaw('sector_id, count(*) as n')->groupBy('sector_id')->pluck('n', 'sector_id') : collect();
+        $mtps = $sector_ids ? Mtp::whereIn('sector_id', $sector_ids)->selectRaw('sector_id, count(*) as n')->groupBy('sector_id')->pluck('n', 'sector_id') : collect();
+        $sectors_by_article = $sectors->groupBy('article_id');
+
         $route_quantity = [];
-
         foreach ($global_outdoors as $outdoor) {
-            $sectors_query = Sector::where('article_id', '=', $outdoor->id);
-            if ($publicOnly) {
-                $sectors_query->where('published', '=', 1);
-            }
-            $sector_ids = $sectors_query->pluck('id');
-
+            $ids = $sectors_by_article->get($outdoor->id, collect())->pluck('id');
             $route_quantity[] = [
                 "article_id" => $outdoor->id,
-                "sectors" => $sector_ids->count(),
-                "routes" => Route::whereIn('sector_id', $sector_ids)->count(),
-                "mtps" => Mtp::whereIn('sector_id', $sector_ids)->count(),
+                "sectors" => $ids->count(),
+                "routes" => (int) $ids->sum(fn ($id) => $routes[$id] ?? 0),
+                "mtps" => (int) $ids->sum(fn ($id) => $mtps[$id] ?? 0),
             ];
         }
 

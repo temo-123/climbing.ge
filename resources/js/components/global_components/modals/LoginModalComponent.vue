@@ -139,6 +139,7 @@
 <script>
 import { track } from '../../../services/analytics.js';
 import { when_idle } from '../../../services/idle.js'
+import { get_login_public_key } from '../../../services/auth/loginKey.js'
 
 let JSEncrypt = null;
 
@@ -159,15 +160,6 @@ async function loadJSEncrypt() {
     });
 }
 
-const PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
-MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuydxIbJIeJhsmra7QKZa
-eXo12J/17Q5Yah+K0hFP7BWvvnDZ1D3IZ0GvIh2PhZLvBc/wzXMK3gyH3qUCuqmh
-rG9+4pg2OMFtD9fbNhFP2cIEL+B4qIFVh589JLBs6uduHHloofKElIzBlN7sxHfF
-R1fNag6AbqDJfB/aXW0XpK8oABDblGO44/m64Kh6OpWvolxEfC+Mnhs+SXIdj3rn
-R39id5+axL6sdWnXpW5uMRqy633JuKiGamvVkEk+BzzWqMMVoGLvKRJR67w52DG9
-jfcB6GWPL237h6UE9vcCGfIdHOk9l3nErU5N9s8Q1taebwsMDgLe2FrOtM+FmkfH
-2wIDAQAB
------END PUBLIC KEY-----`;
 
 export default {
     emits: ['logged-in', 'close'],
@@ -357,7 +349,7 @@ export default {
 
                 if (!JSEncrypt) await loadJSEncrypt()
                 const encryptor = new JSEncrypt()
-                encryptor.setPublicKey(PUBLIC_KEY)
+                encryptor.setPublicKey(await get_login_public_key())
                 const encryptedPassword = encryptor.encrypt(this.password)
                 if (!encryptedPassword) {
                     this.auth_error = 'Encryption failed. Please refresh and try again.'

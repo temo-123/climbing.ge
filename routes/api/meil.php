@@ -11,5 +11,5 @@ Route::group(['namespace'=>'Api\Meil'], function() {
     /*
     *   Editing routes
     */
-    Route::post('/FollowingNotification', 'FollowingNotificationController@send_notification');
+    // FollowingNotification removed: public, unused and a spam relay to the site admins' inbox
 });

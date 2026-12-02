@@ -76,6 +76,25 @@ class ProductController extends Controller
         $new_user_relatione -> save();
     }
 
+    /**
+     * Admin products table: every product (also unpublished) with its seller.
+     * Was a public route returning full seller accounts — now product:show only,
+     * eager-loaded (was ~2 queries per product).
+     */
+    public function get_all_products()
+    {
+        if ($auth = PermissionService::authorize('product', 'show')) return $auth;
+
+        return Product::with('user:users.id,users.name,users.surname,users.email,users.image')
+            ->withCount('product_options')
+            ->latest('id')->get()
+            ->map(fn ($product) => [
+                'product' => $product->makeHidden(['user', 'product_options_count']),
+                'user'    => $product->user->first(),
+                'options' => $product->product_options_count,
+            ]);
+    }
+
     public function change_user_relation(Request $request)
     {
         if ($auth = PermissionService::authorize('product', 'edit')) return $auth;

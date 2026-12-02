@@ -73,15 +73,13 @@ class ArticleController extends Controller
 
     public function get_article_for_bisnes_page(Request $request)
     {
+        // unknown business or one without articles → empty list (was a 500)
         $bisnes = Suport_local_bisnes::where('url_title', '=', $request->bisnes_url_title)->first();
+        $article = $bisnes ? $bisnes->articles->first() : null;
+        if (!$article) return [];
 
-
-        $article = $bisnes->articles->first();
-
-        if($article->count() > 0){
-            $global_articles = Article::where('id', '=', $article->id)->where('published', '=', 1)->get();
-            return ArticlesService::get_locale_article_use_locale($global_articles, $request->lang);
-        }
+        $global_articles = Article::where('id', '=', $article->id)->where('published', '=', 1)->get();
+        return ArticlesService::get_locale_article_use_locale($global_articles, $request->lang);
     }
 
     public function get_similar_locale_article(Request $request)

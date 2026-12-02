@@ -42,7 +42,7 @@
         methods: {
             get_films_data: function(){
                 axios
-                .get("/get_films/get_all_films")
+                .get("/set_films")
                 .then(response => {
                     this.data_for_tab.push({'id': 1,
                                             'data': response.data, 
@@ -80,7 +80,7 @@
 
             get_films_tegs_data: function(){
                 axios
-                .get("/get_film_tags/")
+                .get("/film_tags")
                 .then(response => {
                     this.data_for_tab.push({'id': 2,
                                             'data': response.data, 

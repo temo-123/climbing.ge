@@ -35,6 +35,22 @@ return [
     |
     */
 
+    /*
+    | RSA key pair the login form encrypts the password with (LoginRsaService).
+    | Kept in storage/app/keys (git-ignored) — create it with
+    | `php artisan auth:login-keys`. The legacy key (storage/framework/private.key)
+    | was committed to the public repo; it is only tried when the current key
+    | fails, so older mobile-app builds that embed its public key keep working.
+    | Set LOGIN_RSA_ALLOW_LEGACY=false once every client fetches
+    | GET /api/login/public_key.
+    */
+    'login_rsa' => [
+        'private_key' => env('LOGIN_RSA_PRIVATE_KEY', storage_path('app/keys/login_private.pem')),
+        'public_key' => env('LOGIN_RSA_PUBLIC_KEY', storage_path('app/keys/login_public.pem')),
+        'legacy_private_key' => storage_path('framework/private.key'),
+        'allow_legacy' => (bool) env('LOGIN_RSA_ALLOW_LEGACY', true),
+    ],
+
     'guards' => [
         'web' => [
             'driver' => 'session',

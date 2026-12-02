@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\Route;
 Route::group(['namespace'=>'Api\Shop'], function() {
     Route::controller(ProductController::class)->prefix('get_product')->group( function() {
         Route::get('/get_products_for_index/{lang}', 'get_products_for_index');
-        Route::get('/get_all_products', 'get_all_products');
+        // all products incl. unpublished + sellers: admin only → set_product/get_all_products
         Route::get('/get_user_products', 'get_user_products')->middleware('auth:sanctum');
 
         Route::get('/get_product_options/{product_id}', 'get_product_options');
@@ -97,7 +97,6 @@ Route::group(['namespace'=>'Api\Shop'], function() {
         Route::get('/get_services_for_index/{lang}', 'get_services_for_index');
         Route::get('/get_all_services', 'get_all_services');
         Route::get('/get_service_images/{service_id}', 'get_service_images');
-        Route::get('/get_service/{service_id}', 'get_service');
 
         Route::get('/get_local_services/{lang}', 'get_local_services');
         Route::get('/get_similar_services/{lang}/{id}', 'get_similar_service');

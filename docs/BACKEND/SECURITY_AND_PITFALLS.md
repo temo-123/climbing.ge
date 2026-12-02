@@ -11,6 +11,7 @@ CLAUDE.md's [Common Backend Pitfalls](../../CLAUDE.md#common-backend-pitfalls) s
 - [Bug Class 1 — Sanctum Guard Mismatch](#bug-class-1--sanctum-guard-mismatch)
 - [Bug Class 2 — Public Endpoints Over-Exposing User Data](#bug-class-2--public-endpoints-over-exposing-user-data)
 - [Bug Class 3 — Dead / Broken Routes](#bug-class-3--dead--broken-routes)
+- [Bug Classes 5–8 — December 2026 audit](#bug-classes-58--december-2026-audit)
 - [Other Bugs Found (Not Part of Either Class)](#other-bugs-found-not-part-of-either-class)
 - [Reviewed and Found Clean](#reviewed-and-found-clean)
 - [Known Issues Left Unfixed — Flagged for a Deliberate Decision](#known-issues-left-unfixed--flagged-for-a-deliberate-decision)
@@ -137,6 +138,22 @@ APP_CONFIG_CACHE=/tmp/x.php php artisan route:list
 
 **Quick fix on a server:** `php artisan config:clear`.
 
+## Bug Classes 5–8 — December 2026 audit
+
+All instances below were fixed on 2026-12-02; `tests/Feature/SecurityHardeningTest.php` keeps them fixed. (The repository is public: this section names the *classes* and the rules, not step-by-step details.)
+
+**Class 5 — "logged in" treated as "allowed".** `auth:sanctum` only proves *who* is calling. Several routes under `routes/api/get_user_routes.php` were unprotected copies of admin methods (user list / user by id / worker list), and a few methods inside `routes/api/admin/*` files had no `PermissionService` check (tour guide assignment, review hiding, admin review / feedback / task lists, a business-image delete). Rules: every method reachable from an admin route file checks a permission (or scopes to the caller's own rows); never keep a second, unprotected copy of an admin method in a public controller; "own row" lookups always add `where('user_id', <caller>)` (`UserSiteController` had `show/update/destroy` by id only).
+
+**Class 6 — acting on an address that isn't proven.** Guest activity (donations, comments, ascents, partner membership) was attached to an account at *registration*, before the e-mail was verified, and social login logged into an existing *unverified* account while keeping the password whoever registered it had chosen. Rules: anything keyed on an e-mail address happens only after `VerificationController::verify()` or a provider-verified social login; claiming an unverified account through social login resets its password and tokens.
+
+**Class 7 — trusting client-supplied names, URLs and HTML.** Upload file names kept the client's extension (an image/HTML polyglot could be saved as `.html` on our own origin — fatal while tokens live in `localStorage`); profile / footer links accepted any scheme (`javascript:`); inbound IMAP mail was rendered with `v-html`. Rules: derive the extension from the detected MIME (`EditorImageController::safe_extension()`) or re-encode; links are validated as `http(s)` only; untrusted HTML renders in a sandboxed `<iframe srcdoc>` (see `MailMessageDetailModal.vue`), never `v-html`; no SVG uploads.
+
+**Class 8 — e-mail links and public lookups by sequential id.** The follower unsubscribe deleted any row by id, and the donation "thank you" endpoint returned donor contact details by id. Rules: links that change something carry an HMAC (`ServiceFollowing::unfollow_token()`, like `notifications/unsubscribe`); a public lookup by id returns only what the page shows.
+
+Also changed in this audit: login / register / password endpoints are rate-limited (`auth_login`, `auth_register`, `auth_password` limiters), `TrustProxies` trusts Cloudflare so per-IP limits see the real client, a password change or reset signs out other devices, the forgot-password answer no longer reveals whether an address is registered, baseline security headers (`SecurityHeaders` middleware), `Secure` session cookie on https, and the login RSA key pair moved out of git (`php artisan auth:login-keys`, [AUTH.md](../AUTH.md#password-encryption)).
+
+---
+
 ## Other Bugs Found (Not Part of Either Class)
 
 | File : Method | Bug | Fix |
@@ -183,7 +200,10 @@ Run through this whenever you add a controller method, or touch one that handles
 2. **Does the response include a `user`/`author`/`reviewer` object, or serialize a `User` model at all?** If the route is reachable without a token, grep the actual Vue component that calls it for which fields it reads (`.user.X`), and restrict the query/relation to exactly that. Never assume "the frontend probably doesn't show it" — verify.
 3. **Is this genuinely meant to be admin-only** (a moderation table, a full audit list)? If so, both the route (`auth:sanctum`) *and* a `PermissionService::authorize($subject, $action)` call (matching the subject/action the frontend route guard already checks in `resources/js/routes/UserRoutes.js`'s `meta.permissions`) are required — not just one.
 4. **If the route is a `Route::apiResource(...)`**, confirm the target controller actually implements every verb Laravel registers by default (`index/store/show/update/destroy`); if not, add `->only([...])` for just the implemented ones.
-5. Run `php -l` on every file you touch before considering it done; there's no build step to catch a syntax error for you at review time.
+5. **Own data?** If the method reads or changes "my" row by an id from the URL, the query must also filter by the caller (`where('user_id', $request->user()->id)`) — an id alone is never proof of ownership (Class 5).
+6. **Does it accept a file, a URL or HTML?** Extension from content, `http(s)`-only URLs, no raw `v-html` of untrusted HTML (Class 7).
+7. **Is it reachable from an e-mail link or keyed on an e-mail address?** Signed link (HMAC + `hash_equals`), and no linking/claiming before the address is verified (Classes 6, 8).
+8. Run `php -l` on every file you touch before considering it done; there's no build step to catch a syntax error for you at review time.
 
 ---
 

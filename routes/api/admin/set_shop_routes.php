@@ -9,8 +9,7 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
     */
     Route::controller(ProductController::class)->prefix('set_product')->group( function() {
         // Route::apiResource('/', 'ProductController');
-        // Route::get('/get_all_products', 'get_all_products');
-        Route::get('/get_user_products', 'get_user_products');
+        Route::get('/get_all_products', 'get_all_products');   // admin products table (was public under get_product/)
         Route::get('/get_product_editing_data/{product_id}', 'get_product_editing_data');
         // Route::get('/add_product', 'add_product');
 
@@ -24,19 +23,12 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
         Route::post('/bulk_delete', 'bulk_delete');
         Route::post('/bulk_publish', 'bulk_publish');
         Route::post('/bulk_unpublish', 'bulk_unpublish');
-        Route::get('/get_current_products', 'get_current_products');
 
         // });
         // Route::controller(ProductController::class)->group( function() {
 
         // Route::apiResource('/product', 'ProductController');
-        Route::get('/get_local_products/{lang}', 'get_local_products');
         // Route::get('/donation_products/{lang}', 'get_donation_products');
-        Route::get('/sale_products/{lang}', 'get_local_saled_products');
-        Route::get('/page_product/{lang}/{url_title}', 'get_local_product_in_page');
-        Route::get('similar_product/{lang}/{product_id}', 'get_similar_product');
-        Route::get('product_price_interval', 'get_product_price_interval');
-        Route::get('/get_user_favorite_products', 'get_user_favorite_products');
         Route::get('/get_quick_product/{lang}/{product_id}', 'get_quick_product');
         // Implemented as custom_order/get_products (CustomOrderController::get_products_for_order) below.
 
@@ -48,7 +40,6 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
         });
 
         Route::controller(ProductOptionController::class)->prefix('set_product_option')->group( function() {
-            Route::get('/get_all_product_options', 'get_all_product_options');
 
             Route::get('/get_product_options_for_editing/{product_id}', 'get_product_options');
 
@@ -337,7 +328,6 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
     Route::controller(OrderController::class)->prefix('get_order')->group( function() {
         Route::get('/get_all_orders', 'get_all_orders');
         Route::get('/get_order_status/{order_id}', 'get_order_status');
-        Route::get('/get_user_purchases', 'get_user_purchases');
         Route::get('/get_user_orders', 'get_user_orders');
         Route::get('/get_user_purchules', 'get_user_purchules');
         Route::get('/get_activ_order/{order_id}', 'get_activ_order');
@@ -358,7 +348,6 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
     *   Cart and orders routes
     */
     Route::controller(ShipedRegionController::class)->prefix('set_shiped_region')->group( function() {
-        Route::get('/get_all_shiped_regions', 'get_all_shiped_regions');
         Route::get('/get_activ_region/{region_id}', 'get_activ_region');
         Route::post('/add_region', 'add_region');
         Route::post('/edit_region/{region_id}', 'edit_region');

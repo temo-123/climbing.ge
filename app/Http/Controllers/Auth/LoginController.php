@@ -35,6 +35,14 @@ class LoginController extends Controller
     /**
      * Handle encrypted password login for API
      */
+    /** GET /api/login/public_key — the RSA key clients encrypt the password with. */
+    public function public_key()
+    {
+        $key = \App\Services\Auth\LoginRsaService::public_key();
+        if (!$key) return response()->json(['message' => 'Server configuration error'], 500);
+        return response()->json(['public_key' => $key])->header('Cache-Control', 'public, max-age=3600');
+    }
+
     public function apiLogin(Request $request)
     {
         // Force JSON response for API requests
@@ -76,36 +84,15 @@ class LoginController extends Controller
             ], 422);
         }
 
-        // Decrypt the encrypted password
-        $encryptedPassword = $request->password;
-        $privateKeyPath = storage_path('framework/private.key');
-        
-        if (!file_exists($privateKeyPath)) {
-            \Log::error('Private key file not found: ' . $privateKeyPath);
+        // Decrypt the encrypted password (current key, then the legacy one — LoginRsaService)
+        if (!\App\Services\Auth\LoginRsaService::configured()) {
+            \Log::error('Login RSA key missing or unreadable — run php artisan auth:login-keys');
             return response()->json(['message' => 'Server configuration error'], 500);
         }
 
-        // Check file readability
-        if (!is_readable($privateKeyPath)) {
-            \Log::error('Private key file is not readable: ' . $privateKeyPath);
-            return response()->json(['message' => 'Server configuration error'], 500);
-        }
+        $decryptedPassword = \App\Services\Auth\LoginRsaService::decrypt($request->password);
 
-        $privateKey = @file_get_contents($privateKeyPath);
-        
-        if ($privateKey === false) {
-            \Log::error('Failed to read private key file');
-            return response()->json(['message' => 'Server configuration error'], 500);
-        }
-        
-        $decryptedPassword = null;
-        $success = openssl_private_decrypt(
-            base64_decode($encryptedPassword),
-            $decryptedPassword,
-            $privateKey
-        );
-
-        if (!$success || $decryptedPassword === null) {
+        if ($decryptedPassword === null) {
             return response()->json(['message' => 'Invalid encrypted password'], 400);
         }
 

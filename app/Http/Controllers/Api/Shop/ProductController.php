@@ -24,20 +24,6 @@ use App\Models\User\User_product;
 
 class ProductController extends Controller
 {
-    public function get_all_products()
-    {
-        $products = Product::latest('id')->get();
-        $returned_array = [];
-        foreach($products as $product){
-            array_push($returned_array, [
-                'product' => $product,
-                'user' => $product->user->first(),
-                'options' => $product->product_options->count()
-            ]);
-        }
-        return $returned_array;
-    }
-
     public function get_products_for_index(Request $request)
     {
         $global_products = Product::latest('id')->where('published', '=', 1)->withoutDonations()->get();
@@ -143,13 +129,14 @@ class ProductController extends Controller
 
     public function get_current_products()
     {
-        $products = Product::where('published', '=', 1)->whereHas('product_options')->with('product_options')->get();
+        // only id / English title / options are needed: was a full product-page build per product (~490 queries)
+        $products = Product::where('published', '=', 1)->whereHas('product_options')->with('product_options.images')->get();
+        $titles = Locale_product::whereIn('id', $products->pluck('us_product_id')->filter()->all())->pluck('title', 'id');
         $returned_products = [];
         foreach($products as $product){
-            $locale_product = ProductService::get_locale_product_in_page_use_locale($product, 'en'); // assuming english for admin
             array_push($returned_products, [
                 'id' => $product->id,
-                'title' => $locale_product['locale_product']->title ?? 'No title',
+                'title' => $titles[$product->us_product_id] ?? 'No title',
                 'options' => $product->product_options->map(function($option) {
                     return [
                         'id' => $option->id,
@@ -333,15 +320,8 @@ class ProductController extends Controller
 
     public function get_product_price_interval()
     {
-        $options = Product_colors::get();
-
-        $option_price = [];
-        foreach($options as $option){
-            array_push($option_price, $option->price);
-        }
-        // max(array(28, 36, 87, 12));
-        // return $min_price = min($option_price);
-        return $max_price = max($option_price);
+        // highest option price of a published product (Product_colors no longer exists → was a 500)
+        return (float) \App\Models\Shop\Product_option::whereHas('product', fn ($q) => $q->where('published', 1))->max('price');
     }
 
 }

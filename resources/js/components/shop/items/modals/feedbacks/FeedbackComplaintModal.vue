@@ -21,13 +21,13 @@
                         <input v-if="user.length == 0" type="email" name="complainter email" v-model="complainter_email" class="form-control textarea" :placeholder="$t('shop.product.feedback.complainter_email')">
 
                         <select class="form-control" v-model="selected_feedback_complaint" name="feedback delete cause" >
-                            <option value="Hostile remarks">{{ $t('shop.product.feedback.reasons.hostile') }}</option>
-                            <option value="Does not match the theme of the site">{{ $t('shop.product.feedback.reasons.off_topic') }}</option>
-                            <option value="Spam">{{ $t('shop.product.feedback.reasons.spam') }}</option>
-                            <option value="Sexual content">{{ $t('shop.product.feedback.reasons.sexual_content') }}</option>
-                            <option value="Expression of anger">{{ $t('shop.product.feedback.reasons.anger') }}</option>
-                            <option value="Conflict with other members of the site">{{ $t('shop.product.feedback.reasons.conflict') }}</option>
-                            <option value="The language of the feedbacks does not match the requirements of the site">{{ $t('shop.product.feedback.reasons.language') }}</option>
+                            <option value="hostile">{{ $t('shop.product.feedback.reasons.hostile') }}</option>
+                            <option value="off_topic">{{ $t('shop.product.feedback.reasons.off_topic') }}</option>
+                            <option value="spam">{{ $t('shop.product.feedback.reasons.spam') }}</option>
+                            <option value="sexual_content">{{ $t('shop.product.feedback.reasons.sexual_content') }}</option>
+                            <option value="anger">{{ $t('shop.product.feedback.reasons.anger') }}</option>
+                            <option value="conflict">{{ $t('shop.product.feedback.reasons.conflict') }}</option>
+                            <option value="language">{{ $t('shop.product.feedback.reasons.language') }}</option>
                         </select>
 
                         <!-- <vue-recaptcha 
@@ -87,7 +87,7 @@
                 user_id: 0,
 
                 complaint_feedback_id: 0,
-                selected_feedback_complaint: 'Hostile remarks',
+                selected_feedback_complaint: 'hostile',
                 is_user_feedback_complaint_model: false,
 
                 MIX_GOOGLE_CAPTCHA_SITE_KEY: process.env.MIX_GOOGLE_CAPTCHA_SITE_KEY,
@@ -151,14 +151,16 @@
             make_complaint(){
                 this.complaint_loader = true
                 axios
-                .post('/set_product_feedback_by_gest/add_feedback_complaint/',{
-                    feedback_id: this.complaint_feedback_id,
-                    feedback_complaint: this.selected_feedback_complaint,
-                    email: this.complainter_email,
+                // the shared report system (ContentReportService) — moderators get a mail
+                .post('/content_report', {
+                    type: 'product_feedback',
+                    id: this.complaint_feedback_id,
+                    reason: this.selected_feedback_complaint,
+                    email: this.complainter_email || null,
                 })
                 .then(response => {
                     this.is_user_feedback_complaint_model = false
-                    this.selected_feedback_complaint = 'Hostile remarks'
+                    this.selected_feedback_complaint = 'hostile'
                     // alert(response.data);
                 })
                 .catch()

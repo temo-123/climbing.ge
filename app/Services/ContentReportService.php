@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\DB;
+
 use App\Models\User;
 use App\Models\User\Role;
 use App\Models\User\ContentReport;
@@ -29,7 +31,7 @@ use Illuminate\Support\Facades\Notification;
  */
 class ContentReportService
 {
-    const TYPES = ['user', 'route_review', 'mtp_review', 'route_ascent', 'mtp_ascent', 'summit_ascent', 'partner_post', 'comment'];
+    const TYPES = ['user', 'route_review', 'mtp_review', 'route_ascent', 'mtp_ascent', 'summit_ascent', 'partner_post', 'comment', 'product_feedback'];
 
     const REASONS = ['hostile', 'off_topic', 'spam', 'sexual_content', 'anger', 'conflict', 'language'];
 
@@ -68,6 +70,7 @@ class ContentReportService
             'summit_ascent' => SummitAscent::find($id),
             'partner_post'  => PartnerPost::find($id),
             'comment'       => Comment::find($id),
+            'product_feedback' => \App\Models\Shop\Product_feedback::find($id),
             default         => null,
         };
     }
@@ -79,6 +82,7 @@ class ContentReportService
             'user'          => $content->id,
             'summit_ascent' => $content->users()->value('user_id'),
             'comment'       => Article_comment_user::where('comment_id', $content->id)->value('user_id'),
+            'product_feedback' => DB::table('user_product_feedbacks')->where('feedback_id', $content->id)->value('user_id'),
             default         => $content->user_id ?? null,
         };
 
@@ -162,7 +166,7 @@ class ContentReportService
 
         $text = match ($type) {
             'user'          => trim($content->name . ' ' . $content->surname),
-            'route_review', 'mtp_review' => $content->text,
+            'route_review', 'mtp_review', 'product_feedback' => $content->text,
             'route_ascent', 'mtp_ascent', 'summit_ascent' => $content->comment,
             'partner_post'  => trim(($content->place ?? '') . ' — ' . ($content->note ?? ''), ' —'),
             'comment'       => $content->text,
@@ -190,6 +194,7 @@ class ContentReportService
             'summit_ascent' => ($s = $content->summit) ? config('app.app_ssh') . config('app.summit_url') . '/summit/' . $s->url_title : null,
             'partner_post'  => $site . '/partners',
             'comment'       => $article_url($content->article),
+            'product_feedback' => ($p = \App\Models\Shop\Product::find($content->product_id)) ? config('app.app_ssh') . config('app.shop_url') . '/product/' . $p->url_title : null,
             default         => null,
         };
     }
@@ -233,7 +238,7 @@ class ContentReportService
         if (!$content) return false;
 
         return match ($type) {
-            'route_review', 'mtp_review', 'comment' => (bool) $content->admin_hidden,
+            'route_review', 'mtp_review', 'comment', 'product_feedback' => (bool) $content->admin_hidden,
             'partner_post' => (bool) $content->admin_hidden,
             default => false,
         };
@@ -293,6 +298,7 @@ class ContentReportService
             case 'route_review':
             case 'mtp_review':
             case 'comment':
+            case 'product_feedback':
                 // same flags as the admin "hide" action (AdminHideModal)
                 $content->published = 0;
                 $content->admin_hidden = 1;

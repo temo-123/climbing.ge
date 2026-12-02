@@ -134,24 +134,36 @@ class ProductService extends LocaleContentService
     {
         $reponce = array();
 
+        // Everything the loop needs, loaded up front: was ~5 queries per product
+        // (≈320–490 per shop page with 63 products).
+        $global_product = $global_product instanceof \Illuminate\Database\Eloquent\Collection
+            ? $global_product
+            : \Illuminate\Database\Eloquent\Collection::make($global_product instanceof \Illuminate\Support\Collection ? $global_product->all() : (array) $global_product);
+        $global_product->loadMissing(['product_options.warehouse', 'product_options.images']);
+
         $products = (new static)->get_locale_content_use_locale($global_product, Locale_product::class, '_product_id', $locale);
 
-        $with_combinations = array_flip(self::product_ids_with_combinations());
+        $product_ids = $global_product->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $combos_by_product = $product_ids
+            ? ProductOptionCombination::whereIn('product_id', $product_ids)->with(['options.warehouse', 'images', 'product'])->get()->groupBy('product_id')
+            : collect();
+        // published reviews for the stars — kept off the product model: $global->feedbacks used to
+        // put every reviewer's name / e-mail into the public JSON of discounted products
+        $feedbacks_by_product = $product_ids
+            ? \App\Models\Shop\Product_feedback::whereIn('product_id', $product_ids)->where('published', 1)->get()->groupBy('product_id')
+            : collect();
 
         foreach ($products as $product) {
             $global = $product['global_data'];
             // combinations of this product (only queried for products that have some)
-            $combos = isset($with_combinations[(int) $global->id])
-                ? ProductOptionCombination::where('product_id', $global->id)->with(['options.warehouse', 'images', 'product'])->get()
-                : collect();
+            $combos = $combos_by_product->get($global->id, collect());
 
             // a product is listed when it has options OR combinations (a product made only
             // of combinations used to be left out of the shop)
             if ($global->product_options->count() === 0 && $combos->isEmpty()) continue;
 
-            // Eager load warehouse relationship for options to get stock quantities
-            $global->load(['product_options.warehouse']);
-            $options = $global->product_options;
+            $options = $global->product_options;   // warehouses + images eager-loaded above
+            $options->each->makeHidden('images');   // images are returned next to each option, as before
             $sale_type = $global->sale_type;
 
             // big sales: effective discount into the models (response only, never saved)
@@ -174,10 +186,9 @@ class ProductService extends LocaleContentService
             // Build product options array (combinations appended as "c<id>" variants)
             $product_options = [];
             foreach ($options as $option) {
-                $product_images = Option_image::where('option_id', '=', $option->id)->get();
                 array_push($product_options, [
                     'option' => $option,
-                    'images' => $product_images,
+                    'images' => $option->images,
                     'stock_quantity' => self::get_option_stock_quantity($option),
                     'is_out_of_stock' => self::is_option_out_of_stock($option, $sale_type)
                 ]);
@@ -206,7 +217,7 @@ class ProductService extends LocaleContentService
                 "sale_campaign" => self::best_sale_campaign($priced),
             ];
             if ($has_discount) {
-                $row["reviews"] = ReitingService::colculate_stars($global->feedbacks->where('published', 1));
+                $row["reviews"] = ReitingService::colculate_stars($feedbacks_by_product->get($global->id, collect()));
                 $row["new_max_price"] = $new_max_price;
                 $row["new_min_price"] = $new_min_price;
                 $row["max_discount"] = $max_discount;
@@ -395,8 +406,7 @@ class ProductService extends LocaleContentService
         $options = $product->product_options;
 
         foreach ($options as $option) {
-            $images = Option_image::where('option_id', '=', $option -> id)->get();
-            foreach ($images as $image) {
+            foreach ($option->images as $image) {   // relation — eager-loaded on list pages
                 array_push($product_images, $image->image);
             }
 

@@ -108,7 +108,7 @@
             del_from_faworites(product_id){
                 if(confirm(this.$t('user.favorites.products.confirm_delete'))){
                     axios
-                    .post('/set_product/del_from_favorite/'+ product_id)
+                    .post('/del_from_favorite/'+ product_id)
                     .then(response => {
                         this.get_products()
                     })

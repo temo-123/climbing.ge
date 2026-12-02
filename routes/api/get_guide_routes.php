@@ -18,7 +18,6 @@ Route::group(['namespace'=>'Api\Guide'], function() {
         Route::get('/get_locale_articles/{category}/{lang}', 'get_locale_articles');
         Route::get('/get_locale_article_on_page/{category}/{lang}/{url_title}', 'get_locale_article_on_page');
 
-        Route::get('/last_news/{lang}', 'get_last_news');
         Route::post('/get_similar_locale_article/{lang}', 'get_similar_locale_article');
 
         Route::controller(ArticleGalleryController::class)->prefix('get_gallery_image')->group( function() {
@@ -85,14 +84,8 @@ Route::group(['namespace'=>'Api\Guide'], function() {
     Route::controller(EventController::class)->prefix('get_event')->group( function() {
         Route::get('/get_event_on_index_page/{lang}', 'get_event_on_index_page');
 
-        Route::get('/get_events_for_site', 'get_events_for_site');
         Route::get('/get_all_events', 'get_all_events');
 
-        Route::get('/get_all_competitions', 'get_all_competitions');
-        Route::post('/add_competition', 'add_competition');
-        Route::post('/edit_competition/{competition_id}', 'edit_competition');
-        Route::get('/get_editing_competition/{competition_id}', 'get_editing_competition');
-        Route::delete('/del_competition/{competition_id}', 'del_competition');
 
         Route::get('/get_event_on_site_list/{lang}/', 'get_event_on_site_list');
         Route::get('/get_event_on_site_page/{lang}/{url_title}', 'get_event_on_site_page');
@@ -101,7 +94,6 @@ Route::group(['namespace'=>'Api\Guide'], function() {
 
     Route::controller(CompetitionController::class)->prefix('get_competition')->group( function() {
         Route::get('/get_all_competitions', 'get_all_competitions');
-        Route::get('/get_editing_competition/{competition_id}', 'get_editing_competition');
     });
 
     Route::controller(MountRouteController::class)->prefix('get_mount_route')->group( function() {
@@ -116,7 +108,6 @@ Route::group(['namespace'=>'Api\Guide'], function() {
         Route::get('/get_all_mount', 'get_all_mount');
         Route::get('/get_locale_mounts/{lang}', 'get_locale_mounts');
 
-        Route::get('/get_editing_mount_data/{mount_id}', 'get_editing_mount_data');
         Route::get('/{lang}/{mount_id}', 'get_locale_mount');
         Route::get('/on_page/{lang}/{mount_route_id}', 'get_locale_mount_on_route_page');
     });
@@ -138,7 +129,6 @@ Route::group(['namespace'=>'Api\Guide'], function() {
         Route::get('/get_index_local_bisneses/{locale}', 'get_index_local_bisneses');
 
         Route::get('/get_bisnes_images/{bisnes_id}', 'get_bisnes_images');
-        Route::get('/get_local_bisneses_images/{bisnes_id}', 'get_local_bisneses_images');
         Route::get('/get_bisnes_article_relation/{bisnes_id}', 'get_bisnes_article_relation');
         Route::get('/get_article_categories', 'get_article_categories');
 
@@ -154,7 +144,6 @@ Route::group(['namespace'=>'Api\Guide'], function() {
 
     Route::controller(GeneralInfoController::class)->prefix('get_general_info')->group( function() {
         Route::get('/get_all_general_infos', 'get_all_general_infos');
-        Route::get('/get_general_info/{id}', 'get_general_info');
         Route::post('/track_action', 'track_action');
     });
 
@@ -217,12 +206,11 @@ Route::group(['namespace'=>'Api\Guide'], function() {
         Route::get('/get_most_popular_routes/{route_type}', 'get_most_popular_routes');
 
         Route::controller(RouteJsonController::class)->prefix('get_route_json')->group( function() {
-            Route::get('/get_editing_route_json/{route_id}', 'get_editing_route_json');
         });
 
         Route::controller(RoutesReitingController::class)->prefix('get_route_review')->group( function() {
             Route::get('/get_user_review', 'get_user_review')->middleware('auth:sanctum');
-            Route::get('/get_all_review', 'get_all_review')->middleware('auth:sanctum');
+            // all reviews (moderation list): admin route set_route/set_route_review/get_all_review
             Route::get('/get_actyve_review/{review_id}', 'get_actyve_review');
 
             Route::get('/get_all_route_reviews/{route_id}', 'get_all_route_reviews');
@@ -263,7 +251,6 @@ Route::group(['namespace'=>'Api\Guide'], function() {
     Route::controller(\App\Http\Controllers\Api\Guide\Donations\DonationPaymentController::class)->prefix('set_donation')->group( function() {
         Route::post('/process', 'processDonation');
 
-        Route::post('/create', 'create');
         Route::post('/callback', 'callback')->name('donations.callback');
         Route::get('/status/{id}', 'status');
     });

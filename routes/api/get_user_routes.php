@@ -12,7 +12,7 @@ Route::group(['namespace'=>'Api\User', 'middleware'=>['auth:sanctum', 'banned']]
         });
     });
 
-    Route::apiResource('/user_site', 'UserSiteController');
+    Route::apiResource('/user_site', 'UserSiteController')->only(['index', 'store', 'show', 'update', 'destroy']);
 
     Route::controller(UsersController::class)->prefix('user')->group( function() {
         Route::post('/user_image_update/{user_id}', 'user_image_update');
@@ -22,12 +22,7 @@ Route::group(['namespace'=>'Api\User', 'middleware'=>['auth:sanctum', 'banned']]
     Route::controller(UsersController::class)->prefix('get_user')->group( function() {
         Route::get('/get_auth_user_permissions', 'get_auth_user_permissions');
         Route::get('/get_auth_user_data', 'get_auth_user_data');
-        Route::get('/get_user_data/{user_id}', 'get_user_data');
-        Route::get('/get_all_users', 'get_all_users');
-
-        Route::get('/get_worker_users', 'get_worker_users');
-
-        Route::get('/post_user/{user_id}', 'get_post_user');
+        // other users' data is admin-only: set_user/get_all_users, get_user_data, get_worker_users
 
         Route::controller(UserNotificationsController::class)->prefix('get_notifications')->group( function() {
             // Editing routes moved to adminAction.php

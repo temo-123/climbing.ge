@@ -27,25 +27,26 @@ abstract class LocaleContentService extends LocaleContentControllService
         if($locale == 'en' || $locale == 'us'){
             $locale = 'us';
         }
+        $localzatione = $locale.$locale_content_value_prefix;
+
+        // one query for every locale row (was one query per item — products, articles,
+        // films, tours … all list pages go through here). Items without a locale row are skipped, as before.
+        $ids = [];
+        foreach ($global_data as $content) {
+            if ($content->$localzatione) $ids[] = $content->$localzatione;
+        }
+        $locale_rows = $ids ? $local_content_model::whereIn('id', array_unique($ids))->get()->keyBy('id') : collect();
 
         foreach ($global_data as $content) {
-            $localzatione = $locale.$locale_content_value_prefix;
+            $locale_row = $locale_rows->get($content->$localzatione);
+            if (!$locale_row) continue;
 
-            $locale_contents = $local_content_model::where('id', '=', $content->$localzatione)->get();
+            array_push($contents, [
+                "locale_data"=>$locale_row,
+                "global_data"=>$content
+            ]);
 
-            foreach ($locale_contents as $us_content) {
-                if ($us_content->id == $content->$localzatione) {
-
-                    $new_flag = (new static)->get_new_content_pin($content);
-
-                    array_push($contents, [
-                        "locale_data"=>$locale_contents[0], 
-                        "global_data"=>$content
-                    ]);
-                    
-                    $contents[array_key_last($contents)]["global_data"]['new_flag'] = $new_flag;
-                }
-            }
+            $contents[array_key_last($contents)]["global_data"]['new_flag'] = (new static)->get_new_content_pin($content);
         }
 
         return $contents;

@@ -31,18 +31,16 @@ class ForgotPasswordController extends Controller
             'email' => ['required', 'email'],
         ]);
 
-        $user = User::where('email', $request->email)->first();
+        // Same answer whether or not the address has an account, so the form can't be
+        // used to find out who is registered. A real mail failure still throws (500).
+        $generic = response()->json(['message' => 'If an account exists for this address, we have sent a password reset link to it.'], 200);
 
-        if (!$user) {
-            return response()->json(['message' => 'No user found with this email.'], 422);
+        if (!User::where('email', $request->email)->exists()) {
+            return $generic;
         }
 
-        $status = Password::sendResetLink($request->only('email'));
+        Password::sendResetLink($request->only('email'));   // RESET_LINK_SENT or throttled (one mail a minute)
 
-        if ($status === Password::RESET_LINK_SENT) {
-            return response()->json(['message' => trans($status)], 200);
-        }
-
-        return response()->json(['message' => trans($status)], 422);
+        return $generic;
     }
 }

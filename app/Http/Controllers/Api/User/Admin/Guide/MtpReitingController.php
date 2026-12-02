@@ -47,14 +47,20 @@ class MtpReitingController extends Controller
 
     public function get_all_mtp_reviews_admin()
     {
-        return Mtp_review::with(['mtp', 'user'])->latest('id')->get()->map(function ($r) {
+        if ($auth = PermissionService::authorize('comment', 'show')) return $auth;
+        return Mtp_review::with(['mtp', 'user:id,name,surname,image'])->latest('id')->get()->map(function ($r) {
             return ['review' => $r, 'mtp' => $r->mtp, 'user' => $r->user];
         });
     }
 
     public function get_actyve_mtp_review($review_id)
     {
-        return Mtp_review::find($review_id);
+        // own review, or any with the moderation permission
+        $review = Mtp_review::find($review_id);
+        if ($review && (int) $review->user_id !== (int) Auth::id()) {
+            if ($auth = PermissionService::authorize('comment', 'show')) return $auth;
+        }
+        return $review;
     }
 
     public function edit_mtp_review(Request $request, $review_id)
@@ -97,6 +103,8 @@ class MtpReitingController extends Controller
 
     public function hide_mtp_review(Request $request, $review_id)
     {
+        // moderators only — users hide their own with user_hide_mtp_review
+        if ($auth = PermissionService::authorize('comment', 'edit')) return $auth;
         $review = Mtp_review::find($review_id);
         if ($review) {
             $review->published = 0;

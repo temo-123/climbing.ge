@@ -50,7 +50,7 @@ export default {
             this.load_all_mtp_reviews();
         },
         load_all_route_reviews() {
-            axios.get('/get_route/get_route_review/get_all_review').then(response => {
+            axios.get('/set_route/set_route_review/get_all_review').then(response => {
                 this.data_for_tab.push({
                     id: 1,
                     table_name: this.$t('admin.comments.all_route_reviews_table'),

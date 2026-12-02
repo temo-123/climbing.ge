@@ -130,6 +130,10 @@ Full endpoint list in [BACKEND/API.md](BACKEND/API.md#shop--public).
 | GET | `/api/get_shiped_region/get_activ_region/:region_id` | One shipping region's `shiping_price`/`ship_min_price`/`free_shiping_price_after` |
 | GET | `/api/partner_organization/my_status` | Current user's partner-org membership + discount percent, if any |
 
+### Product lists: query budget
+
+Every list endpoint (`get_local_products`, `get_products_for_index`, `get_local_saled_products`, …) goes through `ProductService::get_locale_product_use_locale()`. Since Dec 2026 it loads everything up front — options + warehouses + option images (`loadMissing`), all combinations (one `whereIn`), published reviews for the stars (one query, kept **off** the product model so reviewers' names / e-mails never reach the JSON) and the locale rows (`LocaleContentService::get_locale_content_use_locale()`, one `whereIn` for every content type). Result: **7 queries** per list instead of ~5 per product (≈320–490 with 63 products), same JSON. Don't add a per-product query inside that loop; eager-load it with the others. `get_current_products` (warehouse "add option" modal) reads titles directly (4 queries instead of ~490).
+
 ---
 
 ## Database Structure

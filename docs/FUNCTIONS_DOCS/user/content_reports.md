@@ -12,7 +12,7 @@ Public, `throttle:content_report` (10 a minute per IP, logged in or not — `Rou
 
 | Field | Rule |
 |---|---|
-| `type` | `user`, `route_review`, `mtp_review`, `route_ascent`, `mtp_ascent`, `summit_ascent`, `partner_post`, `comment` |
+| `type` | `user`, `route_review`, `mtp_review`, `route_ascent`, `mtp_ascent`, `summit_ascent`, `partner_post`, `comment`, `product_feedback` (shop review — the "report" button in `FeedbackComplaintModal.vue`; hide = same flags as a moderator hide) |
 | `id` | integer; the record must exist for that type, else `404` |
 | `reason` | `hostile`, `off_topic`, `spam`, `sexual_content`, `anger`, `conflict`, `language` |
 | `details` | nullable string ≤ 500 |

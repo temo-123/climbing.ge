@@ -67,9 +67,9 @@ Status `201`. Validation failures return `422` with `{ "message": "Validation fa
 
 ### Guest Data Linking
 
-**Service:** `App\Services\GuestDataLinkingService::link_all($user)` — called at the end of every registration (`RegisterController::create()`).
+**Service:** `App\Services\GuestDataLinkingService::link_all($user)` — called **only once the address is proven**: in `VerificationController::verify()` right after `markEmailAsVerified()`, and in social login (`SocialController::login_or_register()`, the provider has verified the address — for a new account and when an unverified account is claimed). Registration itself does **not** link anything: linking at sign-up let anyone register someone else's e-mail and take over what that person did as a guest (donations, comments, partner-organization membership and its member list).
 
-Before an account exists, the site lets guests do a few things by just typing an email: submit a summit ascent (`POST /api/summit/ascent/{id}`, no auth), leave an article comment as a non-registered commenter, or make a donation. When someone later registers with that same email, this service retroactively attaches all of that prior activity to the new account, and cleans up the now-redundant guest record:
+Before an account exists, the site lets guests do a few things by just typing an email: submit a summit ascent (`POST /api/summit/ascent/{id}`, no auth), leave an article comment as a non-registered commenter, or make a donation. When that same email later becomes a verified account, this service retroactively attaches all of that prior activity to it, and cleans up the now-redundant guest record:
 
 | Guest activity | Linked by matching `email` on... | Effect |
 |---|---|---|
@@ -101,14 +101,19 @@ Texts live in `locale_sites` (site data, editable in the admin site-info page) u
 
 ### Password Encryption
 
-Passwords are encrypted client-side before transmission using **RSA + JSEncrypt**:
+Passwords are encrypted client-side before transmission using **RSA + JSEncrypt**. The public key is **fetched**, not hard-coded: `GET /api/login/public_key` → `{ public_key }` (cached 1 h; frontend helper `services/auth/loginKey.js`).
 
 ```javascript
-// Frontend (app.js or login component)
+import { get_login_public_key } from '../../services/auth/loginKey.js'
 const encrypt = new JSEncrypt()
-encrypt.setPublicKey(publicKey)   // fetched from server
+encrypt.setPublicKey(await get_login_public_key())
 const encryptedPassword = encrypt.encrypt(plainPassword)
 ```
+
+**Key pair** (`App\Services\Auth\LoginRsaService`, config `auth.login_rsa`):
+- current pair: `storage/app/keys/login_private.pem` / `login_public.pem` — git-ignored, created with `php artisan auth:login-keys` (`--force` to rotate). The web server user must be able to read the private key (`chown www-data`); until it can, the endpoint keeps serving the legacy public key so login never breaks.
+- legacy pair: `storage/framework/private.key` / `public.key` — it was committed to the public repo, so treat it as known. It is still tried after the current key while `LOGIN_RSA_ALLOW_LEGACY` is true (default), because older mobile-app builds embed its public key. Set `LOGIN_RSA_ALLOW_LEGACY=false` once every client fetches `/api/login/public_key`, then delete the legacy files.
+- The RSA layer only hides the password inside the request; HTTPS is what actually protects it.
 
 ### Request
 
@@ -122,7 +127,7 @@ const encryptedPassword = encrypt.encrypt(plainPassword)
 ### Process (`LoginController::apiLogin`)
 
 1. If `GOOGLE_CAPTCHA_V3_*` is configured, requires a `recaptcha_token` that passes `ReCaptchaV3Service::verifySmart()` — same as registration, `422` on failure. The frontend (`LoginComponent.vue`) fetches this token client-side via `grecaptcha.execute(key, {action:'login'})` before ever POSTing.
-2. Fetches RSA private key from `storage/framework/private.key`, decrypts the password with `openssl_private_decrypt()`. Missing/unreadable key file → `500 {"message":"Server configuration error"}`; decrypt failure → `400 {"message":"Invalid encrypted password"}`.
+2. `LoginRsaService::decrypt()` — current key, then the legacy key (see above). No readable key → `500 {"message":"Server configuration error"}`; decrypt failure → `400 {"message":"Invalid encrypted password"}`.
 3. Validates credentials with `auth()->attempt($credentials, $request->remember)` — this uses Laravel's **default** guard purely to verify the email/password pair against the `users` table; it is not the same as being authenticated for the rest of the request (see [Common Backend Pitfalls](../CLAUDE.md#common-backend-pitfalls) for why the default guard is generally *not* safe to rely on elsewhere in this codebase — login is the one legitimate exception, since it's establishing identity fresh, not reading an already-authenticated user).
 4. On success, checks `$user->isBanned()` — if banned, logs the just-established session back out (`auth()->logout()`) and returns `403` with an `alert` object (`type/title/message/icon`) the frontend renders as a toast.
 5. **`$user->tokens()->delete()`** — every prior Sanctum token for this user is revoked before a new one is issued. Logging in on a new device/browser silently invalidates every other active session for that account; there is no "active sessions" list to review this or opt out of it.
@@ -186,7 +191,7 @@ axios.get('get_user/get_auth_user_permissions/', { headers: { Authorization: 'Be
 2. Provider redirects back to `user.climbing.ge/login/{provider}/callback?code=…&state=…`; the Vue route renders `CallbackComponent.vue`, which calls `GET /api/login/{provider}/callback?code=…&state=…` (Socialite `stateless()`). The server decodes and re-validates `state` → `return_url` in the response.
 **Photo, names, missing data (Nov 24 2026):** the provider's photo is downloaded into `images/user_profil_img/` (if that download fails the provider's https URL is stored instead and swapped for a file on the next sign-in / `app:import-social-avatars`; a photo the user uploaded is never replaced), Google's first / last name are used for name / surname, and every response carries `profile_missing` — see [FUNCTIONS_DOCS/user/profile_completion.md](FUNCTIONS_DOCS/user/profile_completion.md).
 
-3. **Existing user** (matched by email): checked for a ban first (`403` if banned, same as regular login) — otherwise the e-mail is marked verified, a `social_accounts` row for this provider is created if missing (`firstOrCreate` — accounts made with e-mail + password get linked on their first social login; before Nov 2026 only new social sign-ups got a row, so the dashboard Google / Facebook counters missed them), and a new Sanctum token is created and returned in the JSON body: `{status:'login', token, return_url}`. The callback also logs the user into the **web session** (`start_shared_session()`), whose cookie is shared by every subdomain (`SESSION_DOMAIN`) — exactly like email/password login — so the page on climbing.ge / shop / blog … that the user came from recovers its own token via `GET /api/token` on load. The frontend stores the token and goes to `return_url` (or `/` of the user page). `x_xsrf_token` is not set by this path.
+3. **Existing user** (matched by email): checked for a ban first (`403` if banned, same as regular login). Google's `email_verified = false` is refused (`422`; the mobile browser flow redirects with `error=email_not_verified`). **If the account was never verified**, someone else may have registered this address with their own password ("pre-account hijacking"), so the password is replaced with a random one (`password_is_random = 1`), `remember_token` rotated and every token deleted before the owner is logged in; guest data is then linked (`GuestDataLinkingService::link_all()`). Otherwise the e-mail is marked verified, a `social_accounts` row for this provider is created if missing (`firstOrCreate` — accounts made with e-mail + password get linked on their first social login; before Nov 2026 only new social sign-ups got a row, so the dashboard Google / Facebook counters missed them), and a new Sanctum token is created and returned in the JSON body: `{status:'login', token, return_url}`. The callback also logs the user into the **web session** (`start_shared_session()`), whose cookie is shared by every subdomain (`SESSION_DOMAIN`) — exactly like email/password login — so the page on climbing.ge / shop / blog … that the user came from recovers its own token via `GET /api/token` on load. The frontend stores the token and goes to `return_url` (or `/` of the user page). `x_xsrf_token` is not set by this path.
 4. **New user**: created with `email_verified_at = now()` immediately (the provider already verified the email, so no verification mail; the [welcome email](FUNCTIONS_DOCS/global/welcome_email.md) is queued right away). Full name is split into `name`/`surname` on the first space; photo saved via `forceFill` (file name, or the provider URL when the download failed); a `Social_account` row links provider + provider user id; default `user` role and `user_notifications` row via `createUserPermissionsAndNotifications()`. Response: `{status:'registratione', new_user_email, setup_key, return_url}` — no token yet. `setup_key` is a one-time random key (cache `social_pw:<sha256>` → user id, 1 hour).
 5. The callback page keeps `{email, key, return_url}` in `sessionStorage.cg_social_setup` and opens `/create_password/{email}` → `POST /api/login/social/create_password/{email}` with `{data:{password,password_confirmation}, setup_key}`. The key must exist and belong to that e-mail (else `403`); it is deleted on use. On success: token + shared web session, then the user goes to `return_url`. **Before November 2026 this endpoint accepted any e-mail without a key — anyone could set any user's password.**
 6. **Stale tokens on other subdomains.** Every subdomain has its own `localStorage.auth_token`. If it holds an old token (a later password login revoked it, an earlier account…), the first 401 no longer logs the user out: `bootstrap.js` drops the dead token, asks `GET /api/token` once for a fresh one from the shared session cookie (one attempt per burst of 401s), retries the request and emits `logged-in`. Only when that fails is the user treated as logged out. Requests flagged `_tokenRecovery` are never handled as "session died".
@@ -322,11 +327,15 @@ Tests: `tests/Feature/MobileBrowserSocialLoginTest.php` (Socialite mocked).
 | POST | `/api/password/send_forget_mail` | Send reset link to email |
 | POST | `/api/password/reset_password` | Submit new password with token |
 
+Both are rate-limited (`throttle:auth_password`: 3 a minute per address, 10 per IP). Login is `throttle:auth_login` (5 a minute per address + IP, 20 per IP), registration `throttle:auth_register` (10 an hour per IP) — limiters in `RouteServiceProvider`. Per-IP limits need the real client IP: `TrustProxies` trusts `X-Forwarded-For` from Cloudflare's ranges only (`config/trustedproxy.php`).
+
 ### Request: send reset mail
 
 ```json
 { "email": "john@example.com" }
 ```
+
+Always `200 {"message":"If an account exists for this address, we have sent a password reset link to it."}` — the answer no longer tells whether the address is registered. A mail failure still surfaces as `500`.
 
 ### Request: reset password
 
@@ -338,6 +347,12 @@ Tests: `tests/Feature/MobileBrowserSocialLoginTest.php` (Socialite mocked).
   "password_confirmation": "newpassword"
 }
 ```
+
+A successful reset rotates `remember_token` and **deletes every Sanctum token** (all devices signed out).
+
+### Change password (logged in)
+
+`POST /api/user/update_password` `{data:{old_pass, new_pass}}` — wrong old password → `"Old Password Doesn't match!"` (200, string the page checks); new password under 8 characters → `422`. On success the password is saved through the model (so `password_is_random` is cleared), `remember_token` is rotated and **every other token is deleted** — only the device that changed it stays signed in.
 
 ---
 

@@ -30,13 +30,11 @@ Route::group(['namespace'=>'Api\User\Admin\Guide', 'middleware'=>['auth:sanctum'
         Route::controller(CommentController::class)->prefix('set_guide_comment')->group( function() {
             Route::get('/get_all_comments', 'get_all_comments');
             Route::get('/get_user_comments', 'get_user_comments');
-            Route::get('/get_article_comments/{article_id}', 'get_article_comments');
 
             Route::get('/get_comments_complaints', 'get_comments_complaints');
             Route::get('/get_actyve_comment/{comment_id}', 'get_actyve_comment');
 
             // Route::post('/create_comment/{article_id}', 'create_comment');
-            Route::post('/confirm_email/{email}', 'confirm_email');
             Route::post('/add_comment_complaint', 'add_comment_complaint');
             Route::post('/make_decision', 'make_decision');
 

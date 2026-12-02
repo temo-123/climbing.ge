@@ -26,7 +26,10 @@
                 <span class="detail-label">{{ $t('admin.dashboards.col_date') }}</span>
                 <span class="detail-value">{{ message.date }}</span>
             </div>
-            <div class="mail-detail-body" v-html="message.body"></div>
+            <!-- Incoming mail is untrusted HTML: it renders in a sandboxed frame (no scripts,
+                 no access to this page / its localStorage token). Links open in a new tab. -->
+            <iframe class="mail-detail-body" :srcdoc="safe_body" sandbox="allow-popups allow-popups-to-escape-sandbox"
+                    referrerpolicy="no-referrer" :title="message.subject || 'mail'"></iframe>
         </div>
     </StackModal>
 </template>
@@ -39,6 +42,16 @@ export default {
             loading: false,
             message: null,
         }
+    },
+    computed: {
+        safe_body() {
+            const body = (this.message && this.message.body) || ''
+            // CSP inside the frame: no scripts, no forms; <base> sends links to a new tab
+            return '<!DOCTYPE html><html><head><meta charset="utf-8">'
+                + '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src https: data: cid:; style-src \'unsafe-inline\' https:; font-src https: data:">'
+                + '<base target="_blank"><style>body{font:14px/1.5 system-ui,sans-serif;margin:0;word-wrap:break-word}img{max-width:100%;height:auto}</style>'
+                + '</head><body>' + body + '</body></html>'
+        },
     },
     methods: {
         show_modal(account, folder, uid) {
@@ -77,10 +90,12 @@ export default {
     color: var(--cg-ink-2);
 }
 .mail-detail-body {
+    display: block;
+    width: 100%;
+    height: 50vh;
     margin-top: 12px;
     padding-top: 12px;
+    border: 0;
     border-top: 1px solid var(--cg-chalk);
-    max-height: 50vh;
-    overflow-y: auto;
 }
 </style>

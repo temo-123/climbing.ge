@@ -68,7 +68,6 @@ Route::group(['namespace'=>'Api\User\Admin\User', 'middleware'=>['auth:sanctum',
         Route::post('/resend_verification/{user_id}', 'resend_verification');
         Route::post('/update_user_info/{user_id}', 'update_user_info');
 
-        Route::get('/post_user/{user_id}', 'get_post_user');
         Route::delete('/del_user/{user_id}', 'del_user');
         Route::post('/bulk_delete', 'bulk_delete');
 
@@ -84,8 +83,6 @@ Route::group(['namespace'=>'Api\User\Admin\User', 'middleware'=>['auth:sanctum',
         Route::post('/upload_images', 'uploadImages');
         Route::delete('/delete_items', 'deleteItems');
         Route::post('/create_folder', 'createFolder');
-        Route::get('/get_file_metadata', 'getFileMetadata');
-        Route::get('/search', 'search');
     });
 
     // Admin SEO dashboard — Search Console data + content quality (docs/FUNCTIONS_DOCS/user/seo_dashboard.md)

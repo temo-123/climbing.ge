@@ -142,7 +142,7 @@
             get_general_info(){
                 if(this.get_data_in_component_prop == true){
                     axios
-                    .get('/general_info/')
+                    .get('/get_general_info/get_all_general_infos')
                     .then(response => {
                         this.general_infos = response.data                
                     })

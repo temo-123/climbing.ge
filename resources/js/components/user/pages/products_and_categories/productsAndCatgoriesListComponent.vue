@@ -133,7 +133,7 @@
         methods: {
             // Load products data
             loadProducts() {
-                return axios.get("/get_product/get_all_products")
+                return axios.get("/set_product/get_all_products")
                     .then(response => {
                         this.original_products_data = response.data;
                         this.products_loaded = true;

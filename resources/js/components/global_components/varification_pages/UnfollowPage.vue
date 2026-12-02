@@ -49,14 +49,16 @@
                 this.loading = true
                 if(confirm(this.$t('unfollow.confirm_unfollow'))){
                     axios
-                    .post('/follow/del_follower/'+this.$route.params.id, {
-                        _method: 'DELETE'
+                    // the link from the follow mail: /unfollow/{id}?t={signature}
+                    .post('/set_follow/del_follower/'+this.$route.params.id, {
+                        _method: 'DELETE',
+                        t: this.$route.query.t || '',
                     })
                     .then(Response => {
                         alert(Response.data)
                     })
                     .catch((error) => {
-                        // console.log(error)
+                        alert(error.response?.data || this.$t('common.error'))
                     })
                     .finally(() => (this.loading = false));
                 }

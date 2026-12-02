@@ -53,7 +53,7 @@
         methods: {
             get_bisnes_article(){
                 axios
-                .get('/article/get_article_for_bisnes_page/' + localStorage.getItem('lang') + '/' + this.$route.params.url_title)
+                .get('/get_article/get_article_for_bisnes_page/' + localStorage.getItem('lang') + '/' + this.$route.params.url_title)
                 .then(response => {
                     this.bisnes_articles = response.data
                 })

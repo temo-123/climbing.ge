@@ -407,16 +407,16 @@ All routes behind `auth:sanctum` + `banned` middleware.
 |---|---|---|
 | GET | `/api/auth_user` | Current user + abilities |
 | GET | `/api/get_user/get_auth_user_data` | Detailed user data |
-| GET | `/api/get_user/get_user_data/:user_id` | Another user's data (admin lookup) |
-| GET | `/api/get_user/get_all_users` | All users (admin) |
-| GET | `/api/get_user/get_worker_users` | Users with a staff-capable role, for assignment dropdowns (e.g. task assignee) |
+| GET | `/api/set_user/get_user_data/:user_id` | Another user's data (admin lookup, `user › show`) |
+| GET | `/api/set_user/get_all_users` | All users (admin, `user › show`) |
+| GET | `/api/set_user/get_worker_users` | Users with the `worker` permission, for the task "assign to" select — `user › show` or `task › add/edit`; returns only id, name, surname, image |
 | GET | `/api/get_user/get_auth_user_permissions` | User's permissions array |
 | GET | `/api/get_user/post_user/:user_id` | *(controller method `get_post_user` — route path doesn't match the method name)* |
 | GET | `/api/get_user/get_team/get_member_status/:id` / `get_team_members` | Team-member lookups scoped under the authenticated-user namespace, distinct from the public guide team endpoints |
 | POST | `/api/user/user_image_update/:user_id` | Upload/replace avatar |
 | POST | `/api/user/update_password` | Change own password |
 | GET/POST/PUT/DELETE | `/api/user_site` (`Route::apiResource`) | CRUD for the profile's external links list (`user_sites` table, `id`+`url`+`user_id`) — the `user_sites` shown on the public [Climber Profile](CLIMBER_PROFILE.md#backend-api) |
-| GET | `/api/get_options/get_selected_user_data/:user_id` | Admin: load one user's editable profile data |
+| GET | `/api/get_options/get_selected_user_data/:user_id` | Own profile data; another user's only with `user › show` |
 | GET | `/api/get_options/get_user_notification_data` | Current user's notification-preference blob |
 | POST | `/api/get_options/user_info_update/:user_id` | Update profile |
 | POST | `/api/get_options/update_user_notification_data` | Update notifications |

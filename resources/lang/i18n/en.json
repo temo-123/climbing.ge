@@ -3736,7 +3736,8 @@
                 "mtp_ascent": "Multi-pitch ascent",
                 "summit_ascent": "Summit ascent",
                 "partner_post": "Partner post",
-                "comment": "Comment"
+                "comment": "Comment",
+                "product_feedback": "Product review"
             },
             "reasons": {
                 "hostile": "Hostile",
@@ -6092,7 +6093,8 @@
             "save_error": "Could not save your profile. Please try again.",
             "bio_placeholder": "Tell others a little about yourself",
             "links_hint": "Social networks and your own websites (Instagram, Facebook, YouTube, 8a.nu…): add them with \"Add new site\" on this page — they show on your climber profile with their icons.",
-            "email_changed_verify": "Your e-mail was changed. We sent a verification link to the new address — please confirm it to keep using comments, reviews and ascents."
+            "email_changed_verify": "Your e-mail was changed. We sent a verification link to the new address — please confirm it to keep using comments, reviews and ascents.",
+            "site_url_invalid": "Please enter a full web address starting with https://"
         },
         "training_summary": {
             "load_error": "Could not load your training data.",

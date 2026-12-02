@@ -216,6 +216,8 @@ class TourController extends Controller
     }
 
     public function change_user_relation(Request $request) {
+        // who guides a tour is an admin decision — it also grants the guide role
+        if ($auth = PermissionService::authorize('tour', 'edit')) return $auth;
         if($request['data']['old_user_id'] != []){
             $user_relatione = User_tour::where('tour_id', '=', $request['data']['tour_id'])->where('user_id', '=', $request['data']['old_user_id'])->first();
             if($user_relatione != []){

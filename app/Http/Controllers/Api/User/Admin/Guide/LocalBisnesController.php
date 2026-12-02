@@ -540,11 +540,11 @@ class LocalBisnesController extends Controller
 
     public function del_local_bisnes_image(Request $request)
     {
+        if ($auth = PermissionService::authorize('local_bisnes', 'edit')) return $auth;
         $image = Suport_local_bisnes_image::where('id', '=', $request->image_id)->first();
-        // if($image){
-            ImageControllService::image_delete('images/suport_local_bisnes_img/', $image, 'image');
-            $image ->delete();
-        // }
+        if (!$image) return response()->json(['message' => 'Not found'], 404);
+        ImageControllService::image_delete('images/suport_local_bisnes_img/', $image, 'image');
+        $image->delete();
     }
 
 

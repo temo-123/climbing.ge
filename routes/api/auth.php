@@ -17,9 +17,11 @@ Route::group(['namespace'=>'Auth'], function() {
         Route::get('/verify/{user_id}/{hash}', 'verify');
     });
 
-    Route::post('/register', 'RegisterController@apiRegister');
+    Route::post('/register', 'RegisterController@apiRegister')->middleware('throttle:auth_register');
     // POST login route for encrypted password authentication
-    Route::post('/login', 'LoginController@apiLogin');
+    Route::post('/login', 'LoginController@apiLogin')->middleware('throttle:auth_login');
+    // RSA public key the password is encrypted with (before /login/{provider}, which would swallow it)
+    Route::get('/login/public_key', 'LoginController@public_key');
 
     Route::controller(SocialController::class)->prefix('login')->group( function() {
         Route::get('/status', 'status');
@@ -34,11 +36,11 @@ Route::group(['namespace'=>'Auth'], function() {
     });
 
     Route::controller(ForgotPasswordController::class)->prefix('password')->group( function() {
-        Route::post('/send_forget_mail', 'send_forget_mail');
+        Route::post('/send_forget_mail', 'send_forget_mail')->middleware('throttle:auth_password');
     });
 
     Route::controller(ResetPasswordController::class)->prefix('password')->group( function() {
-        Route::post('/reset_password', 'reset_password');
+        Route::post('/reset_password', 'reset_password')->middleware('throttle:auth_password');
     });
 });
 

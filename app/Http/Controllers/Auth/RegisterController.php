@@ -16,7 +16,6 @@ use Illuminate\Http\Request;
 use App\Models\User\Role;
 use App\Models\User\User_role;
 use App\Models\User\user_notification;
-use App\Services\GuestDataLinkingService;
 use App\Services\ReCaptchaV3Service;
 
 class RegisterController extends Controller
@@ -179,7 +178,9 @@ class RegisterController extends Controller
             ]);
         }
 
-        GuestDataLinkingService::link_all($user);
+        // Guest data (donations, comments, ascents, partner membership) is linked only once
+        // the address is proven — VerificationController::verify(). Linking here let anyone
+        // register someone else's e-mail and take over what that person did as a guest.
 
         return $user;
     }

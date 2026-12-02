@@ -25,6 +25,7 @@ class OutdoorController extends Controller
     public function get_spots_by_regions(Request $request)
     {
         $regions = $this->get_region_data($request -> lang);
+        $regions->load('articles');   // one query for every region's areas
         
         $regions_array = [];
 
@@ -48,11 +49,12 @@ class OutdoorController extends Controller
         $results = array_diff(array_column($all_outdoors, 'id'), array_column($reg_array, 'id'));
         
         $other_articles = [];
-        foreach($results as $result){
-            $other_article = Article::where('id', '=', $result)->where('published', '=', '1')->get();
-            if($other_article->count()){
-                $art = $this->get_outdoor_data($request -> lang, $other_article);
-                array_push($other_articles, $art[0]);
+        $others = $results ? Article::whereIn('id', $results)->where('published', '=', '1')->get() : collect();   // one query
+        if ($others->count()) {
+            // one batch, then back into the original id order
+            $by_id = collect($this->get_outdoor_data($request -> lang, $others))->keyBy(fn ($a) => $a['area']['global_data']['id']);
+            foreach ($results as $result) {
+                if ($by_id->has($result)) array_push($other_articles, $by_id[$result]);
             }
         }
         if(count($other_articles)){
@@ -65,7 +67,9 @@ class OutdoorController extends Controller
     function get_outdoor_data($lang, $global_outdoors) {
         $outdoors = ArticlesService::get_locale_article_use_locale($global_outdoors, $lang);
 
-        foreach ($global_outdoors as $outdoor) { $outdoor -> outdoor_region; }
+        // regions of every area in one query (was one per area)
+        if ($global_outdoors instanceof \Illuminate\Database\Eloquent\Collection) $global_outdoors->loadMissing('outdoor_region');
+        else foreach ($global_outdoors as $outdoor) { $outdoor -> outdoor_region; }
 
         // Guest/public-facing — only counts published Sectors (see
         // ArticlesService::get_route_quantity_for_outdoors docblock).

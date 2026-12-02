@@ -54,14 +54,19 @@ class ProductFeedbackController extends Controller
 
     public function get_actyve_feedback($feedback_id)
     {
-        return Product_feedback::where('id', strip_tags($feedback_id))->first();
+        // own feedback (edit modal), or any with the moderation permission
+        $feedback = Product_feedback::where('id', strip_tags($feedback_id))->first();
+        // feedback ↔ user is a pivot (user_product_feedbacks), not a user_id column
+        if ($feedback && !$feedback->user()->where('users.id', auth()->id())->exists()) {
+            if ($auth = PermissionService::authorize('product_feedback', 'show')) return $auth;
+        }
+        return $feedback;
     }
 
     public function get_product_feedbacks($product_id)
     {
-        $feedbacks = Product_feedback::where('product_id', $product_id)->latest('id')->get();
-        foreach ($feedbacks as $f) { $f->user; }
-        return $feedbacks;
+        if ($auth = PermissionService::authorize('product_feedback', 'show')) return $auth;
+        return Product_feedback::with('user:users.id,users.name,users.surname,users.image')->where('product_id', $product_id)->latest('id')->get();
     }
 
     public function hide_feedback(Request $request, $feedback_id)

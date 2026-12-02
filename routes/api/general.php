@@ -41,7 +41,8 @@ Route::post('/blog/search', 'Api\SearchController@blogSearch');
 Route::post('/summit/search', 'Api\SearchController@summitSearch');
 
 // Canvas image save route
-Route::post('/save-canvas-image', 'Api\CanvasController@saveImage');
+// signed-in, verified users only (was public: anyone could fill the disk with 10 MB uploads)
+Route::post('/save-canvas-image', 'Api\CanvasController@saveImage')->middleware(['auth:sanctum', 'banned', 'throttle:20,1']);
 
 // Payment gateway availability (whether TBC credentials are set in .env)
 Route::get('/payment/status', 'Api\PaymentStatusController@status');
@@ -54,7 +55,8 @@ Route::group(['namespace'=>'Api'], function() {
         Route::delete('/del_follower/{id}', 'del_follower');
     });
 
-    Route::controller(SocialLinkController::class)->prefix('set_site_social_links')->group( function() {
+    // site social links: admins only (site_data:edit, checked in the controller) — these used to be public
+    Route::controller(SocialLinkController::class)->prefix('set_site_social_links')->middleware(['auth:sanctum', 'banned'])->group( function() {
         Route::post('/add_site_social_links', 'add_site_social_links');
         Route::delete('/del_site_social_links/{link_id}', 'del_site_social_links');
     });

@@ -31,7 +31,9 @@ class FilmsController extends Controller
     }
 
     public function get_same_films(Request $request){
-        $films = Film::where('published', '=', 1)->where('category_id', '=', $request->category_id)->where('id', '!=', $request->film_id)->limit(4)->get();
+        // films have no category / tag link in the DB (films.category_id never existed → this was
+        // a 500 on every film page): show other published films instead. {category_id} is ignored.
+        $films = Film::where('published', '=', 1)->where('id', '!=', $request->film_id)->inRandomOrder()->limit(4)->get();
         return FilmService::get_films_list_use_locale($films, $request->locale);
     }
 

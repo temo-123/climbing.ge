@@ -128,7 +128,7 @@ class MultimediaController extends Controller
         if ($auth = PermissionService::authorize('export', 'show')) return $auth;
 
         $validator = Validator::make($request->all(), [
-            'files.*' => 'required|file|image|mimes:jpeg,jpg,png,gif,webp,svg|max:10240',
+            'files.*' => 'required|file|image|mimes:jpeg,jpg,png,gif,webp|max:10240',   // no svg: it can carry script
             'folder'  => 'nullable|string|max:255'
         ]);
 
@@ -335,7 +335,8 @@ class MultimediaController extends Controller
 
     private function generateUniqueFileName($file)
     {
-        $extension = $file->getClientOriginalExtension();
+        // extension from the real content (never the client's name); SVG is no longer accepted
+        $extension = \App\Http\Controllers\Api\EditorImageController::safe_extension($file) ?: 'bin';
         $name      = Str::slug(pathinfo($file->getClientOriginalName(), PATHINFO_FILENAME));
         return $name . '_' . time() . '.' . $extension;
     }

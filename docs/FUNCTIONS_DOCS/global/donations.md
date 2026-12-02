@@ -170,7 +170,7 @@ A manual status change does **not** talk to TBC — use it to record bank transf
 |---|---|---|---|
 | GET | `/api/payment/status` | — | `donation_enabled`, `donation_card_enabled`, `donation_bank_enabled`, `donation_gateway`, `donation_gateway_label`, `shop_*` |
 | POST | `/api/set_donation/process` | guest or user (`auth('sanctum')`) | Create donation, start the payment on the active gateway, return `checkout_url` |
-| GET | `/api/set_donation/status/{id}` | — | Status for the return page (re-checks the stored gateway) |
+| GET | `/api/set_donation/status/{id}` | — | Status for the return page — amount, currency, status, `is_paid` only, never donor details (re-checks the stored gateway) |
 | POST | `/api/set_donation/callback` | — (TBC / Keepz) | Server-to-server result |
 | GET | `/api/get_donation/tbc_info` | — | Bank-transfer details, Georgian IPs only |
 
@@ -190,7 +190,5 @@ Routes: `routes/api/get_guide_routes.php` (`set_donation`, `get_donation` prefix
 
 ## Known issues
 
-- `routes/api/get_guide_routes.php` still registers `POST set_donation/create` → `DonationPaymentController@create`, which doesn't exist (calling it is a 500). Remove the route or add the method.
-- `GET set_donation/status/{id}` is public and returns the donor's name, email and phone for any id — ids are sequential, so they can be enumerated. Consider returning donor data only to the owner, or using an unguessable token in `returnurl`.
 - The return page checks the status once. If the callback is slow and the gateway still reports `Processing`, the donor sees "Processing…" and has to reload.
 - Email is marked `*` in the guest form but neither the form nor the API requires it.

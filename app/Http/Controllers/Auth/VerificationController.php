@@ -43,6 +43,12 @@ class VerificationController extends Controller
         }
 
         $user->markEmailAsVerified();
+        // the address is proven now → attach what it did as a guest (donations, comments, ascents…)
+        try {
+            \App\Services\GuestDataLinkingService::link_all($user);
+        } catch (\Throwable $e) {
+            report($e);
+        }
         self::send_welcome($user);
 
         return response()->json([
