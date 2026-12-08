@@ -15,15 +15,15 @@ class Rental extends Model
     protected $table = 'rentals';
 
     protected $fillable = [
-        'rental_warehouse_id', 'user_id', 'name', 'surname', 'email', 'phone', 'id_number',
+        'rental_warehouse_id', 'user_id', 'name', 'surname', 'email', 'phone', 'id_number', 'lang',
         'start_at', 'days', 'due_at', 'status', 'subtotal', 'discount', 'total',
-        'deposit', 'deposit_returned', 'notes',
+        'late_fee', 'damage_charge', 'deposit', 'deposit_returned', 'deposit_kept', 'notes', 'return_note',
     ];
 
     // the photo path never leaves the server — the panel loads it from set_gear_rental/id_card/{id}
     protected $hidden = ['id_card_image'];
 
-    protected $appends = ['has_id_card', 'is_overdue'];
+    protected $appends = ['has_id_card', 'is_overdue', 'grand_total'];
 
     protected $casts = [
         'start_at' => 'datetime',
@@ -36,7 +36,19 @@ class Rental extends Model
         'total' => 'float',
         'deposit' => 'float',
         'deposit_returned' => 'boolean',
+        'late_fee' => 'float',
+        'damage_charge' => 'float',
+        'deposit_kept' => 'float',
+        'reminder_sent_at' => 'datetime',
+        'overdue_mail_sent_at' => 'datetime',
+        'id_card_deleted_at' => 'datetime',
     ];
+
+    // what the renter pays in all: the rental + late fee + damage
+    public function getGrandTotalAttribute(): float
+    {
+        return round((float) $this->total + (float) $this->late_fee + (float) $this->damage_charge, 2);
+    }
 
     public function items()
     {

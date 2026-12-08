@@ -1,0 +1,196 @@
+<?php
+
+namespace App\Services;
+
+use Illuminate\Support\Facades\DB;
+
+use App\Models\Shop\Order;
+use App\Models\Shop\Product;
+use App\Models\Shop\Product_option;
+
+/**
+ * Product cards for the mails (docs/FUNCTIONS_DOCS/global/mail_design.md#product-cards):
+ * photo, name, variant, price — sale price + old price struck through + "−N%" when
+ * discounted. Partials: emails/shop/partials/product_card (one big card),
+ * product_grid (3 per row) and order_lines (an order's items + totals).
+ *
+ * Every URL is absolute (mail clients); images come from the shop host, the same
+ * public dir serves every subdomain.
+ */
+class MailProductService
+{
+    /** "17.5" + "GEL" → "17.50 ₾", whole prices without decimals: "175 ₾" */
+    public static function money($v, ?string $currency = null): string
+    {
+        $v = (float) $v;
+        $sign = in_array(strtoupper((string) $currency), ['', 'GEL', '₾'], true) ? '₾' : $currency;
+        $n = fmod($v, 1.0) == 0.0 ? number_format($v, 0, '.', ' ') : number_format($v, 2, '.', ' ');
+        return $n . ' ' . $sign;
+    }
+
+    /**
+     * The order buyer's mail language: the notified user's `lang`, else the order's
+     * buyer (custom orders: the account with the buyer address e-mail). 'ka' | 'us'
+     */
+    public static function buyer_locale($notifiable = null, ?Order $order = null): string
+    {
+        $lang = $notifiable instanceof \App\Models\User ? $notifiable->lang : null;
+        if (!$lang && $order) $lang = OrderReviewService::buyer($order)['lang'] ?? null;
+        return $lang === 'ka' ? 'ka' : 'us';
+    }
+
+    /** an order status (the admin status select's values) in the mail's language */
+    public static function order_status_label(?string $status, string $loc = 'us'): string
+    {
+        $status = (string) $status;
+        $ka = [
+            'pending' => 'მოლოდინში',
+            'Treatment' => 'დამუშავება',
+            'Preparation for shipment' => 'გაგზავნისთვის მომზადება',
+            'Ready to ship' => 'მზადაა გასაგზავნად',
+            'Order has been sent' => 'შეკვეთა გაიგზავნა',
+            'Transferred to the delivery service' => 'გადაცემულია მიწოდების სამსახურზე',
+            'Delivered' => 'მიწოდებულია',
+            'Order Complete' => 'შეკვეთა დასრულებულია',
+        ];
+        if ($loc === 'ka' && isset($ka[$status])) return $ka[$status];
+        return ucfirst(str_replace('_', ' ', $status));
+    }
+
+    /** https://shop.climbing.ge (+ /ka) */
+    public static function shop_url(string $loc = 'us'): string
+    {
+        return config('app.app_ssh') . rtrim((string) config('app.shop_url'), '/') . ($loc === 'ka' ? '/ka' : '');
+    }
+
+    public static function product_url(string $url_title, string $loc = 'us', ?string $utm = null, ?int $option_id = null): string
+    {
+        $q = array_filter(['option' => $option_id ?: null]);
+        $url = self::shop_url($loc) . '/product/' . rawurlencode($url_title);
+        $qs = http_build_query($q);
+        if ($utm) $qs = $qs ? $qs . '&' . $utm : $utm;
+        return $qs ? $url . '?' . $qs : $url;
+    }
+
+    public static function image_url(?string $file): ?string
+    {
+        return $file ? self::shop_url('us') . '/images/product_option_img/' . rawurlencode($file) : null;
+    }
+
+    /**
+     * First photo per product (photos are on the options — Product::photo_urls),
+     * a given option's own photo first when $prefer_options is set.
+     * @return array<int, string> product_id => file
+     */
+    public static function photos(array $product_ids, array $prefer_options = []): array
+    {
+        $product_ids = array_values(array_unique(array_filter(array_map('intval', $product_ids))));
+        if (!$product_ids) return [];
+        $rows = DB::table('option_images as i')->join('product_options as o', 'o.id', '=', 'i.option_id')
+            ->whereIn('o.product_id', $product_ids)->whereNotNull('i.image')->where('i.image', '!=', '')
+            ->orderBy('o.price')->orderBy('o.id')->orderBy('i.id')
+            ->get(['o.product_id', 'o.id as option_id', 'i.image']);
+        $out = [];
+        foreach ($rows->groupBy('product_id') as $pid => $g) {
+            $want = $prefer_options[$pid] ?? null;
+            $own = $want ? $g->firstWhere('option_id', (int) $want) : null;
+            $out[(int) $pid] = ($own ?: $g->first())->image;
+        }
+        return $out;
+    }
+
+    /** title in the mail's language (KA → EN fallback) */
+    public static function title(?Product $p, string $loc = 'us', ?string $fallback = null): string
+    {
+        if (!$p) return (string) $fallback;
+        $p->loadMissing(['us_product:id,title', 'ka_product:id,title']);
+        $title = $loc === 'ka' ? (optional($p->ka_product)->title ?: optional($p->us_product)->title) : (optional($p->us_product)->title ?: optional($p->ka_product)->title);
+        return $title ?: ($fallback ?: (string) $p->url_title);
+    }
+
+    /**
+     * One product as a card. $option: the variant the mail is about (back in stock, a
+     * custom-production request); without it the cheapest variant gives the price.
+     * Prices follow the shop: own discount or a running big sale, whichever is bigger.
+     * @return array{title, variant, url, image, price, old_price, percent}
+     */
+    public static function product_card(Product $p, ?Product_option $option = null, string $loc = 'us', ?string $utm = null): array
+    {
+        $variant_shown = (bool) $option;
+        $option = $option ?: Product_option::where('product_id', $p->id)->orderBy('price')->orderBy('id')->first();
+        $photos = self::photos([$p->id], $option ? [$p->id => $option->id] : []);
+
+        $price = $old = null;
+        $percent = 0;
+        if ($option && (float) $option->price > 0) {
+            $percent = (int) round(ProductService::option_discount_percent($option));
+            $sale = ProductService::option_sale_price($option);
+            $price = self::money($sale, $option->currency);
+            $old = $percent > 0 ? self::money($option->price, $option->currency) : null;
+        }
+
+        return [
+            'title'     => self::title($p, $loc),
+            'variant'   => $variant_shown ? $option->name : null,
+            'url'       => self::product_url((string) $p->url_title, $loc, $utm, $variant_shown ? (int) $option->id : null),
+            'image'     => self::image_url($photos[$p->id] ?? null),
+            'price'     => $price,
+            'old_price' => $old,
+            'percent'   => $percent,
+        ];
+    }
+
+    /**
+     * An order's items for the order mails + the totals (OrderService, same numbers as
+     * the order screens). Prices are the order's snapshot, not today's prices.
+     * @return array{items: array, totals: array}
+     *   items:  [{title, variant, url, image, quantity, price, old_price, total}]
+     *   totals: {subtotal, discount, discount_percent, shipping, total} (formatted; discount / shipping null when 0)
+     *   labels: {products, discount, delivery, total} in the mail's language
+     */
+    public static function order_lines(?Order $order, string $loc = 'us'): array
+    {
+        $labels = $loc === 'ka'
+            ? ['products' => 'პროდუქტები', 'discount' => 'ფასდაკლება', 'delivery' => 'მიწოდება', 'total' => 'სულ']
+            : ['products' => 'Products', 'discount' => 'Discount', 'delivery' => 'Delivery', 'total' => 'Total'];
+        if (!$order) return ['items' => [], 'totals' => null, 'labels' => $labels];
+        $lines = OrderService::line_items($order, $loc === 'ka' ? 'ka' : 'en');
+        if (!$lines) return ['items' => [], 'totals' => null, 'labels' => $labels];
+
+        $prefer = [];
+        foreach ($lines as $l) {
+            if (!empty($l['product']['id']) && !empty($l['option']['id']) && empty($l['is_combination'])) $prefer[$l['product']['id']] ??= $l['option']['id'];
+        }
+        $photos = self::photos(array_map(fn ($l) => $l['product']['id'] ?? 0, $lines), $prefer);
+
+        $items = array_map(function ($l) use ($photos, $loc) {
+            $pid = $l['product']['id'] ?? null;
+            $cur = $l['currency'] ?? '₾';
+            $was = $l['list_price'] !== null && $l['list_price'] > $l['item_price'] ? $l['list_price'] : null;
+            return [
+                'title'     => $l['title'],
+                'variant'   => $l['option_name'] ?: null,
+                'url'       => ($pid && !empty($l['product']['url_title'])) ? self::product_url($l['product']['url_title'], $loc) : null,
+                'image'     => $pid ? self::image_url($photos[$pid] ?? null) : null,
+                'quantity'  => (int) $l['quantity'],
+                'price'     => self::money($l['item_price'], $cur),
+                'old_price' => $was !== null ? self::money($was, $cur) : null,
+                'total'     => self::money($l['total_price'], $cur),
+            ];
+        }, $lines);
+
+        $t = OrderService::totals($order, $lines);
+        $cur = $t['currency'];
+        return [
+            'labels' => $labels,
+            'items'  => $items,
+            'totals' => [
+                'subtotal'         => self::money($t['subtotal'], $cur),
+                'discount'         => $t['discount_amount'] > 0 ? '−' . self::money($t['discount_amount'], $cur) : null,
+                'discount_percent' => $t['discount_percent'] > 0 ? rtrim(rtrim(number_format($t['discount_percent'], 2, '.', ''), '0'), '.') : null,
+                'shipping'         => $t['shipping'] > 0 ? self::money($t['shipping'], $cur) : null,
+                'total'            => self::money($t['total'], $cur),
+            ],
+        ];
+    }
+}

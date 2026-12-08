@@ -22,6 +22,7 @@ When a tour can be booked and for how long. For example, ice climbing only runs 
 | `start_weekdays` | JSON list of allowed start weekdays, 0 = Sunday … 6 = Saturday; NULL = any day |
 | `booking_lead_days` | book at least N days ahead (0 = same day is fine) |
 | `max_persons` | largest group the tour takes; NULL = no limit (the form's general maximum, 100). Migration `2026_11_10_220000_add_max_persons_to_tours.php` |
+| `daily_capacity`, `meeting_point(_ka)`, `meeting_time`, `meeting_map_url` | persons per day over all groups (calendar "places left", full days off) and the meeting point — same tab, see [tour_trip_tools.md](tour_trip_tools.md) |
 
 None of these are in `Tour::$fillable`, for the same reason as `price_currency`: the tour form saves its whole loaded row. `TourScheduleService::save` sets them.
 

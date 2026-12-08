@@ -304,8 +304,8 @@ class TourReservationFlowTest extends TourTestCase
         $this->assertTrue($rows->contains('id', $mine_id));
         $this->assertFalse($rows->contains('id', $other_id));
         $this->assertTrue($rows->firstWhere('id', $mine_id)['is_mine']);
-        // not confirmed yet → the guest's contacts stay hidden from the guide
-        $this->assertNull($rows->firstWhere('id', $mine_id)['email']);
+        // the guide sees the guest's contacts also before the guest confirms
+        $this->assertSame('mine@example.test', $rows->firstWhere('id', $mine_id)['email']);
     }
 
     public function test_public_tour_payloads_do_not_leak_guide_contacts(): void

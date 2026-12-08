@@ -186,6 +186,12 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
         // season & duration tab
         Route::get('/get_tour_schedule/{tour_id}', 'get_tour_schedule');
         Route::post('/save_tour_schedule/{tour_id}', 'save_tour_schedule');
+        // gear tab (shared gear catalogue — TourGearService)
+        Route::get('/get_tour_gear/{tour_id}', 'get_tour_gear');
+        Route::post('/save_tour_gear/{tour_id}', 'save_tour_gear');
+        Route::post('/add_gear', 'add_gear');
+        Route::post('/edit_gear/{gear_id}', 'edit_gear');
+        Route::delete('/del_gear/{gear_id}', 'del_gear');
         Route::post('/add_tour_user/{tour_id}', 'add_tour_user');
         Route::delete('/remove_tour_user/{tour_id}/{user_id}', 'remove_tour_user');
         // general guide + handover ("Manage tour & guides" modal)
@@ -232,6 +238,21 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
             });
         });
 
+
+        // trip tools: states, guest requests, trip sheet, days off, fee statement, reviews (docs/FUNCTIONS_DOCS/shop/tour_trip_tools.md)
+        Route::controller(\App\Http\Controllers\Api\User\Admin\Shop\TourTripController::class)->prefix('trip')->group( function() {
+            Route::post('/set_state/{reservation_id}', 'set_state');
+            Route::post('/handle_request/{request_id}', 'handle_request');
+            Route::get('/open_requests', 'open_requests');
+            Route::get('/trip_sheet', 'trip_sheet');
+            Route::get('/days_off', 'days_off');
+            Route::post('/days_off', 'add_day_off');
+            Route::delete('/days_off/{id}', 'del_day_off');
+            Route::get('/fee_statement', 'fee_statement');
+            Route::get('/reviews', 'reviews');
+            Route::post('/reviews/{id}', 'set_review');
+            Route::delete('/reviews/{id}', 'del_review');
+        });
 
         Route::controller(TourReservationController::class)->prefix('get_reservation')->group( function() {
             Route::get('/get_user_reservations', 'get_user_reservations');
@@ -304,6 +325,15 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
         Route::get('/check_partner_discount', 'check_partner_discount');
     });
 
+    // stock alerts + pick list (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md)
+    Route::controller(\App\Http\Controllers\Api\User\Admin\Shop\ShopToolsController::class)->prefix('shop_tools')->group( function() {
+        Route::get('/stock_alerts', 'stock_alerts');
+        Route::post('/set_min/{option_id}', 'set_min');
+        Route::get('/pick_list', 'pick_list');
+        Route::post('/set_packed/{order_id}', 'set_packed');
+        Route::get('/today', 'today');
+    });
+
     Route::controller(OrderController::class)->prefix('set_order')->group( function() {
         // Route::get('/get_all_orders', 'get_all_orders');
         Route::post('/create_order', 'create_order');
@@ -367,6 +397,9 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
     /*
     *   Gear rental (admin only, `gear_rental` permission) — docs/FUNCTIONS_DOCS/shop/gear_rental.md
     */
+    // the user's own gear rentals, read-only (own rows only — no permission needed)
+    Route::get('/get_gear_rental/my_rentals', [\App\Http\Controllers\Api\User\MyRentalController::class, 'index']);
+
     Route::controller(GearRentalController::class)->prefix('set_gear_rental')->group( function() {
         Route::get('/summary', 'summary');
 
@@ -396,6 +429,12 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
         Route::delete('/del_id_card/{id}', 'del_id_card');
 
         Route::get('/search_users', 'search_users');
+        Route::get('/search_renters', 'search_renters');
+        Route::post('/send_receipt/{id}', 'send_receipt');
+        Route::get('/gear_stats', 'gear_stats');
+        Route::get('/inspections/{gear_id}', 'get_inspections');
+        Route::post('/add_inspection/{gear_id}', 'add_inspection');
+        Route::delete('/del_inspection/{id}', 'del_inspection');
     });
 
 });

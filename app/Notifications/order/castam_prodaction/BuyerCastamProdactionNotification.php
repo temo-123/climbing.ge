@@ -17,14 +17,12 @@ class BuyerCastamProdactionNotification extends Notification implements ShouldQu
         return ['mail' => 'emails'];
     }
 
-    /**
-     * Create a new notification instance.
-     *
-     * @return void
-     */
-    public function __construct()
+    // the buyer's language ('ka' | 'us'), declared so it survives queue serialization
+    public $lang;
+
+    public function __construct(?string $lang = 'us')
     {
-        //
+        $this->lang = $lang === 'ka' ? 'ka' : 'us';
     }
 
     /**
@@ -46,11 +44,21 @@ class BuyerCastamProdactionNotification extends Notification implements ShouldQu
      */
     public function toMail($notifiable)
     {
+        $ka = ($this->lang ?? 'us') === 'ka';
         return (new MailMessage)
         ->markdown('emails.order.castom_prodaction.castom_prodactio_completed', [
-            'message' => "Your request is with us now, and someone from the team will get back to you soon to talk through the details.",
+            'message' => $ka
+                ? 'შენი მოთხოვნა უკვე ჩვენთანაა და გუნდის წევრი მალე დაგიკავშირდება დეტალების განსახილველად.'
+                : "Your request is with us now, and someone from the team will get back to you soon to talk through the details.",
+            'l' => [
+                'title' => $ka ? 'მადლობა მოთხოვნისთვის! 🙌' : 'Thanks for your request! 🙌',
+                'got'   => $ka ? 'შენი წერილი მივიღეთ — მადლობა, რომ ჩვენ აგვირჩიე.' : 'We got your message — thank you for thinking of us.',
+                'soon'  => $ka ? 'ჩვეულებრივ ერთ დღეში ვპასუხობთ. თუ რამის დამატება გინდა, უბრალოდ უპასუხე ამ წერილს.' : 'Usually we answer within a day. If you want to add something in the meantime, just reply to this email.',
+                'bye'   => $ka ? 'მალე დაგიკავშირდებით! 🧗' : 'Talk soon! 🧗',
+                'team'  => $ka ? config('app.name') . '-ს გუნდი' : 'The ' . config('app.name') . ' team',
+            ],
         ])
-        ->subject('Thanks for your request! 🙌');
+        ->subject($ka ? 'მადლობა მოთხოვნისთვის! 🙌' : 'Thanks for your request! 🙌');
     }
 
     /**

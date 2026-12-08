@@ -42,6 +42,8 @@ class DashboardOverviewController extends Controller
             ->get(['events.id', 'events.url_title', 'events.start_data', 'events.end_data', 'locale_events.title']);
 
         $last_order = DB::table('orders')->where('user_id', $id)->latest('id')->first(['id', 'status', 'created_at']);
+        // gear out on rental right now (my gear rentals page) — the soonest due
+        $active_rental = DB::table('rentals')->where('user_id', $id)->where('status', 'active')->orderBy('due_at')->first(['id', 'due_at']);
 
         return response()->json([
             'counts' => [
@@ -58,6 +60,8 @@ class DashboardOverviewController extends Controller
             'recent_ascents' => $recent,
             'upcoming_events' => $events,
             'last_order' => $last_order,
+            'active_rental' => $active_rental ? ['id' => $active_rental->id, 'due_at' => $active_rental->due_at, 'is_overdue' => \Carbon\Carbon::parse($active_rental->due_at)->isPast()] : null,
+            'has_rentals' => DB::table('rentals')->where('user_id', $id)->exists(),
             // profile checklist — the page shows what's still missing
             'profile' => [
                 'photo'       => !empty($user->image),
@@ -118,12 +122,19 @@ class DashboardOverviewController extends Controller
                 'revenue_week'  => $shop['revenue'],
                 'awaiting_confirmation' => $shop['awaiting'],
                 'back_in_stock_waiting' => DB::table('stock_notifications')->whereNull('notified_at')->count(),
+                // confirmed, open, not packed yet (pick list — ShopOrderToolsService)
+                'orders_to_pack' => \App\Services\ShopOrderToolsService::to_pack_count(),
             ];
+        }
+        // options at or below their minimum stock (ShopStockService) — a product job, not an order one
+        if ($want('shop') && PermissionService::checkPermission('product', 'show')) {
+            $blocks['shop'] = ($blocks['shop'] ?? []) + ['low_stock' => \App\Services\ShopStockService::low_count()];
         }
         if ($want('tours') && PermissionService::checkPermission('tour_reservation', 'show')) {
             // check_in is "YYYY-MM-DD" (older rows "…THH:mm") — string compare against today works
             $today = now()->toDateString();
-            $upcoming = fn ($q) => $q->whereNotNull('check_in')->where('check_in', '>=', $today);
+            // open reservations only (not cancelled / no-show / expired — TourTripService)
+            $upcoming = fn ($q) => $q->whereNotNull('check_in')->where('check_in', '>=', $today)->whereNull('status');
             $blocks['tours'] = [
                 // new this week, confirmed: the guide should be contacting them
                 'tour_new_confirmed' => DB::table('tour_reservations')->where('verificate', 1)->where('verified_at', '>=', $week)->count(),
@@ -135,6 +146,10 @@ class DashboardOverviewController extends Controller
             $t = \App\Services\ShopOverviewService::tours();
             $blocks['tours']['tour_to_complete'] = $t['to_complete'];
             $blocks['tours']['tour_fees_unpaid'] = $t['fees_unpaid_count'];
+            // guests who need gear rented, not prepared yet (urgent, like open shop orders)
+            $blocks['tours']['tour_gear_to_prepare'] = \App\Services\TourGearService::to_prepare_query()->count();
+            // guest requests (change dates / cancel / message) nobody answered yet
+            $blocks['tours']['tour_requests_open'] = DB::table('tour_reservation_requests')->where('state', 'open')->count();
         }
         if ($want('training') && PermissionService::checkPermission('training_payment', 'show')) {
             // workout (training app) subscriptions — paid = status paid with an amount (no trials)
@@ -162,6 +177,7 @@ class DashboardOverviewController extends Controller
                 'rental_pieces_out'    => $r['pieces_out'],
                 'rental_pieces_total'  => $r['pieces_total'],
                 'rental_revenue_month' => $r['revenue_month'],
+                'rental_gear_attention' => $r['gear_attention'],   // safety check due / near the end of its lifespan
             ];
         }
         if ($want('users') && PermissionService::checkPermission('user', 'show')) {

@@ -32,11 +32,84 @@ All in `app/Services/GearRentalService.php`.
   - no prices → none: the form asks for a typed price.
   
   Staff can always type another price per line; the list price stays visible under it.
-- **Availability** = warehouse stock − pieces on **active** rentals from that warehouse. Future-dated rentals hold their pieces from the moment they're saved. Returned and cancelled rentals hold nothing.
+- **Availability is date-based** (`rented_map($warehouse, $except, $from, $to)`): free = warehouse stock − the **most pieces held at the same time** by active rentals during the period asked about. A rental holds its outstanding pieces (not back, not lost) from `start_at` to `due_at`. An overdue one isn't back, so it holds them until a day from now. Two rentals that don't overlap each other can share a piece. Returned and cancelled rentals hold nothing.
+  - **The form** asks about its own period (`start_at` → + `days`). A rental next week doesn't block a rental today, and an overlapping one is refused (`422 items.N.quantity`, "free … for these dates").
+  - **Stock edits, retiring and deleting** use "from now on, open end" (every active rental, including future ones).
+  - **Gear list:** "out" = rentals that started and aren't back (`out_now_map`), **booked ahead** = pieces on rentals that haven't started (+ `upcoming`).
 - **Saving a rental** runs in a transaction with the warehouse's stock rows locked, so two people can't rent the last piece. More than available → `422 items.N.quantity`. When a rental is edited, its own pieces count as free. The same gear twice in the form becomes one line.
 - **Account link:** a user picked in the form (search by name / e-mail / phone, `search_users`, returns only `id, name, surname, email, phone_number, image`) or, if none is picked, the account with the same e-mail. The rental shows in that user's **User info** modal → Shop tab → "Gear rentals" (`AdminUserOverviewService::shop`).
 - **Stock edits** can't go below the pieces out in that warehouse; gear that is out can't be deleted, nor a warehouse with active rentals (`422` + message).
 - **Deposit:** suggested in the form as Σ gear deposit × quantity until typed; on return, "deposit given back" is ticked by default.
+
+## Return at the shop
+
+Gear always comes back at the shop: there is no customer form. The details modal → **Gear is back** box (`POST return_rental/{id}`, `GearRentalService::process_return`):
+
+- **Per line:** "back now" (default: everything still out) and "lost". Fewer than all → **partial return**: the rental stays active with "Partly back · N out" (`rental_items.returned_quantity` / `lost_quantity`, `outstanding` = quantity − both), and the rest can come back later. When nothing is out any more it becomes `returned`.
+- **Scan to count:** typing or scanning a gear `code` + Enter in the box counts one piece back. The first scan starts the count from 0.
+- **Lost pieces** leave that warehouse's stock. A damage note per line (`damage_note`).
+- **Late fee** (`late_info`): after `shop.rental_late_grace_minutes` (60) past `due_at`, each late day costs what the longer period would cost: `price_for(days + late) − price_for(days)` per piece still out (typed prices without a list: their price per day). The suggestion pre-fills the field. Staff can change it.
+- **Damage / lost gear** charge, **kept from the deposit** (≤ deposit; "give back: X" shows the rest), return note, **to pay now** = unpaid rental + late fee + damage − kept deposit.
+- Saved on the rental: `late_fee`, `damage_charge`, `deposit_kept`, `return_note`. `grand_total` = total + late fee + damage. The month's revenue counts all three.
+- Without `items` the call returns everything (the old behaviour). Editing a rental keeps returned / lost counts, and a line can't go below them.
+- **List row:** a **Return** button opens the details modal on this box. Rows: red = overdue, yellow = due today, blue = booked (not started), grey = closed.
+
+## Receipt
+
+- **Print** (`rentalReceipt.js`): a print window with the renter, period, gear (back / lost notes), money, terms and two signature lines, in the rental's language. It works as the rental agreement.
+- **Email receipt** (`POST send_receipt/{id}`, `RentalReceiptNotification`, `emails/rental/receipt`): the same content, sent to the rental e-mail. "Your gear rental" while out, "Thanks, the gear is back" with the final money after the return.
+
+## Renter mails
+
+`rentals.lang` (`ka` default / `us`) is picked in the form under "Mail language". Texts: `RentalMailService` (labels, data), partial `emails/rental/partials/lines`.
+
+- **Due back tomorrow** (`RentalReminderNotification` `due_tomorrow`): an active rental that has started, has an e-mail, a period of 2+ days, and `due_at` within 24 h. Sent once (`reminder_sent_at`).
+- **Overdue** (`overdue`): sent once, `shop.rental_overdue_mail_after_hours` (2) after `due_at` (`overdue_mail_sent_at`).
+
+## Scheduled jobs
+
+`app:gear-rental-tasks`, hourly at :05 (`app/Console/Kernel.php`):
+
+1. the two mails above;
+2. **ID photo clean-up:** returned / cancelled rentals closed more than `shop.rental_id_card_keep_days` (30) days ago lose the photo file. `id_card_deleted_at` is set and the modal says "deleted automatically (privacy)".
+
+## Rent again
+
+- **In the form** (new rental): "Rented before? Find them" (`GET search_renters?q=`, personal no. / phone / name / e-mail). One row per person (by personal no., else phone) with how often they rented, were late, or had damage / loss. Picking fills the renter. **Same gear as last time** copies their last lines, and a warning shows when they were late or caused damage before.
+- **In the details modal:** **Rent again** opens a new rental with this renter, warehouse, period length and gear.
+- **Scan to add:** in the form's gear step, a scanned / typed `code` + Enter adds a piece (new line or +1).
+
+## Gear life & safety checks
+
+`rental_gear.purchased_at`, `lifespan_years`, `inspect_every_days`, plus the log `rental_gear_inspections` (`inspected_at`, `result` ok / repair / retired, `pieces`, `rental_warehouse_id`, `note`, `user_id`). Logic is in `GearRentalService::lifecycle`:
+
+- **Retire by** = purchase + lifespan. `retire_due` is set from `shop.rental_retire_warn_days` (60) before that date.
+- **Next check** = last check (or purchase) + interval. Never checked and no purchase date = due now.
+- **Gear form:** a "Gear life & safety checks" section and the **Safety checks** log (add / delete, saved at once).
+- **Retired pieces leave the chosen warehouse's stock.** They can't exceed the pieces on the shelf (stock − held from now on). Deleting a check doesn't put pieces back.
+- **Gear list:** a "Life / checks" column, red rows for check due / retire soon.
+- **Admin overview:** a "Gear to check or retire" urgent tile (`rental_gear_attention`, `summary.gear_attention`) linking to the Gear section.
+
+## Stats
+
+The **Stats** section (`GET gear_stats?days=30|90|365`, `gear_stats`) shows per gear, for rentals that weren't cancelled:
+
+- pieces owned;
+- rentals and pieces started in the period;
+- **piece-days** on rental inside the period;
+- **use** = piece-days / (owned × days);
+- **revenue** = line totals of rentals started in the period, and revenue per owned piece.
+
+Rows: green = rented ≥ 60 % of the time, grey = not rented.
+
+## My gear rentals
+
+Customers see their own rentals (`rentals.user_id`) read-only:
+
+- **Page:** `/my_gear_rentals` (route `myGearRentals`, `user/pages/rentals/MyRentalsPage.vue`, `GET get_gear_rental/my_rentals`, `MyRentalController`, own rows only, no permission).
+- **Each card:** state, due date, gear (+ "N still with you"), shop, total incl. extras, paid, deposit. No personal no., ID photo or staff notes.
+- **Account overview:** a line for the soonest-due active rental (red when overdue) links to the page.
+- There is no booking form: renting and returning happen at the shop.
 
 ## ID card photo
 
@@ -88,5 +161,13 @@ The menu link gets the alert badges (`services/menuBadges.js`): orange = overdue
 | `DELETE del_rental/{id}`, `POST bulk_delete` | delete (with the photo) |
 | `GET id_card/{id}`, `POST upload_id_card/{id}`, `DELETE del_id_card/{id}` | ID card photo |
 | `GET search_users?q=` | renter account search |
+| `POST return_rental/{id}` (+ `items`, `late_fee`, `damage_charge`, `deposit_kept`, `return_note`) | full / partial return |
+| `POST send_receipt/{id}` (`lang?`, `email?`) | receipt mail |
+| `GET search_renters?q=` | past renters for "rent again" |
+| `GET gear_stats?days=` | earnings & use per gear |
+| `GET inspections/{gear_id}`, `POST add_inspection/{gear_id}`, `DELETE del_inspection/{id}` | safety checks |
+| `GET get_gear_rental/my_rentals` | the logged-in user's own rentals |
 
-Tests: `tests/Feature/GearRentalTest.php` (prices, general warehouse, stock / availability / overdue, edit, cancel / return, private ID card, permissions, user search fields, linked service page).
+Tests:
+- `tests/Feature/GearRentalTest.php`: prices, general warehouse, stock / availability / overdue, edit, cancel / return, private ID card, permissions, user search fields, linked service page.
+- `tests/Feature/GearRentalDeskToolsTest.php`: date-based availability, partial return / lost / late fee, edit keeps returns, receipt + reminder mails + ID clean-up, gear life / checks / stats, rent again + my rentals.

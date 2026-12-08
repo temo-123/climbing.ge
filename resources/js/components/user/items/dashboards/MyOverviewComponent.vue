@@ -82,6 +82,12 @@
                     <span>{{ $t('user.overview.last_order', { id: data.last_order.id }) }} — <strong>{{ data.last_order.status || $t('user.overview.order_received') }}</strong></span>
                     <router-link :to="{ name: 'userPurchases' }">{{ $t('user.overview.see_all') }}</router-link>
                 </div>
+                <div v-if="data.has_rentals" class="mo-order" :class="{ 'is-late': data.active_rental && data.active_rental.is_overdue }">
+                    <i class="fa fa-suitcase" aria-hidden="true"></i>
+                    <span v-if="data.active_rental">{{ data.active_rental.is_overdue ? $t('user.rentals.overview_overdue', { date: fmt(data.active_rental.due_at, { day: 'numeric', month: 'short' }) }) : $t('user.rentals.overview_due', { date: fmt(data.active_rental.due_at, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) }) }}</span>
+                    <span v-else>{{ $t('user.rentals.overview_none') }}</span>
+                    <router-link :to="{ name: 'myGearRentals' }">{{ $t('user.overview.see_all') }}</router-link>
+                </div>
                 <div class="mo-order">
                     <i class="fa fa-handshake-o" aria-hidden="true"></i>
                     <span v-if="data.counts.partner_posts">{{ $t('user.overview.partner_posts', { n: data.counts.partner_posts }) }}</span>
@@ -195,5 +201,6 @@
     .mo-order { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .75rem; padding: .55rem .75rem; border-radius: var(--cg-r); background: var(--cg-chalk); font-size: .9rem; }
     .mo-order .fa { color: var(--cg-accent); }
     .mo-order a { margin-left: auto; font-weight: 700; }
+    .mo-order.is-late { background: #fdf2f3; color: #b02a37; font-weight: 700; }
     @media (prefers-reduced-motion: reduce) { .mo-stat { transition: none; } .mo-stat.is-skeleton { animation: none; } }
 </style>

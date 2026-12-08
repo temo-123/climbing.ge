@@ -14,6 +14,16 @@ class Tour_reservation extends Model
         'persons',
         'days',
         'tour_language',
+        // trip details (TourReservationService::EXPERIENCE / GEAR_CHOICES / TRANSFERS)
+        'climbing_experience',
+        'gear_choice',
+        'gear_rent',
+        'gear_ready_at',
+        'transfer',
+        'lang',
+        'emergency_name',
+        'emergency_phone',
+        'health_notes',
         'completed_at',
         'commission_percent',
         'commission_amount',
@@ -43,12 +53,18 @@ class Tour_reservation extends Model
     protected $casts = [
         'verified_at' => 'datetime',
         'price_details' => 'array',
+        'gear_rent' => 'array',
+        'gear_ready_at' => 'datetime',
         'completed_at' => 'datetime',
         'commission_paid_at' => 'datetime',
         'commission_percent' => 'float',
         'commission_amount' => 'float',
         'price_total' => 'float',
         'verify_sent_at' => 'datetime',
+        'status_at' => 'datetime',
+        'confirm_reminder_sent_at' => 'datetime',
+        'trip_reminder_sent_at' => 'datetime',
+        'review_requested_at' => 'datetime',
     ];
 
     // guide in charge (one of the tour's guides — TourGuideService)

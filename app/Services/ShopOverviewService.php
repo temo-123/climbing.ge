@@ -64,7 +64,8 @@ class ShopOverviewService
     public static function tours(): array
     {
         $today = Carbon::today();
-        $rows = DB::table('tour_reservations')->get(['check_in', 'days', 'persons', 'verificate', 'completed_at', 'price_currency', 'commission_percent', 'commission_amount', 'commission_paid_at']);
+        // cancelled / no-show / expired reservations don't count (TourTripService)
+        $rows = DB::table('tour_reservations')->whereNull('status')->get(['check_in', 'days', 'persons', 'verificate', 'completed_at', 'price_currency', 'commission_percent', 'commission_amount', 'commission_paid_at']);
         $t = ['all' => 0, 'waiting' => 0, 'upcoming' => 0, 'persons_upcoming' => 0, 'completed' => 0, 'to_complete' => 0, 'fees_unpaid' => [], 'fees_unpaid_count' => 0];
         foreach ($rows as $r) {
             $t['all']++;

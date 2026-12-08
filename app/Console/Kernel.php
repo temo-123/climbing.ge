@@ -32,6 +32,12 @@ class Kernel extends ConsoleKernel
         $schedule->command('app:generate-merchant-feed')->daily();
         $schedule->command('app:send-back-in-stock')->hourly();
         $schedule->command('app:announce-sale-campaigns')->hourly()->withoutOverlapping();   // big sales: "sale is coming" mail
+        // gear rental: due-back / overdue mails, ID photo clean-up (docs/FUNCTIONS_DOCS/shop/gear_rental.md#scheduled-jobs)
+        $schedule->command('app:gear-rental-tasks')->hourlyAt(5)->withoutOverlapping();
+        // tours: confirm reminder / expiry / trip reminder / review request (docs/FUNCTIONS_DOCS/shop/tour_trip_tools.md#scheduled-jobs)
+        $schedule->command('app:tour-tasks')->hourlyAt(10)->withoutOverlapping();
+        // shop: unconfirmed COD order reminder / auto-cancel, abandoned carts (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md#scheduled-jobs)
+        $schedule->command('app:shop-tasks')->hourlyAt(15)->withoutOverlapping();
         // seasonal content picks (docs/FUNCTIONS_DOCS/user/seasonal_campaigns.md) — late morning, when people read mail
         $schedule->command('app:send-seasonal-campaigns')->dailyAt('10:30')->withoutOverlapping();
         // admin SEO dashboard — Search Console data (skips itself when not configured)

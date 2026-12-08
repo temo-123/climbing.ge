@@ -76,6 +76,9 @@
         },
         mounted() {
             this.get_orders()
+            // ?order=ID (pick list, Today page) opens that order's details
+            const id = parseInt(this.$route.query.order, 10)
+            if (id) this.$nextTick(() => { if (this.$refs.orderDetalsModal) this.show_order_detals_modal(id) })
         },
         watch: {
             '$route' (to, from) {

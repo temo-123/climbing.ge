@@ -53,19 +53,35 @@ class OrderStatusNotification extends Notification implements ShouldQueue
      */
     public function toMail($notifiable)
     {
-        // return (new MailMessage)->markdown('emails.order.order_status_notification');
+        $order = \App\Models\Shop\Order::find($this->order_id);
+        $loc = \App\Services\MailProductService::buyer_locale($notifiable, $order);
+        $ka = $loc === 'ka';
+        try {
+            $when = \Carbon\Carbon::parse($this->data_time)->format('d.m.Y H:i');
+        } catch (\Throwable $e) {
+            $when = (string) $this->data_time;
+        }
 
         return (new MailMessage)
-            ->markdown('emails.order.order_status_notification', 
-                [
-                    'status'=>$this->status,
-                    'data_time'=>$this->data_time,
-                    'order_id'=>$this->order_id,
-
-                    'action_url'=>config('app.app_ssh').config('app.user_page_url').'/order/userOrders',
-                ]
-            )
-            ->subject('Your order #' . $this->order_id . ' has an update 📦');
+            ->markdown('emails.order.order_status_notification', [
+                'status'     => \App\Services\MailProductService::order_status_label($this->status, $loc),
+                'data_time'  => $when,
+                'order_id'   => $this->order_id,
+                'lines'      => \App\Services\MailProductService::order_lines($order, $loc),
+                'action_url' => config('app.app_ssh').config('app.user_page_url').'/order/userOrders',
+                'l' => [
+                    'title'    => $ka ? 'შენს შეკვეთაზე სიახლეა 📦' : 'Your order has an update 📦',
+                    'intro'    => $ka ? 'გამარჯობა! მოკლედ გაცნობებ — შეკვეთის **#%s** სტატუსი შეიცვალა.' : 'Hi! Just a quick note — the status of your order **#%s** changed.',
+                    'status'   => $ka ? 'ახალი სტატუსი' : 'New status',
+                    'updated'  => $ka ? 'განახლდა' : 'Updated',
+                    'details'  => $ka ? 'ყველა დეტალს და სრულ ისტორიას შენს შეკვეთებში ნახავ.' : 'You can see all the details and the full history in your orders.',
+                    'button'   => $ka ? 'ჩემი შეკვეთები' : 'See my orders',
+                    'question' => $ka ? 'შეკითხვა გაქვს შეკვეთაზე? უბრალოდ უპასუხე ამ წერილს.' : 'Questions about your order? Just reply to this email.',
+                    'bye'      => $ka ? 'მადლობა, რომ ჩვენთან ყიდულობ! 🏔' : 'Thanks for shopping with us! 🏔',
+                    'team'     => $ka ? config('app.name') . '-ს გუნდი' : 'The ' . config('app.name') . ' team',
+                ],
+            ])
+            ->subject($ka ? 'შეკვეთა #' . $this->order_id . ' — სტატუსი განახლდა 📦' : 'Your order #' . $this->order_id . ' has an update 📦');
     }
 
     /**

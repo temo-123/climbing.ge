@@ -168,7 +168,7 @@ class OrderPaymentController extends Controller
         // confirmed rather than waiting on an email click that will never come.
         if (!$was_confirmed && $order->confirm == 1) {
             try {
-                (new \App\Http\Controllers\Api\User\Admin\Shop\OrderController)->send_order_mail_ot_admin($order->user);
+                (new \App\Http\Controllers\Api\User\Admin\Shop\OrderController)->send_order_mail_ot_admin($order->user, $order);
             } catch (\Exception $e) {
                 Log::error("Shop payment {$source}: seller notification failed", ['error' => $e->getMessage()]);
             }

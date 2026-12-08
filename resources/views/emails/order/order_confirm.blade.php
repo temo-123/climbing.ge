@@ -1,18 +1,20 @@
 @component('mail::message')
-# Thanks for your order! 🛒
+# {{ $l['title'] }}
 
-We've got it and we're excited to get your gear ready.
+{{ $l['got_it'] }}
 
-There's just **one quick step**: please confirm your order, so we know everything is right.
+{{ $l['step'] }}
+
+@include('emails.shop.partials.order_lines', ['lines' => $lines ?? null])
 
 @component('mail::button', ['url' => $action_url, 'color' => 'success'])
-Confirm my order
+{{ $l['button'] }}
 @endcomponent
 
-As soon as you confirm, we'll start packing. You can follow the order any time in your account.
+{{ $l['after'] }}
 
-<p style="font-size:13px;color:#87939b;">Didn't place this order? Just ignore this email.</p>
+<p style="font-size:13px;color:#87939b;">{{ $l['not_you'] }}</p>
 
-Happy climbing! 🧗<br>
-The {{ config('app.name') }} team
+{{ $l['bye'] }}<br>
+{{ $l['team'] }}
 @endcomponent

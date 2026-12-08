@@ -33,6 +33,12 @@ class TourReservationService
     // tour languages the guest can choose (form, mails, dashboard): Georgian, English
     const LANGUAGES = ['ka' => 'Georgian', 'en' => 'English'];
 
+    // trip details asked in the form (labels for the mails; UI: shop.tour.trip.*)
+    // neutral wording: the same rows go to the guest and to the staff
+    const EXPERIENCE = ['first_time' => 'First time', 'some' => 'Climbed a few times before', 'experienced' => 'Experienced climber'];
+    const GEAR_CHOICES = ['own' => 'Has all the gear', 'rent' => 'Needs all the gear', 'partial' => 'Needs some gear'];
+    const TRANSFERS = ['tbilisi' => 'Transfer from Tbilisi', 'self' => 'Own way, meeting the guide at the spot'];
+
     public static function language_label($code): ?string
     {
         // 'ru' only for reservations made while Russian was offered
@@ -73,6 +79,16 @@ class TourReservationService
             'persons' => $persons,
             'days' => $days,
             'tour_language' => in_array($data['tour_language'] ?? null, array_keys(self::LANGUAGES), true) ? $data['tour_language'] : null,
+            // the guest's site language → trip reminder / review / request mails
+            'lang' => ($data['lang'] ?? null) === 'ka' ? 'ka' : 'us',
+            // nothing chosen = first time (the safe assumption for the guide)
+            'climbing_experience' => isset(self::EXPERIENCE[$data['climbing_experience'] ?? '']) ? $data['climbing_experience'] : 'first_time',
+        ] + TourGearService::answer_snapshot($tour, $data) + [
+            'transfer' => isset(self::TRANSFERS[$data['transfer'] ?? '']) ? $data['transfer'] : null,
+            // safety (TourTripService): who to call, health / allergies / diet
+            'emergency_name' => isset($data['emergency_name']) ? (trim((string) $data['emergency_name']) ?: null) : null,
+            'emergency_phone' => isset($data['emergency_phone']) ? (trim((string) $data['emergency_phone']) ?: null) : null,
+            'health_notes' => isset($data['health_notes']) ? (trim((string) $data['health_notes']) ?: null) : null,
             'price_total' => $quote ? $quote['total'] : null,
             'price_currency' => $quote ? $quote['currency'] : ($tour ? TourPriceService::currency($tour) : null),
             'price_details' => $quote,
@@ -86,10 +102,12 @@ class TourReservationService
             // kept when the tour is deleted later (tour_id is then NULL)
             'tour_title' => $tour ? (optional($tour->us_tour)->title ?: (optional($tour->ka_tour)->title ?: $tour->url_title)) : null,
             'tour_title_ka' => $tour ? (optional($tour->ka_tour)->title ?: optional($tour->us_tour)->title) : null,
-            // the tour's general guide is in charge (TourGuideService)
-            'guide_id' => TourGuideService::main_guide_id($tour_id),
+            // the tour's general guide is in charge — unless they marked these dates as days
+            // off, then a free guide of the tour (TourTripService::pick_guide)
+            'guide_id' => TourTripService::pick_guide($tour_id, $data['check_in'] ?? null, $days),
             'verificate' => 0,
         ]);
+        TourGuideService::apply_commission($reservation);   // another guide than the general one → fee
         $reservation->save();
 
         if ($user) {
@@ -117,10 +135,17 @@ class TourReservationService
             return false;
         }
 
-        $reservation->verificate = 1;
-        $reservation->verified_at = now();
-        $reservation->verify_method = $method;
-        $reservation->save();
+        // one atomic UPDATE: two clicks at the same moment (double click, two tabs) can't
+        // both pass the check above and send every mail twice — only the first one wins
+        $now = now();
+        $won = Tour_reservation::where('id', $reservation->id)
+            ->where(fn ($q) => $q->where('verificate', '!=', 1)->orWhereNull('verificate'))
+            ->update(['verificate' => 1, 'verified_at' => $now, 'verify_method' => $method, 'updated_at' => $now]);
+        if (!$won) {
+            $reservation->refresh();
+            return false;
+        }
+        $reservation->forceFill(['verificate' => 1, 'verified_at' => $now, 'verify_method' => $method, 'updated_at' => $now])->syncOriginal();
 
         // a guest who already has an account with this email sees it in the panel
         if (!Tour_reservations_user::where('reservation_id', $reservation->id)->exists() && $reservation->email) {
@@ -176,11 +201,33 @@ class TourReservationService
             return $c ? $c + ['is_main' => (bool) $rel->is_main] : null;
         })->filter()->values();
         $data['guide_history'] = TourGuideService::history($reservation);
+        $data['tour_gear'] = TourGearService::tour_gear($tour);
         $data['same_email_count'] = $reservation->email
             ? Tour_reservation::where('email', $reservation->email)->where('id', '!=', $reservation->id)->count()
             : 0;
+        $data += self::trip_tool_data($reservation);
 
         return $data;
+    }
+
+    /** state, guest requests, review, guest link — admin + guide details (TourTripService) */
+    public static function trip_tool_data(Tour_reservation $r): array
+    {
+        return [
+            'status' => $r->status,
+            'status_at' => $r->status_at,
+            'status_reason' => $r->status_reason,
+            'status_by' => $r->status_by,
+            'emergency_name' => $r->emergency_name,
+            'emergency_phone' => $r->emergency_phone,
+            'health_notes' => $r->health_notes,
+            'lang' => $r->lang,
+            'requests' => TourTripService::requests_of($r),
+            'review' => TourTripService::review_of($r),
+            'manage_url' => TourTripService::manage_url($r),
+            'trip_reminder_sent_at' => $r->trip_reminder_sent_at,
+            'review_requested_at' => $r->review_requested_at,
+        ];
     }
 
     /**
@@ -195,7 +242,8 @@ class TourReservationService
      */
     public static function dashboard_stats(?int $guide_id = null): array
     {
-        $rows = Tour_reservation::when($guide_id !== null, fn ($q) => $q->where('guide_id', $guide_id))->get(['id', 'tour_id', 'guide_id', 'name', 'check_in', 'days', 'persons', 'tour_language', 'price_total', 'price_currency', 'verificate', 'created_at', 'completed_at', 'commission_percent', 'commission_amount', 'commission_paid_at']);
+        // cancelled / no-show / expired reservations are left out (TourTripService::state_stats counts them)
+        $rows = Tour_reservation::whereNull('status')->when($guide_id !== null, fn ($q) => $q->where('guide_id', $guide_id))->get(['id', 'tour_id', 'guide_id', 'name', 'check_in', 'days', 'persons', 'tour_language', 'price_total', 'price_currency', 'verificate', 'created_at', 'completed_at', 'commission_percent', 'commission_amount', 'commission_paid_at']);
         $fees = ['unpaid_count' => 0, 'unpaid' => [], 'paid' => [], 'to_complete' => 0];
         $guide_names = User::whereIn('id', $rows->pluck('guide_id')->filter()->unique())->get(['id', 'name', 'surname'])
             ->mapWithKeys(fn ($u) => [$u->id => trim($u->name . ' ' . $u->surname)]);
@@ -301,6 +349,9 @@ class TourReservationService
             'fees' => $fees,
             'tours' => $tours,
             'calendar' => $calendar,
+            // transfer seats from Tbilisi per date + cancelled / no-show / expired (TourTripService)
+            'transfers' => TourTripService::transfer_seats(30, $guide_id),
+            'states' => TourTripService::state_stats(90, $guide_id),
         ];
     }
 
@@ -313,10 +364,16 @@ class TourReservationService
             'id' => $reservation->id,
             'verified' => self::is_verified($reservation),
             'verified_at' => $reservation->verified_at,
+            'status' => $reservation->status,   // cancelled / no_show / expired (TourTripService)
+            'manage_url' => TourTripService::manage_url($reservation),
             'check_in' => $reservation->check_in,
             'persons' => $reservation->persons,
             'days' => $reservation->days,
             'tour_language' => $reservation->tour_language,
+            'climbing_experience' => $reservation->climbing_experience,
+            'gear_choice' => $reservation->gear_choice,
+            'gear_rent' => $reservation->gear_rent,
+            'transfer' => $reservation->transfer,
             'price_total' => $reservation->price_total,
             'price_currency' => $reservation->price_currency,
             'price_details' => $reservation->price_details,
@@ -351,6 +408,7 @@ class TourReservationService
     {
         $data = $reservation->only(['id', 'name', 'email', 'phone', 'country', 'city', 'check_in', 'persons', 'days', 'text']);
         $data['language'] = self::language_label($reservation->tour_language);
+        $data['trip'] = self::trip_lines($reservation);
         // climbing.ge fee (only staff mails show it — TourGuideService::commission)
         $data['commission'] = $reservation->commission_percent ? [
             'percent' => rtrim(rtrim(number_format((float) $reservation->commission_percent, 2, '.', ''), '0'), '.'),
@@ -382,6 +440,32 @@ class TourReservationService
             : [];
 
         return $data;
+    }
+
+    /**
+     * Experience / gear / transfer as mail rows: [['🧗', 'Experience', 'First time'], …].
+     * Old reservations (before these questions) have none.
+     */
+    public static function trip_lines(Tour_reservation $reservation): array
+    {
+        $rows = [];
+        if ($reservation->climbing_experience) {
+            $rows[] = ['icon' => '🧗', 'label' => 'Experience', 'value' => self::EXPERIENCE[$reservation->climbing_experience] ?? $reservation->climbing_experience];
+        }
+        if ($reservation->gear_choice) {
+            $value = self::GEAR_CHOICES[$reservation->gear_choice] ?? $reservation->gear_choice;
+            $names = TourGearService::rent_names($reservation->gear_rent);
+            if ($names && $reservation->gear_choice !== 'own') $value .= ': ' . $names;
+            $rows[] = ['icon' => '🎒', 'label' => 'Gear', 'value' => $value];
+        }
+        if ($reservation->transfer) {
+            $value = self::TRANSFERS[$reservation->transfer] ?? $reservation->transfer;
+            if ($reservation->transfer === 'tbilisi' && $reservation->persons) {
+                $value .= ' (' . $reservation->persons . ' ' . ((int) $reservation->persons === 1 ? 'person' : 'persons') . ')';
+            }
+            $rows[] = ['icon' => '🚐', 'label' => 'Transfer', 'value' => $value];
+        }
+        return $rows;
     }
 
     /**

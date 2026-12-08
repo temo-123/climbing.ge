@@ -96,7 +96,7 @@ class TourReservationController extends Controller
     function set_status(Request $request){
         $auth = PermissionService::authorize('tour_reservation', 'edit');
         if ($auth) return $auth;
-        $request->validate(['completed' => 'nullable|boolean', 'commission_paid' => 'nullable|boolean']);
+        $request->validate(['completed' => 'nullable|boolean', 'commission_paid' => 'nullable|boolean', 'gear_ready' => 'nullable|boolean']);
 
         $r = Tour_reservation::where('id', $request->reservation_id)->first();
         if (!$r) return response()->json(['message' => 'Reservation not found.'], 404);
@@ -104,7 +104,8 @@ class TourReservationController extends Controller
         $error = TourGuideService::set_status(
             $r,
             $request->has('completed') ? $request->boolean('completed') : null,
-            $request->has('commission_paid') ? $request->boolean('commission_paid') : null
+            $request->has('commission_paid') ? $request->boolean('commission_paid') : null,
+            $request->has('gear_ready') ? $request->boolean('gear_ready') : null
         );
         if ($error) return response()->json(['message' => $error], 422);
 
@@ -115,7 +116,8 @@ class TourReservationController extends Controller
         $auth = PermissionService::authorize('tour_reservation', 'show');
         if ($auth) return $auth;
 
-        return self::with_guide_names(Tour_reservation::where(function($q) {
+        // waiting for the guest's confirmation — not the expired / cancelled ones (TourTripService)
+        return self::with_guide_names(Tour_reservation::whereNull('status')->where(function($q) {
             $q->whereNull('verificate')->orWhere('verificate', 0);
         })->latest('id')->get());
     }
@@ -128,15 +130,8 @@ class TourReservationController extends Controller
         $rows = Tour_reservation::where('guide_id', Auth::id())->latest('id')->get();
         if ($rows->isEmpty()) return [];
 
-        // guest contacts / message only after the guest confirmed (as on the Guide page),
-        // unless I may see all reservations anyway
-        $all = PermissionService::checkPermission('tour_reservation', 'show');
-        return self::with_guide_names($rows)->map(function ($a) use ($all) {
-            if (!$all && (int) ($a['verificate'] ?? 0) !== 1) {
-                foreach (['email', 'phone', 'country', 'city', 'text'] as $k) $a[$k] = null;
-            }
-            return $a;
-        })->values();
+        // all guest data (contacts, message, trip answers), also before the guest confirms
+        return self::with_guide_names($rows);
     }
 
     // "My tours reservations" → details modal (guides, no admin permission needed)

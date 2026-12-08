@@ -85,7 +85,16 @@ class NotificationDispatchService
             return false;
         }
 
-        UserNotifications::dispatch($url, $text, $subject, $user->email)->onQueue('emails');
+        // product mails (new product, a favourite changed): the product card with photo + price
+        $extra = [];
+        if ($notifiable instanceof Product) {
+            try {
+                $extra['product'] = MailProductService::product_card($notifiable, null, $user->lang === 'ka' ? 'ka' : 'us', 'utm_source=climbing_email&utm_medium=email&utm_campaign=' . $notificationKey);
+            } catch (\Throwable $e) {
+                report($e);   // a broken card never stops the mail
+            }
+        }
+        UserNotifications::dispatch($url, $text, $subject, $user->email, $extra)->onQueue('emails');
 
         return true;
     }

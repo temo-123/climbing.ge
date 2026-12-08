@@ -11,12 +11,18 @@
 @if($pct > 0)
 <p style="font-size:28px;font-weight:700;margin:0 0 6px;">{{ sprintf($l['upto'], $pct) }}</p>
 @endif
-**{{ $l['when'] }}:** {{ $dates }}
-
+<p style="margin:0 0 6px;"><strong>{{ $l['when'] }}:</strong> {{ $dates }}</p>
 @if(!empty($d['description']))
-{{ $d['description'] }}
+<p style="margin:0;">{!! nl2br(e($d['description'])) !!}</p>
 @endif
 @endcomponent
+
+@include('emails.shop.partials.product_grid', [
+'products' => $d['products'] ?? [],
+'heading' => $l['on_sale'],
+'more_url' => !empty($d['more_count']) ? $d['url'] : null,
+'more_text' => !empty($d['more_count']) ? sprintf($l['more'], $d['more_count']) : null,
+])
 
 {{ $l['tip'] }}
 

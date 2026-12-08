@@ -54,6 +54,9 @@ const routes = [
             { path: "confirm_comment_email/:comment_id/:email/:token", name: "confirm_comment_email", component: CommentEmailVerificationePage, meta: { title: 'Confirm Comment Email' } },
             // "your order is complete" mail → order + product reviews (docs/FUNCTIONS_DOCS/shop/order_review.md)
             { path: "order_review/:order_id/:token", name: "order_review", component: load('pages/OrderReviewPage'), meta: { title: 'Rate your order' } },
+            // guest's reservation page + trip review (token links in the guest mails — docs/FUNCTIONS_DOCS/shop/tour_trip_tools.md)
+            { path: "my_reservation/:reservation_id/:token", name: "tour_manage", component: load('pages/TourManagePage'), meta: { title: 'My reservation' } },
+            { path: "tour_review/:reservation_id/:token", name: "tour_review", component: load('pages/TourReviewPage'), meta: { title: 'Rate your trip' } },
             { path: "confirm_reservation/:reservation_id/:token", name: "confirm_tour_reservation", component: load('pages/verivficatione_pages/TourReservationVerificationePage'), meta: { title: 'Confirm Reservation' } },
 
             { path: "404",    name: "not-found",    component: NotFound, meta: { title: 'Not Found' } },

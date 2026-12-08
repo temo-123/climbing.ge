@@ -124,6 +124,8 @@
             load_menu_badges(this.$router, this.$ability).then(() => seen_menu_path(this.$route.path))
             this._onProfile = () => load_menu_badges(this.$router, this.$ability, { force: true })
             this.$bus.$on('profile-updated', this._onProfile)
+            // a page changed something a badge counts (e.g. tour gear prepared) → refetch now
+            this.$bus.$on('menu-badges-refresh', this._onProfile)
             this._onVisible = () => { if (!document.hidden) load_menu_badges(this.$router, this.$ability) }
             document.addEventListener('visibilitychange', this._onVisible)
             this._badgeTimer = setInterval(() => load_menu_badges(this.$router, this.$ability), 5 * 60 * 1000)
@@ -131,6 +133,7 @@
         beforeUnmount() {
             this.$bus.$off('permissions-loaded', this._onPermissions)
             this.$bus.$off('profile-updated', this._onProfile)
+            this.$bus.$off('menu-badges-refresh', this._onProfile)
             document.removeEventListener('visibilitychange', this._onVisible)
             clearInterval(this._badgeTimer)
         },

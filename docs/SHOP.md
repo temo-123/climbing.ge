@@ -119,7 +119,7 @@ Full endpoint list in [BACKEND/API.md](BACKEND/API.md#shop--public).
 | GET | `/api/get_product/get_brand/get_all_brands` | Brands |
 | GET | `/api/get_tour/get_tours/{lang}` | All tours |
 | GET | `/api/get_tour/get_tour/{lang}/{url_title}` | Tour detail |
-| GET | `/api/get_tour/get_tour_prices/{tour_id}` | Price calculator rules — see [tour price calculator](FUNCTIONS_DOCS/shop/tour_price_calculator.md) |
+| GET | `/api/get_tour/get_tour_prices/{tour_id}` | Price calculator rules + schedule + gear list — see [tour price calculator](FUNCTIONS_DOCS/shop/tour_price_calculator.md), [tour gear](FUNCTIONS_DOCS/shop/tour_gear.md) |
 | POST | `/api/set_user_reservation/create_reservation/{tour_id}` | Book tour |
 | POST | `/api/set_user_reservation/reservation_status/{id}` · `verify_reservation/{id}` | Email confirmation page (body `{token}`) — see [tour reservation confirmation](FUNCTIONS_DOCS/shop/tour_reservation_verification.md) |
 | GET/POST/PUT/DELETE | `/api/cart` | Cart CRUD |
@@ -433,13 +433,16 @@ Shop content managed at `user.climbing.ge` under the **Shop** section.
 | **Custom Orders** | Manually created orders |
 | **Tours** | Guided tour listings + images |
 | **Tour Categories** | Tour taxonomy |
-| **Reservations** | Tour booking management, in the Shop dashboard menu: a [dashboard](FUNCTIONS_DOCS/shop/tour_reservations_dashboard.md) (stats, calendar, month chart, top tours) above the table. Every reservation is confirmed from an emailed link; unconfirmed rows yellow, past grey ([details](FUNCTIONS_DOCS/shop/tour_reservation_verification.md)) |
+| **Reservations** | Tour booking management, in the Shop dashboard menu: a [dashboard](FUNCTIONS_DOCS/shop/tour_reservations_dashboard.md) (stats, calendar, month chart, top tours) above the table. Every reservation is confirmed from an emailed link; rows grey = cancelled / no-show / expired, red = not confirmed, blue = with another guide, yellow = confirmed, green = finished but fee unpaid, plain = finished ([details](FUNCTIONS_DOCS/shop/tour_reservation_verification.md)) |
 | **Services** | Service listings |
 | **Warehouses** | Stock/inventory tracking |
 | **Gear rental** | Shop dashboard menu: rental warehouses (separate from the shop warehouses), gear with prices per rental period and stock, rentals with renter + ID card photo, return / overdue ([details](FUNCTIONS_DOCS/shop/gear_rental.md)) |
 | **Sale Codes** | Discount code generation |
 | **Big sales** | Products & categories → Big sales tab: date-ranged sale campaigns with discount groups, shop banner, "sale is coming" mail ([details](FUNCTIONS_DOCS/shop/sale_campaigns.md)) |
 | **Shipping Regions** | Shipping zone prices |
+| **Today** | Shop dashboard menu: orders to pack, rentals overdue / due / starting, trips today, low stock — per permission ([details](FUNCTIONS_DOCS/shop/today_page.md)) |
+| **Pick list / Stock alerts** | Shop dashboard menu: open orders to pack with barcode check + Packed; variants at / below their minimum stock and variants buyers wait for ([details](FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md)) |
+| **Trip tools** | Tour guide menu: trip sheet, guest requests, guide days off, fee statement, tour reviews ([details](FUNCTIONS_DOCS/shop/tour_trip_tools.md)) |
 
 Delivery periods (min/max business days) and the climbing wall calculator's prices are not in the Shop section. They're under **Site Options → Coefficients**, see [COEFFICIENTS.md](COEFFICIENTS.md).
 
@@ -517,9 +520,7 @@ product_options
 
 ## Known Issues
 
-Found during a documentation audit (September 2026) — noted here rather than silently fixed, since fixing code was out of scope for this pass. **This is the same bug class documented in [SECURITY_AND_PITFALLS.md](BACKEND/SECURITY_AND_PITFALLS.md#bug-class-2--public-endpoints-over-exposing-user-data) for the Guide comments/reviews system — it exists here too, just wasn't caught in that sweep since Shop wasn't in its scope.**
-
-1. **`get_product_feedbacks` leaks the full `User` model on a fully public endpoint.** `Api\Shop\ProductFeedbackController::get_product_feedbacks` (`GET /api/get_product/get_product_feedback/get_product_feedbacks/{product_id}`, shown on every product page's review section) does `$feedback->user->first()` with no column restriction — `email`, `phone_number`, `country`, `city`, etc. all serialize to any anonymous visitor for every reviewer on every product. A grep of `resources/js/components/shop/items/FeedbacksComponent.vue` confirms the frontend only ever reads `feedback.user.id` and `feedback.user.image` from *other* users' feedback entries (the `.name`/`.surname`/`.email` reads in that same file are off a separate `this.user` — the *current logged-in* user, used to pre-fill their own complaint-form fields, not the listed reviewers). Same fix pattern as documented in SECURITY_AND_PITFALLS.md: restrict the loaded relation to `id, name, surname, image`.
+None open. (September 2026: `get_product_feedbacks` exposed reviewers' full user rows. It is fixed: `ProductFeedbackController` loads only `id, name, surname, image`.)
 
 ---
 

@@ -43,7 +43,7 @@
                 @update="load_rentals"
                 @show_rental="show_rental"
                 @edit_rental="edit_rental"
-                @return_rental="show_rental"
+                @return_rental="return_rental"
                 @del_rental="del_rental"
                 @add_rental="new_rental"
                 @delete_selected="bulk_delete_rentals"
@@ -57,6 +57,23 @@
                 @add_gear="new_gear"
                 @del_gear="del_gear"
             />
+            <!-- earnings & use per gear -->
+            <div v-if="section === 'stats'">
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    <span class="fw-semibold">{{ $t('admin.gear_rental.stats_period') }}</span>
+                    <div class="btn-group btn-group-sm" role="group" :aria-label="$t('admin.gear_rental.stats_period')">
+                        <button v-for="d in [30, 90, 365]" :key="d" type="button" class="btn" :class="stats_days === d ? 'btn-primary' : 'btn-outline-secondary'" @click="load_stats(d)">
+                            {{ $t('admin.gear_rental.last_days', { n: d }) }}
+                        </button>
+                    </div>
+                    <span v-if="stats" class="text-muted small ms-auto">
+                        {{ $t('admin.gear_rental.stats_totals', { revenue: money(stats.totals.revenue), n: stats.totals.rentals }) }}
+                    </span>
+                </div>
+                <p class="small text-muted">{{ $t('admin.gear_rental.stats_hint') }}</p>
+                <tabsComponent v-if="stats" :key="'stats-' + stats_days" :table_data="stats_tabs" :selection_functions="false" @update="load_stats(stats_days)" @edit_gear="edit_gear" />
+            </div>
+
             <tabsComponent
                 v-if="section === 'warehouses'"
                 :table_data="warehouse_tabs"
@@ -69,7 +86,7 @@
         </div>
 
         <rentalFormModal ref="rental_form" :warehouses="warehouses" :gear="gear" @saved="on_rental_saved" />
-        <rentalDetailsModal ref="rental_details" @edit="edit_rental" @changed="refresh_rentals" />
+        <rentalDetailsModal ref="rental_details" :gear="gear" @edit="edit_rental" @changed="refresh_rentals" @rent-again="rent_again" />
         <gearFormModal ref="gear_form" :warehouses="warehouses" :categories="categories" @saved="on_gear_saved" />
         <warehouseModal ref="warehouse_form" @saved="on_warehouse_saved" />
     </div>
@@ -97,6 +114,8 @@
                 loading: false,
                 loaded: false,
                 rentals_key: 0,
+                stats: null,
+                stats_days: 90,
             }
         },
         computed: {
@@ -105,6 +124,7 @@
                     { key: 'rentals', icon: 'fa-handshake-o', count: this.active_rentals.length },
                     { key: 'gear', icon: 'fa-cubes', count: this.gear.length },
                     { key: 'warehouses', icon: 'fa-building-o', count: this.warehouses.length },
+                    { key: 'stats', icon: 'fa-bar-chart', count: null },
                 ]
             },
             categories() {
@@ -116,7 +136,7 @@
                     this.$t('admin.gear_rental.gear_col'), this.$t('admin.gear_rental.period_col'), this.$t('admin.gear_rental.due_col'),
                     this.$t('admin.gear_rental.total_col'), this.$t('admin.gear_rental.paid_col'), this.$t('admin.gear_rental.registered_col'),
                     this.$t('admin.gear_rental.id_card_col'), this.$t('admin.gear_rental.status_col'),
-                    this.$t('admin.gear_rental.details_col'), this.$t('common.edit'), this.$t('common.delete'),
+                    this.$t('admin.gear_rental.details_col'), this.$t('admin.gear_rental.return_col'), this.$t('common.edit'), this.$t('common.delete'),
                 ]
                 const body = [
                     ['data', ['id']],
@@ -131,14 +151,16 @@
                     ['data', ['has_id_card'], 'bool'],
                     ['data', ['status_label']],
                     ['action_fun_id', 'show_rental', 'btn btn-info', '<i aria-hidden="true" class="fa fa-eye"></i>'],
+                    ['action_fun_id', 'return_rental', 'btn btn-success', '<i aria-hidden="true" class="fa fa-undo"></i>'],
                     ['action_fun_id', 'edit_rental', 'btn btn-primary', '<i aria-hidden="true" class="fa fa-pencil"></i>'],
                     ['action_fun_id', 'del_rental', 'btn btn-danger', '<i aria-hidden="true" class="fa fa-trash"></i>'],
                 ]
-                const perm = [['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['gear_rental', 'edit'], ['gear_rental', 'del']]
+                const perm = [['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['gear_rental', 'edit'], ['gear_rental', 'edit'], ['gear_rental', 'del']]
                 // red = overdue, yellow = due today, grey = returned / cancelled
                 const row_marks = [
                     { field: ['is_overdue'], when: 'true', class: 'table-danger', label: this.$t('admin.gear_rental.row_overdue') },
                     { when: r => r.status === 'active' && !r.is_overdue && this.is_today(r.due_at), class: 'table-warning', label: this.$t('admin.gear_rental.row_due_today') },
+                    { when: r => r.status === 'active' && !r.has_started, class: 'table-info', label: this.$t('admin.gear_rental.row_booked') },
                     { when: r => r.status !== 'active', class: 'cg-row-muted', label: this.$t('admin.gear_rental.row_closed') },
                 ]
                 const add = this.$can('add', 'gear_rental') && this.warehouses.length
@@ -158,6 +180,11 @@
                     stock_label: (g.warehouses || []).filter(w => w.quantity > 0).map(w => w.name + ': ' + w.available + '/' + w.quantity).join(' · '),
                     renters_label: (g.renters || []).map(r => r.name + ' ×' + r.quantity).join(', '),
                     none_left: g.total_quantity > 0 && g.available === 0,
+                    life_label: [
+                        g.retire_at ? (g.retire_due ? '⚠ ' : '') + this.$t('admin.gear_rental.retire_by', { date: this.date(g.retire_at) }) : '',
+                        g.inspection_due_at ? (g.inspection_due ? '⚠ ' : '') + this.$t('admin.gear_rental.next_check', { date: this.date(g.inspection_due_at) }) : '',
+                    ].filter(Boolean).join(' · '),
+                    needs_attention: !!(g.retire_due || g.inspection_due),
                 }))
                 return [{
                     id: 1,
@@ -167,13 +194,15 @@
                         data: rows,
                         tab: {
                             row_marks: [
+                                { field: ['needs_attention'], when: 'true', class: 'table-danger', label: this.$t('admin.gear_rental.row_attention') },
                                 { field: ['none_left'], when: 'true', class: 'table-warning', label: this.$t('admin.gear_rental.row_none_left') },
                                 { field: ['is_rented'], when: 'true', class: 'cg-row-accent', label: this.$t('admin.gear_rental.row_rented') },
                             ],
                             head: [
                                 this.$t('common.id'), this.$t('common.name'), this.$t('admin.gear_rental.description_col'), this.$t('admin.gear_rental.category_col'), this.$t('admin.gear_rental.prices_col'),
                                 this.$t('admin.gear_rental.total_qty_col'), this.$t('admin.gear_rental.rented_col'), this.$t('admin.gear_rental.available_col'),
-                                this.$t('admin.gear_rental.stock_col'), this.$t('admin.gear_rental.renters_col'),
+                                this.$t('admin.gear_rental.booked_ahead_col'),
+                                this.$t('admin.gear_rental.stock_col'), this.$t('admin.gear_rental.renters_col'), this.$t('admin.gear_rental.life_col'),
                                 this.$t('admin.gear_rental.is_rented_col'), this.$t('admin.gear_rental.in_shop_col'),
                                 this.$t('common.edit'), this.$t('common.delete'),
                             ],
@@ -186,14 +215,56 @@
                                 ['data', ['total_quantity']],
                                 ['data', ['rented']],
                                 ['data', ['available']],
+                                ['data', ['booked_ahead']],
                                 ['data', ['stock_label']],
                                 ['data', ['renters_label']],
+                                ['data', ['life_label']],
                                 ['data', ['is_rented'], 'bool'],
                                 ['data', ['show_in_shop'], 'bool'],
                                 ['action_fun_id', 'edit_gear', 'btn btn-primary', '<i aria-hidden="true" class="fa fa-pencil"></i>'],
                                 ['action_fun_id', 'del_gear', 'btn btn-danger', '<i aria-hidden="true" class="fa fa-trash"></i>'],
                             ],
-                            perm: [['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['gear_rental', 'edit'], ['gear_rental', 'del']],
+                            perm: [['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['gear_rental', 'edit'], ['gear_rental', 'del']],
+                        },
+                    },
+                }]
+            },
+            stats_tabs() {
+                const rows = (this.stats ? this.stats.gear : []).map(g => ({
+                    ...g, id: g.gear_id,
+                    revenue_label: this.money(g.revenue),
+                    per_piece_label: g.revenue_per_piece === null ? '—' : this.money(g.revenue_per_piece),
+                    use_label: g.utilization === null ? '—' : g.utilization + ' %',
+                    idle: g.owned > 0 && g.rentals === 0,
+                    busy: g.utilization !== null && g.utilization >= 60,
+                }))
+                return [{
+                    id: 1,
+                    table_name: this.$t('admin.gear_rental.stats_table'),
+                    tab_data: {
+                        data: rows,
+                        tab: {
+                            row_marks: [
+                                { field: ['busy'], when: 'true', class: 'table-success', label: this.$t('admin.gear_rental.row_busy') },
+                                { field: ['idle'], when: 'true', class: 'cg-row-muted', label: this.$t('admin.gear_rental.row_idle') },
+                            ],
+                            head: [
+                                this.$t('common.name'), this.$t('admin.gear_rental.category_col'), this.$t('admin.gear_rental.owned_col'),
+                                this.$t('admin.gear_rental.rentals_col'), this.$t('admin.gear_rental.pieces_rented_col'), this.$t('admin.gear_rental.piece_days_col'),
+                                this.$t('admin.gear_rental.use_col'), this.$t('admin.gear_rental.revenue_col'), this.$t('admin.gear_rental.per_piece_col'),
+                            ],
+                            body: [
+                                ['data_action_id', ['name'], 'edit_gear'],
+                                ['data', ['category']],
+                                ['data', ['owned']],
+                                ['data', ['rentals']],
+                                ['data', ['pieces']],
+                                ['data', ['piece_days']],
+                                ['data', ['use_label']],
+                                ['data', ['revenue_label']],
+                                ['data', ['per_piece_label']],
+                            ],
+                            perm: [['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no']],
                         },
                     },
                 }]
@@ -230,8 +301,12 @@
         },
         mounted() {
             const s = this.$route.query.section
-            if (['rentals', 'gear', 'warehouses'].includes(s)) this.section = s
+            if (['rentals', 'gear', 'warehouses', 'stats'].includes(s)) this.section = s
             this.refresh()
+            if (this.section === 'stats') this.load_stats(this.stats_days)
+            // ?rental=ID (Today page) opens that rental's details
+            const rid = parseInt(this.$route.query.rental, 10)
+            if (rid) this.$nextTick(() => this.show_rental(rid))
         },
         methods: {
             money(v) { return rental_money(v) },
@@ -245,6 +320,7 @@
             },
             go(section) {
                 this.section = section
+                if (section === 'stats' && !this.stats) this.load_stats(this.stats_days)
                 const query = { ...this.$route.query, section }
                 this.$router.replace({ query }).catch(() => {})
             },
@@ -254,7 +330,7 @@
                 return Promise.resolve()
             },
             on_tile(key) {
-                this.go(key === 'rental_pieces_out' ? 'gear' : 'rentals', 0)
+                this.go(['rental_pieces_out', 'rental_gear_attention'].includes(key) ? 'gear' : 'rentals', 0)
             },
             load_rentals() {
                 return Promise.all([
@@ -269,6 +345,10 @@
             load_gear() {
                 return axios.get('/set_gear_rental/gear').then(r => { this.gear = r.data || [] }).catch(() => {})
             },
+            load_stats(days) {
+                this.stats_days = days
+                return axios.get('/set_gear_rental/gear_stats', { params: { days } }).then(r => { this.stats = r.data }).catch(() => {})
+            },
             load_warehouses() {
                 return axios.get('/set_gear_rental/warehouses').then(r => { this.warehouses = r.data || [] }).catch(() => {})
             },
@@ -278,7 +358,9 @@
                     period_label: this.date(r.start_at) + ' · ' + period_label(this.$t, r.days),
                     due_label: this.date(r.due_at, true),
                     total_label: this.money(r.total) + (r.deposit ? ' (+' + this.money(r.deposit) + ' ' + this.$t('admin.gear_rental.deposit_short') + ')' : ''),
-                    status_label: r.is_overdue ? this.$t('admin.gear_rental.status_overdue') : this.$t('admin.gear_rental.status_' + r.status),
+                    status_label: r.is_overdue ? this.$t('admin.gear_rental.status_overdue')
+                        : (r.status === 'active' && !r.has_started ? this.$t('admin.gear_rental.status_booked')
+                        : (r.is_partly_back ? this.$t('admin.gear_rental.partly_back', { n: r.pieces_out }) : this.$t('admin.gear_rental.status_' + r.status))),
                 }
             },
             date(v, with_time = false) {
@@ -302,6 +384,8 @@
             new_rental() { this.$refs.rental_form.open() },
             edit_rental(id) { this.$refs.rental_form.open(id) },
             show_rental(id) { this.$refs.rental_details.open(id) },
+            return_rental(id) { this.$refs.rental_details.open_return(id) },
+            rent_again(prefill) { this.$refs.rental_form.open(null, prefill) },
             on_rental_saved(rental) {
                 this.refresh_rentals()
                 if (rental && rental.id) this.$refs.rental_details.open(rental.id)

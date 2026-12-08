@@ -32,7 +32,7 @@
                         :class="cell.cls"
                         :aria-disabled="cell.problem ? 'true' : 'false'"
                         :aria-pressed="cell.start ? 'true' : 'false'"
-                        :title="cell.problem ? reason(cell.problem) : ''"
+                        :title="cell.problem ? reason(cell.problem, cell.left) : (cell.left !== null ? $t('shop.tour.schedule.places_left', { n: cell.left }) : '')"
                         @click="pick(cell)"
                     >{{ cell.day }}</button>
                 </div>
@@ -45,6 +45,7 @@
                     <i class="fa fa-calendar-check-o" aria-hidden="true"></i>
                     <strong>{{ fmt(picked) }}</strong>
                     <span v-if="trip_days > 1"> → {{ fmt(trip_end) }}</span>
+                    <span v-if="picked_left !== null" class="cg-dp__left" :class="{ 'is-few': picked_left <= 3 }">· {{ $t('shop.tour.schedule.places_left', { n: picked_left }) }}</span>
                 </template>
                 <span v-else-if="!note" class="cg-dp__muted">{{ $t('shop.tour.schedule.pick') }}</span>
                 <span v-if="note" class="cg-dp__note">{{ note }}</span>
@@ -55,12 +56,13 @@
             <span><i class="is-free"></i> {{ $t('shop.tour.schedule.legend_free') }}</span>
             <span><i class="is-trip"></i> {{ $t('shop.tour.schedule.legend_trip') }}</span>
             <span><i class="is-off"></i> {{ $t('shop.tour.schedule.legend_off') }}</span>
+            <span v-if="schedule && schedule.capacity"><i class="is-low"></i> {{ $t('shop.tour.schedule.legend_low') }}</span>
         </div>
     </div>
 </template>
 
 <script>
-    import { start_problem, in_season, season_ranges, parse_ymd, ymd, add_days, today } from '../../../../services/shop/tourSchedule.js'
+    import { start_problem, places_left, in_season, season_ranges, parse_ymd, ymd, add_days, today } from '../../../../services/shop/tourSchedule.js'
 
     export default {
         name: 'TourDatePickerComponent',
@@ -69,6 +71,8 @@
             schedule: { type: Object, default: null },
             days: { type: [Number, String], default: 1 },
             invalid: { type: Boolean, default: false },
+            // group size → days without enough places are off (daily capacity, TourTripService)
+            persons: { type: [Number, String], default: 1 },
         },
         emits: ['update:modelValue'],
         data() {
@@ -84,6 +88,7 @@
             trip_days() { return Math.max(parseInt(this.days, 10) || 1, 1); },
             picked() { return parse_ymd(this.modelValue); },
             trip_end() { return this.picked ? add_days(this.picked, this.trip_days - 1) : null; },
+            picked_left() { return this.picked ? places_left(this.schedule, this.picked, this.trip_days) : null; },
             ranges() { return season_ranges(this.schedule, this.locale); },
             // Monday first
             weekday_heads() {
@@ -111,12 +116,14 @@
                     const cells = [];
                     for (let d = 1; d <= count; d++) {
                         const date = new Date(first.getFullYear(), first.getMonth(), d);
-                        const problem = start_problem(this.schedule, date, this.trip_days);
+                        const problem = start_problem(this.schedule, date, this.trip_days, this.persons);
+                        const left = places_left(this.schedule, date, this.trip_days);
                         const start = this.picked && ymd(date) === ymd(this.picked);
                         const in_trip = this.picked && date > this.picked && date <= this.trip_end;
                         cells.push({
-                            key: ymd(date), day: d, date, problem, start,
+                            key: ymd(date), day: d, date, problem, start, left,
                             cls: {
+                                'is-low': !problem && left !== null && left <= 3,
                                 'is-off': !!problem && !start && !in_trip,
                                 'is-out': !in_season(this.schedule, date),
                                 'is-start': start,
@@ -139,6 +146,7 @@
         watch: {
             // a new duration or schedule can make the chosen day impossible → clear it
             days() { this.revalidate(); },
+            persons() { this.revalidate(); },
             schedule() { this.revalidate(); this.jump_to_first(); },
         },
         mounted() {
@@ -159,24 +167,25 @@
                 if (this.picked) { this.view = new Date(this.picked.getFullYear(), this.picked.getMonth(), 1); return; }
                 let d = today();
                 for (let i = 0; i < 400; i++, d = add_days(d, 1)) {
-                    if (!start_problem(this.schedule, d, this.trip_days)) {
+                    if (!start_problem(this.schedule, d, this.trip_days, this.persons)) {
                         this.view = new Date(d.getFullYear(), d.getMonth(), 1);
                         return;
                     }
                 }
             },
             pick(cell) {
-                if (cell.problem) { this.note = this.reason(cell.problem); return; }
+                if (cell.problem) { this.note = this.reason(cell.problem, cell.left); return; }
                 this.note = '';
                 this.$emit('update:modelValue', ymd(cell.date));
             },
             revalidate() {
-                if (this.picked && start_problem(this.schedule, this.picked, this.trip_days)) {
+                if (this.picked && start_problem(this.schedule, this.picked, this.trip_days, this.persons)) {
                     this.note = this.$t('shop.tour.schedule.cleared');
                     this.$emit('update:modelValue', '');
                 }
             },
-            reason(problem) {
+            reason(problem, left = 0) {
+                if (problem === 'few') return this.$t('shop.tour.schedule.why_few', { n: left });
                 return this.$t('shop.tour.schedule.why_' + problem, { n: (this.schedule && this.schedule.lead_days) || 0 });
             },
             fmt(d) {
@@ -257,4 +266,9 @@
 .cg-dp__legend .is-free { background: var(--cg-accent-soft); }
 .cg-dp__legend .is-trip { background: var(--cg-accent); }
 .cg-dp__legend .is-off { background: var(--cg-chalk-2); }
+/* few places left (daily capacity) */
+.cg-dp__day.is-low { box-shadow: inset 0 -3px 0 #e0a100; }
+.cg-dp__legend .is-low { background: #fff; box-shadow: inset 0 -3px 0 #e0a100; border: 1px solid var(--cg-line); }
+.cg-dp__left { color: var(--cg-ink-2, #56646e); }
+.cg-dp__left.is-few { color: #b26a00; font-weight: 600; }
 </style>

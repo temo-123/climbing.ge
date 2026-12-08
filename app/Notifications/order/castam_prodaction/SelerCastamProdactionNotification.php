@@ -17,6 +17,7 @@ class SelerCastamProdactionNotification extends Notification implements ShouldQu
     public $messaged_user_email;
     public $product_id;
     public $option_name;
+    public $option_id;
     public $number;
     public $message;
 
@@ -38,6 +39,7 @@ class SelerCastamProdactionNotification extends Notification implements ShouldQu
         $this->messaged_user_email = $info['messaged_user_email'];
         $this->product_id = $info['product_id'];
         $this->option_name = $info['option_name'] ?? null;
+        $this->option_id = $info['option_id'] ?? null;
         $this->number = $info['number'];
         $this->message = $info['message'];
     }
@@ -71,8 +73,18 @@ class SelerCastamProdactionNotification extends Notification implements ShouldQu
             'messaged_user_email' => $this->messaged_user_email,
             'buyer_number' => $this->number,
             'buyer_message' => $this->message,
+            'product' => $this->card(),
         ])
         ->subject('📦 New order request: ' . $this->product_name);
+    }
+
+    /** the product (+ the variant the buyer picked) as a card with photo and price */
+    private function card(): ?array
+    {
+        $p = \App\Models\Shop\Product::find($this->product_id);
+        if (!$p) return null;
+        $o = $this->option_id ? \App\Models\Shop\Product_option::where('product_id', $p->id)->find($this->option_id) : null;
+        return \App\Services\MailProductService::product_card($p, $o);
     }
 
     /**

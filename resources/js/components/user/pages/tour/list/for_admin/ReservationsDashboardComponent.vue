@@ -113,6 +113,34 @@
                         </ol>
                         <p v-else class="text-muted mb-0">{{ $t('admin.tour_dashboard.no_data') }}</p>
                     </section>
+
+                    <!-- transfer seats from Tbilisi per date, next 30 days (TourTripService::transfer_seats) -->
+                    <section class="cg-rdb__panel">
+                        <h3><i class="fa fa-bus" aria-hidden="true"></i> {{ $t('admin.tour_trip_tools.transfers') }}</h3>
+                        <ul v-if="(stats.transfers || []).length" class="cg-rdb__guides">
+                            <li v-for="t in stats.transfers" :key="t.date">
+                                <strong>{{ fmt_day(t.date) }} · {{ $t('admin.tour_trip_tools.seats', { n: t.seats }) }}</strong>
+                                <small class="text-muted">{{ t.tours.join(', ') }}</small>
+                            </li>
+                        </ul>
+                        <p v-else class="text-muted mb-0">{{ $t('admin.tour_trip_tools.no_transfers') }}</p>
+                    </section>
+
+                    <!-- cancelled / no-show / expired, last 90 days -->
+                    <section v-if="stats.states" class="cg-rdb__panel">
+                        <h3><i class="fa fa-ban" aria-hidden="true"></i> {{ $t('admin.tour_trip_tools.states_title') }}</h3>
+                        <ul class="cg-rdb__guides">
+                            <li><strong>{{ stats.states.cancelled }}</strong><small class="text-muted">{{ $t('admin.tour_trip_tools.state_cancelled') }}</small></li>
+                            <li><strong>{{ stats.states.no_show }}</strong><small class="text-muted">{{ $t('admin.tour_trip_tools.state_no_show') }}</small></li>
+                            <li><strong>{{ stats.states.expired }}</strong><small class="text-muted">{{ $t('admin.tour_trip_tools.state_expired') }} · {{ $t('admin.tour_trip_tools.of_made', { n: stats.states.made }) }}</small></li>
+                        </ul>
+                        <template v-if="(stats.states.reasons || []).length">
+                            <h4 class="small fw-bold mt-2">{{ $t('admin.tour_trip_tools.top_reasons') }}</h4>
+                            <ul class="small mb-0 ps-3">
+                                <li v-for="r in stats.states.reasons" :key="r.reason">{{ r.reason }} <span class="text-muted">× {{ r.n }}</span></li>
+                            </ul>
+                        </template>
+                    </section>
                 </div>
             </div>
         </template>
@@ -194,6 +222,10 @@
         },
         mounted() { this.load(); },
         methods: {
+            fmt_day(v) {
+                const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ''));
+                return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(this.$i18n.locale === 'ka' ? 'ka-GE' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) : v;
+            },
             load() {
                 this.loading = true;
                 axios.get('/set_tour/get_reservation/' + (this.mine ? 'get_guide_reservation_stats' : 'get_reservation_stats'))

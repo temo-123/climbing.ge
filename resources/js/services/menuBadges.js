@@ -7,7 +7,7 @@
 //   account   your own account: e-mail not verified, name / location / photo missing
 //             (also the top-bar bell count, NavBadgesComponent)
 //   urgent    "needs attention" work (complaints, orders to ship, hazards, newly
-//             confirmed tour reservations) — the same numbers as the dashboard tiles
+//             confirmed tour reservations, tour gear to prepare) — the same numbers as the dashboard tiles
 //   fresh     new comments / reviews / feedback / ascents since you last opened the
 //             page (set_admin_alerts/summary); opening the page marks them seen
 //   mail      unread messages in the inbox

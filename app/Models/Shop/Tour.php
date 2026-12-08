@@ -68,6 +68,13 @@ class Tour extends Model
 		return $this->hasMany(Tour_price::class, 'tour_id', 'id')->orderBy('days')->orderBy('persons_min');
 	}
 
+	// gear list (shared catalogue, TourGearService)
+	function gears() {
+		return $this->belongsToMany(Tour_gear::class, 'tour_gear_relations', 'tour_id', 'tour_gear_id')
+			->withPivot('required', 'sort_order')->withTimestamps()
+			->orderBy('tour_gear_relations.sort_order')->orderBy('tour_gear_relations.id');
+	}
+
 	function resrtvation() {
 		return $this->hasMany(Tour_reservation::class, 'tour_id', 'id');
 	}

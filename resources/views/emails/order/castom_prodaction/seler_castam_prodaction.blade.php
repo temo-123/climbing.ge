@@ -3,6 +3,8 @@
 
 Someone is interested in a product and is waiting for your answer — the sooner the better!
 
+@include('emails.shop.partials.product_card', ['product' => $product ?? null])
+
 @component('mail::panel')
 **Product:** {{ $product_name }} (#{{ $product_id }})<br>
 @if($option_name)**Variant:** {{ $option_name }}<br>@endif

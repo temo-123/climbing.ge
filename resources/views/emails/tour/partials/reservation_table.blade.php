@@ -17,6 +17,9 @@
 @if(!empty($reservation['language']))
 <tr><td style="padding:9px 18px 0;color:#87939b;font-size:14px;">🗣 Language</td><td style="padding:9px 18px 0;color:#15212b;font-size:14px;font-weight:bold;">{{ $reservation['language'] }}</td></tr>
 @endif
+@foreach(($reservation['trip'] ?? []) as $trip_row)
+<tr><td style="padding:9px 18px 0;color:#87939b;font-size:14px;">{{ $trip_row['icon'] }} {{ $trip_row['label'] }}</td><td style="padding:9px 18px 0;color:#15212b;font-size:14px;font-weight:bold;">{{ $trip_row['value'] }}</td></tr>
+@endforeach
 @if(!empty($reservation['name']))
 <tr><td style="padding:9px 18px 0;color:#87939b;font-size:14px;">🙋 Name</td><td style="padding:9px 18px 0;color:#15212b;font-size:14px;">{{ $reservation['name'] }}</td></tr>
 @endif

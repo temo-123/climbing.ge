@@ -1,6 +1,6 @@
 # Tour reservation: email confirmation & admin notice
 
-Every tour reservation has to be confirmed by the person who made it, from a link mailed to the reservation email (like order confirmation). Until then it is a *declaration*: the guide gets nothing, and the admin table shows it yellow. The site address (`sites.email` = info@climbing.ge) gets a "New tour reservation" mail as soon as it is made, like a new order.
+Every tour reservation has to be confirmed by the person who made it, from a link mailed to the reservation email (like order confirmation). Until then it is a *declaration*: the guide gets nothing, and the tables show it red. The site address (`sites.email` = info@climbing.ge) gets a "New tour reservation" mail as soon as it is made, like a new order.
 
 **Code:** `app/Services/TourReservationService.php` (the whole flow), `Api/Shop/UserTourReservationController.php` (public), `Api/User/Admin/Shop/TourReservationController.php` (admin), shop page `components/shop/pages/pages/verivficatione_pages/TourReservationVerificationePage.vue`, form `components/shop/items/reservation_forms/TourMessageFormComponent.vue`, admin `user/pages/tour/list/for_admin/AllToursReservationsPage.vue` + `modal/TourReservationDetailsModal.vue`.
 
@@ -23,7 +23,8 @@ reserver opens  shop /confirm_reservation/{id}/{token}
 - **Admin-created** (calendar modal, `set_tour/set_reservation/create_reservation`): verified at once, `verify_method = 'admin'`, no confirmation mail; the admin notice is still sent.
 - **Admin "Verify" button** (details modal): `verify_method = 'admin'`, sends the guide + reserver mails.
 - **"Resend confirmation email"** (details modal, only while not confirmed): `set_tour/set_reservation/resend_verification/{id}`.
-- Confirming twice does nothing the second time (`already_verified`), so no mails are sent twice.
+- Confirming twice does nothing the second time (`already_verified`), so no mails are sent twice. `verify()` sets the flag with **one atomic UPDATE** (`WHERE verificate != 1`), so two clicks at the same moment (double click, two tabs) can't both send the mails.
+- The form also asks climbing experience, gear and transfer (required). They show in every mail's trip card, on the confirmation page and in the details modals — [tour_gear.md](tour_gear.md).
 
 ## Link token
 
@@ -101,8 +102,8 @@ Laid out as **"Calculate the price and reserve your tour"**: step 1 calculator (
 
 ## Admin table
 
-- Column **Confirmed at** (`12 Nov 2026, 14:05 · by email`).
-- Row colors via the table's [`row_marks`](../../FRONTEND/USER_PANEL_TABLE.md#row-marks-row-colors): **yellow** = not confirmed, **grey** = check-in date passed, with a legend.
+- Column **Confirmation** (`confirm_label`, `services/shop/tourTrip.js`): "✓ Confirmed · 12 Nov, 14:05 · by email" or "⏳ Waiting for the guest · mail sent 12 Nov, 10:00 · 2 times". The same column is in the guide tables (Guide page, My tours reservations, tour details modal).
+- Row colors via the table's [`row_marks`](../../FRONTEND/USER_PANEL_TABLE.md#row-marks-row-colors): **red** = not confirmed, **blue** = with another guide, **yellow** = confirmed, **green** = finished but fee unpaid, plain = finished, with a legend ([tour_guides.md › Reservation row colours](tour_guides.md#reservation-row-colours)).
 - The "Declarations" tab = not confirmed ones (`get_declarations`).
 
 ## Admin details modal
@@ -132,3 +133,16 @@ Design-system tokens only (the old purple / pink gradients, Bootstrap 4 `badge-*
 ## i18n
 
 `shop.tour.message.*` (form: placeholders, `err_*`, `sent_*`, `verify_notice`, `all_required`…), `shop.tour.verification.*` (page), `admin.tour.verified_at_col, verified_colon_label, verified_yes, waiting_email_confirm, verify_method_email, verify_method_admin, row_unverified, row_past, resend_confirm_btn, resend_confirm_success, resend_confirm_failed`, `admin.tour.rd_*` (details modal) — en + ka.
+
+## Checking that the mails work
+
+Last full check 2026-12-07 (`TourGearAndTripDetailsTest::test_every_reservation_mail_renders_with_a_working_confirm_link_and_trip_details`). It renders every mail for real (subject + Markdown), because a broken template in a queued mail only fails inside the worker. It checks:
+- the confirm button holds `confirm_url()` on `shop_url` with a token that `token_valid()` accepts
+- the guest's confirm mail has no phone
+- the office notice, the guest and guide "confirmed" mails, and the guide-switch mail all render with the trip rows
+- resend counts up while waiting and sends nothing after confirmation
+- two racing confirmations send the mails once
+
+All the mails are queued on the `emails` queue. Production's worker runs `--queue=emails,default` ([QUEUE_WORKER.md](../../QUEUE_WORKER.md)). Use the admin Mail page's **Supervisor test** to check a server.
+
+Running the tests as a non-web user: `storage/framework/views` belongs to `www-data`, so a changed Blade template can't be recompiled there ("Permission denied"). Run them with `VIEW_COMPILED_PATH=<some writable dir> php artisan test …`. The web server and the worker (www-data) recompile changed templates themselves.

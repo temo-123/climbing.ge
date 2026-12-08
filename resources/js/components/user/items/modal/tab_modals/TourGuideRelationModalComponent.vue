@@ -110,7 +110,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="r in reservations" :key="r.id">
+                            <tr v-for="r in reservations" :key="r.id" :class="row_class(r)">
                                 <td>{{ r.id }}</td>
                                 <td class="text-nowrap">{{ r.check_in ? String(r.check_in).slice(0, 10) : '—' }}</td>
                                 <td>{{ r.name }}</td>
@@ -147,7 +147,7 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="r in settle" :key="r.id">
+                            <tr v-for="r in settle" :key="r.id" :class="row_class(r)">
                                 <td>{{ r.id }}</td>
                                 <td class="text-nowrap">{{ r.check_in ? String(r.check_in).slice(0, 10) : '—' }}</td>
                                 <td>{{ r.name }}</td>
@@ -175,6 +175,7 @@
 <script>
 import { profile_img } from '../../../../../services/image/profileImage.js'
 import { money } from '../../../../../services/shop/tourPrice.js'
+import { reservation_row_class } from '../../../../../services/shop/tourTrip.js'
 
 export default {
     name: 'TourGuideRelationModalComponent',
@@ -212,6 +213,8 @@ export default {
         main_open() { return this.main ? this.main.open_reservations : 0; },
     },
     methods: {
+        // same row colours as the reservation tables (red / blue / yellow / green / plain)
+        row_class(r) { return reservation_row_class(r, { admin: true }); },
         profile_img,
         show_modal(tour_id, tour_title = '') {
             Object.assign(this, { tour_id, tour_title, error_msg: '', done_msg: '', selected_user_id: '', search: '', handover: { user_id: '', move: true, notify: true } });

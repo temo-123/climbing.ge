@@ -126,7 +126,7 @@ class SeoService
 
         // private links from emails (reservation / comment confirmation, unfollow, order review) carry
         // tokens — never index them
-        if (in_array($type, ['confirm_reservation', 'confirm_comment_email', 'unfollow', 'order_review'], true)) {
+        if (in_array($type, ['confirm_reservation', 'confirm_comment_email', 'unfollow', 'order_review', 'my_reservation', 'tour_review'], true)) {
             $seo = $this->shopDefaults($locale);
             $seo['robots'] = 'noindex, nofollow';
             return $seo;
@@ -666,6 +666,19 @@ class SeoService
 
         if ($content?->duration) {
             $schema['itinerary'] = ['@type' => 'ItemList', 'name' => $content->duration];
+        }
+
+        // guest reviews (TourTripService) — Trip has no aggregateRating in schema.org, so
+        // the node is typed TouristTrip + Product when there is a rating to show
+        if ($rating = \App\Services\TourTripService::rating_summary($tour->id)) {
+            $schema['@type'] = ['TouristTrip', 'Product'];
+            $schema['aggregateRating'] = [
+                '@type' => 'AggregateRating',
+                'ratingValue' => $rating['average'],
+                'reviewCount' => $rating['count'],
+                'bestRating' => 5,
+                'worstRating' => 1,
+            ];
         }
 
         // min_price is free text typed by admins ("100$", "200 $", "900"), so

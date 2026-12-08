@@ -122,6 +122,8 @@ final class NextSessionPlanner
         return [
             'id'                => (string) $row['slug'],
             'type'              => $type,
+            // warmup | cooldown | both = only a warm-up / cool-down: allowed() keeps it out of sessions
+            'role'              => (string) ($row['role'] ?? 'workout'),
             'intensity'         => max(1, min(5, (int) $intensity)),
             'stress_areas'      => $stress,
             'min_rest_hours'    => isset($row['min_rest_hours']) && $row['min_rest_hours'] !== '' ? (int) $row['min_rest_hours'] : null,
@@ -679,6 +681,8 @@ final class NextSessionPlanner
     public static function allowed(array $t, array $state, array $excludedAreas): bool
     {
         if (!self::opens($t, $state['entitled'] ?? [])) return false;
+        // a warm-up / cool-down is part of a session, never the session (docs/FUNCTIONS_DOCS/training/warmup_cooldown.md)
+        if (\App\Models\Training\Training::is_extra_role($t['role'] ?? 'workout')) return false;
 
         $profile = $state['profile'] ?? [];
         $exp = $profile['experience_years'] ?? null;
@@ -821,7 +825,7 @@ final class NextSessionPlanner
             if ($end && $d->gte($end)) return null;
             foreach ($byDay[$d->dayOfWeekIso - 1] ?? [] as $id) {
                 $t = $trainings[$id] ?? null;
-                if ($t && self::opens($t, $entitled)) return [$d, $t];
+                if ($t && self::opens($t, $entitled) && !\App\Models\Training\Training::is_extra_role($t['role'] ?? 'workout')) return [$d, $t];
             }
         }
         return null;

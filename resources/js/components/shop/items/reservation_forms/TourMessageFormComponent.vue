@@ -125,6 +125,7 @@
                                         v-model="form_data.check_in"
                                         :schedule="prices.schedule"
                                         :days="form_data.days || 1"
+                                        :persons="persons_num || 1"
                                         :invalid="!!errors.check_in"
                                     />
                                     <div v-if="errors.check_in" class="invalid-feedback d-block">{{ errors.check_in }}</div>
@@ -192,9 +193,114 @@
                             </table>
                         </div>
 
-                        <!-- step 2: contact (guests type it, logged-in users see their profile) + message -->
+                        <!-- step 2: trip details the guide needs (experience, gear, transfer) —
+                             docs/FUNCTIONS_DOCS/shop/tour_gear.md -->
                         <div class="cg-res-step cg-res-step--next">
-                            <span class="cg-res-step__num">2</span>
+                            <span class="cg-res-step__num" :class="{ 'is-done': step2_done }">
+                                <i v-if="step2_done" class="fa fa-check" aria-hidden="true"></i><template v-else>2</template>
+                            </span>
+                            <div>
+                                <h3>{{ $t('shop.tour.trip.step') }}</h3>
+                                <p>{{ $t('shop.tour.trip.step_text') }}</p>
+                            </div>
+                        </div>
+                        <div class="cg-trip">
+                            <!-- experience: first time unless the guest says otherwise -->
+                            <div class="cg-calc__field">
+                                <span class="form-label" id="res_exp_label">{{ $t('shop.tour.trip.experience') }}</span>
+                                <div class="cg-calc__chips" role="radiogroup" aria-labelledby="res_exp_label">
+                                    <button
+                                        v-for="o in experience_options"
+                                        :key="o"
+                                        type="button"
+                                        role="radio"
+                                        class="cg-calc__chip"
+                                        :class="{ 'is-active': form_data.climbing_experience === o }"
+                                        :aria-checked="form_data.climbing_experience === o ? 'true' : 'false'"
+                                        @click="form_data.climbing_experience = o"
+                                    >{{ $t('shop.tour.trip.exp_' + o) }}</button>
+                                </div>
+                                <div v-if="errors.climbing_experience" class="invalid-feedback d-block">{{ errors.climbing_experience }}</div>
+                            </div>
+
+                            <!-- gear (required): every item of the tour's list answered "I have it" /
+                                 "I need it"; a tour without a list asks own / rent -->
+                            <div class="cg-calc__field">
+                                <span class="form-label" id="res_gear_label">{{ $t('shop.tour.trip.gear') }} <span class="cg-req">*</span></span>
+                                <template v-if="gear_list.length">
+                                    <div class="cg-trip__gear" :class="{ 'is-invalid': errors.gear }">
+                                        <div class="cg-trip__gear-head">
+                                            <span class="cg-trip__gear-title"><i class="fa fa-list-ul" aria-hidden="true"></i> {{ $t('shop.tour.trip.gear_list') }}</span>
+                                            <span class="cg-trip__all">
+                                                <button type="button" class="btn btn-link btn-sm" @click="answer_all('have')">{{ $t('shop.tour.trip.have_all') }}</button>
+                                                <button type="button" class="btn btn-link btn-sm" @click="answer_all('need')">{{ $t('shop.tour.trip.need_all') }}</button>
+                                            </span>
+                                        </div>
+                                        <div v-for="g in gear_list" :key="g.id" class="cg-trip__row" :class="{ 'is-missing': errors.gear && !form_data.gear[g.id] }">
+                                            <div class="cg-trip__row-name">
+                                                <span class="cg-trip__gear-name">{{ gear_name(g) }}</span>
+                                                <span v-if="!g.required" class="cg-trip__tag">{{ $t('shop.tour.trip.recommended') }}</span>
+                                                <span v-if="!g.rentable" class="cg-trip__tag is-own">{{ $t('shop.tour.trip.not_for_rent') }}</span>
+                                                <small v-if="gear_desc(g)" class="d-block">{{ gear_desc(g) }}</small>
+                                            </div>
+                                            <div class="cg-trip__yn" role="radiogroup" :aria-label="gear_name(g)">
+                                                <button type="button" role="radio" :class="{ 'is-have': form_data.gear[g.id] === 'have' }" :aria-checked="form_data.gear[g.id] === 'have' ? 'true' : 'false'" @click="answer(g.id, 'have')">
+                                                    <i class="fa fa-check" aria-hidden="true"></i> {{ $t('shop.tour.trip.have') }}
+                                                </button>
+                                                <button type="button" role="radio" :class="{ 'is-need': form_data.gear[g.id] === 'need' }" :aria-checked="form_data.gear[g.id] === 'need' ? 'true' : 'false'" @click="answer(g.id, 'need')">
+                                                    <i class="fa fa-times" aria-hidden="true"></i> {{ g.rentable ? $t('shop.tour.trip.need_rent') : $t('shop.tour.trip.dont_have') }}
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="form-text">{{ $t('shop.tour.trip.answered', { n: answered_count, total: gear_list.length }) }}</div>
+                                    <div v-if="errors.gear" class="invalid-feedback d-block">{{ errors.gear }}</div>
+                                </template>
+                                <template v-else>
+                                    <div class="cg-calc__chips" role="radiogroup" aria-labelledby="res_gear_label" :class="{ 'is-invalid': errors.gear_choice }">
+                                        <button
+                                            v-for="o in ['own', 'rent']"
+                                            :key="o"
+                                            type="button"
+                                            role="radio"
+                                            class="cg-calc__chip"
+                                            :class="{ 'is-active': form_data.gear_choice === o }"
+                                            :aria-checked="form_data.gear_choice === o ? 'true' : 'false'"
+                                            @click="form_data.gear_choice = o"
+                                        >{{ $t('shop.tour.trip.gear_' + o) }}</button>
+                                    </div>
+                                    <div v-if="errors.gear_choice" class="invalid-feedback d-block">{{ errors.gear_choice }}</div>
+                                </template>
+                            </div>
+
+                            <!-- transfer (required) -->
+                            <div class="cg-calc__field">
+                                <span class="form-label" id="res_transfer_label">{{ $t('shop.tour.trip.transfer') }} <span class="cg-req">*</span></span>
+                                <div class="cg-trip__options" role="radiogroup" aria-labelledby="res_transfer_label" :class="{ 'is-invalid': errors.transfer }">
+                                    <button
+                                        v-for="o in transfer_options"
+                                        :key="o.code"
+                                        type="button"
+                                        role="radio"
+                                        class="cg-trip__option"
+                                        :class="{ 'is-active': form_data.transfer === o.code }"
+                                        :aria-checked="form_data.transfer === o.code ? 'true' : 'false'"
+                                        @click="form_data.transfer = o.code"
+                                    >
+                                        <i class="fa" :class="o.icon" aria-hidden="true"></i>
+                                        <span>
+                                            <strong>{{ $t('shop.tour.trip.transfer_' + o.code) }}</strong>
+                                            <small>{{ o.code === 'tbilisi' ? $t('shop.tour.trip.transfer_tbilisi_text', { persons: persons_text(persons_num || 1) }) : $t('shop.tour.trip.transfer_self_text') }}</small>
+                                        </span>
+                                    </button>
+                                </div>
+                                <div v-if="errors.transfer" class="invalid-feedback d-block">{{ errors.transfer }}</div>
+                            </div>
+                        </div>
+
+                        <!-- step 3: contact (guests type it, logged-in users see their profile) + message -->
+                        <div class="cg-res-step cg-res-step--next">
+                            <span class="cg-res-step__num">3</span>
                             <div>
                                 <h3>{{ $t('shop.tour.reserve.step2') }}</h3>
                                 <p>{{ is_user ? $t('shop.tour.reserve.step2_user') : $t('shop.tour.reserve.step2_text') }}</p>
@@ -236,6 +342,28 @@
                                 <div v-if="errors.city" class="invalid-feedback">{{ errors.city }}</div>
                             </div>
                         </div>
+
+                        <!-- safety: who to call + health / allergies / diet (optional, the guide sees it on the trip sheet) -->
+                        <details class="cg-res-safety mt-3" :open="!!(form_data.emergency_name || form_data.emergency_phone || form_data.health_notes)">
+                            <summary><i class="fa fa-heartbeat me-1" aria-hidden="true"></i>{{ $t('shop.tour.safety.title') }} <small class="text-muted">({{ $t('shop.tour.safety.optional') }})</small></summary>
+                            <div class="row g-3 mt-1">
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="res_em_name">{{ $t('shop.tour.safety.emergency_name') }}</label>
+                                    <input v-model="form_data.emergency_name" id="res_em_name" type="text" maxlength="120" class="form-control" :class="{ 'is-invalid': errors.emergency_name }">
+                                    <div v-if="errors.emergency_name" class="invalid-feedback">{{ errors.emergency_name }}</div>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="res_em_phone">{{ $t('shop.tour.safety.emergency_phone') }}</label>
+                                    <input v-model="form_data.emergency_phone" id="res_em_phone" type="tel" maxlength="50" class="form-control" :class="{ 'is-invalid': errors.emergency_phone }">
+                                    <div v-if="errors.emergency_phone" class="invalid-feedback">{{ errors.emergency_phone }}</div>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label" for="res_health">{{ $t('shop.tour.safety.health') }}</label>
+                                    <textarea v-model="form_data.health_notes" id="res_health" rows="2" maxlength="1000" :placeholder="$t('shop.tour.safety.health_ph')" class="form-control" :class="{ 'is-invalid': errors.health_notes }"></textarea>
+                                    <div v-if="errors.health_notes" class="invalid-feedback">{{ errors.health_notes }}</div>
+                                </div>
+                            </div>
+                        </details>
 
                         <div class="mt-3">
                             <label class="form-label" for="res_text">{{ $t('shop.tour.message.message') }} <span class="cg-req">*</span></label>
@@ -279,10 +407,17 @@
 <script>
     import { get_auth_user } from '../../../../services/authUser.js'
     import { quote_price, money, persons_range } from '../../../../services/shop/tourPrice.js'
-    import { start_problem, parse_ymd } from '../../../../services/shop/tourSchedule.js'
+    import { start_problem, places_left, parse_ymd } from '../../../../services/shop/tourSchedule.js'
     import TourDatePicker from './TourDatePickerComponent.vue'
 
-    const EMPTY = () => ({ name: '', email: '', phone: '', country: '', city: '', check_in: '', persons: 1, days: '', tour_language: '', text: '' });
+    // climbing_experience starts at "first time"; transfer must be chosen (TourReservationRequest)
+    const EMPTY = () => ({ name: '', email: '', phone: '', country: '', city: '', check_in: '', persons: 1, days: '', tour_language: '', climbing_experience: 'first_time', gear: {}, gear_choice: '', transfer: '', text: '', emergency_name: '', emergency_phone: '', health_notes: '' });
+
+    const EXPERIENCE = ['first_time', 'some', 'experienced'];
+    const TRANSFERS = [
+        { code: 'tbilisi', icon: 'fa-bus' },
+        { code: 'self', icon: 'fa-map-marker' },
+    ];
 
     // tour languages (TourReservationService::LANGUAGES) — native names
     const LANGUAGES = [
@@ -306,8 +441,10 @@
                 sent_email: '',
                 sent_price: null,
                 // price calculator (get_tour/get_tour_prices)
-                prices: { currency: 'EUR', durations: [], rules: [], schedule: null },
+                prices: { currency: 'EUR', durations: [], rules: [], schedule: null, gear: [] },
                 languages: LANGUAGES,
+                experience_options: EXPERIENCE,
+                transfer_options: TRANSFERS,
                 show_matrix: false,
             }
         },
@@ -336,6 +473,10 @@
                 return this.prices.rules.length && r.max < 100 ? r.max : null;
             },
             max_persons() { return this.tour_max || 100; },
+            gear_list() { return this.prices.gear || []; },
+            answered_count() { return this.gear_list.filter(g => this.form_data.gear[g.id]).length; },
+            gear_done() { return this.gear_list.length ? this.answered_count === this.gear_list.length : !!this.form_data.gear_choice; },
+            step2_done() { return !!this.form_data.transfer && this.gear_done; },
             step1_done() { return !!(parseInt(this.form_data.days, 10) && this.form_data.tour_language && this.persons_num && this.form_data.check_in); },
             current_quote() { return this.quote(this.form_data.days, this.persons_num); },
             // cheapest per-person price (shown before a duration is chosen)
@@ -357,6 +498,9 @@
             // a fixed field clears its error right away
             'form_data.tour_language'(v) { if (v && this.errors.tour_language) { const e = { ...this.errors }; delete e.tour_language; this.errors = e; } },
             'form_data.days'(v) { if (v && this.errors.days) { const e = { ...this.errors }; delete e.days; this.errors = e; } },
+            'form_data.transfer'(v) { if (v && this.errors.transfer) { const e = { ...this.errors }; delete e.transfer; this.errors = e; } },
+            'form_data.gear_choice'(v) { if (v && this.errors.gear_choice) { const e = { ...this.errors }; delete e.gear_choice; this.errors = e; } },
+            gear_done(v) { if (v && this.errors.gear) { const e = { ...this.errors }; delete e.gear; this.errors = e; } },
             'form_data.check_in'(v) { if (v && this.errors.check_in) { const e = { ...this.errors }; delete e.check_in; this.errors = e; } },
             // a group bigger than the tour takes → bring it down to the maximum
             max_persons(max) {
@@ -386,11 +530,17 @@
                 axios.get('/get_tour/get_tour_prices/' + this.tour_id_prop)
                     .then(r => {
                         const d = r.data || {};
-                        this.prices = { currency: d.currency || 'EUR', durations: d.durations || [], rules: d.rules || [], schedule: d.schedule || null };
+                        this.prices = { currency: d.currency || 'EUR', durations: d.durations || [], rules: d.rules || [], schedule: d.schedule || null, gear: d.gear || [] };
                     })
                     .catch(() => {});
             },
             quote(days, persons) { return quote_price(this.prices.rules, days, persons); },
+            gear_name(g) { return (this.$i18n.locale === 'ka' && g.ka_name) || g.us_name; },
+            answer(id, v) { this.form_data.gear = { ...this.form_data.gear, [id]: v }; },
+            // only the answers for items on this tour's list
+            gear_payload() { const out = {}; this.gear_list.forEach(g => { if (this.form_data.gear[g.id]) out[g.id] = this.form_data.gear[g.id]; }); return out; },
+            answer_all(v) { const out = {}; this.gear_list.forEach(g => { out[g.id] = v; }); this.form_data.gear = out; },
+            gear_desc(g) { return (this.$i18n.locale === 'ka' && g.ka_description) || g.us_description || ''; },
             money_in(v, currency) { return money(v, currency || this.prices.currency); },
             money(v) { return money(v, this.prices.currency); },
             days_text(n) { return this.$t(Number(n) === 1 ? 'shop.tour.calc.one_day' : 'shop.tour.calc.n_days', { n }); },
@@ -419,8 +569,10 @@
                 if (!['ka', 'en'].includes(f.tour_language)) e.tour_language = t('language');
                 if (!f.check_in) e.check_in = t('check_in');
                 else {
-                    const problem = start_problem(this.prices.schedule, parse_ymd(f.check_in), f.days || 1);
-                    if (problem) e.check_in = this.$t('shop.tour.schedule.why_' + problem, { n: (this.prices.schedule && this.prices.schedule.lead_days) || 0 });
+                    const day = parse_ymd(f.check_in);
+                    const problem = start_problem(this.prices.schedule, day, f.days || 1, parseInt(f.persons, 10) || 1);
+                    if (problem === 'few') e.check_in = this.$t('shop.tour.schedule.why_few', { n: places_left(this.prices.schedule, day, f.days || 1) });
+                    else if (problem) e.check_in = this.$t('shop.tour.schedule.why_' + problem, { n: (this.prices.schedule && this.prices.schedule.lead_days) || 0 });
                 }
                 const persons = parseInt(f.persons, 10);
                 if (!persons || persons < 1 || String(persons) !== String(f.persons).trim()) e.persons = t('persons');
@@ -432,6 +584,8 @@
                     if (String(f.country).trim().length < 2) e.country = t('country');
                     if (String(f.city).trim().length < 2) e.city = t('city');
                 }
+                if (!['tbilisi', 'self'].includes(f.transfer)) e.transfer = t('transfer');
+                if (this.gear_list.length ? !this.gear_done : !['own', 'rent'].includes(f.gear_choice)) e[this.gear_list.length ? 'gear' : 'gear_choice'] = t('gear');
                 if (String(f.text).trim().length < 5) e.text = t('text');
                 this.errors = e;
                 return Object.keys(e).length === 0;
@@ -454,7 +608,8 @@
 
                 axios
                 .post('/set_user_reservation/create_reservation/' + this.tour_id_prop, {
-                    form_data: this.form_data,
+                    // lang: the guest's site language → trip reminder / review mails (TourTripService)
+                    form_data: { ...this.form_data, gear: this.gear_payload(), lang: this.$i18n.locale === 'ka' ? 'ka' : 'us' },
                     recaptcha_token: recaptcha_token === 'no-captcha' ? null : recaptcha_token,
                 })
                 .then(response => {
@@ -472,7 +627,7 @@
                     if (error.response && error.response.status === 422 && data.errors) {
                         // "form_data.email" → errors.email
                         const e = {};
-                        Object.keys(data.errors).forEach(key => { e[key.replace('form_data.', '')] = data.errors[key][0]; });
+                        Object.keys(data.errors).forEach(key => { e[key.replace('form_data.', '').replace(/\.\d+$/, '')] = data.errors[key][0]; });
                         this.errors = e;
                         this.focus_first_error();
                     } else if (error.response && error.response.status === 422 && String(data.message || '').toLowerCase().includes('recaptcha')) {
@@ -527,6 +682,35 @@
 .cg-res-form__hint { margin-bottom: 1rem; font-size: .85rem; color: var(--cg-muted); }
 
 .cg-res-title p { max-width: 560px; margin: .35rem auto 0; color: var(--cg-stone); }
+.cg-trip { display: grid; gap: 1.1rem; margin-top: 1rem; }
+.cg-trip__gear { margin-bottom: .6rem; padding: .75rem .9rem; border: 1px solid var(--cg-line); border-radius: var(--cg-r); background: var(--cg-chalk); }
+.cg-trip__gear-title { display: block; margin-bottom: .35rem; font-size: .8rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--cg-stone); }
+.cg-trip__gear small { color: var(--cg-stone); }
+.cg-trip__gear-name { font-weight: 600; }
+.cg-trip__tag { margin-left: .35rem; padding: 0 .45rem; border-radius: 999px; background: var(--cg-accent-soft); color: var(--cg-accent-dark); font-size: .72rem; font-weight: 700; }
+.cg-trip__tag.is-own { background: #fff3cd; color: #8a6100; }
+.cg-trip__gear.is-invalid { border-color: #d64545; }
+.cg-trip__gear-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem; }
+.cg-trip__all .btn { padding: 0 .4rem; font-size: .82rem; }
+.cg-trip__row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .75rem; padding: .45rem 0; border-top: 1px solid var(--cg-line); }
+.cg-trip__row.is-missing .cg-trip__yn { box-shadow: 0 0 0 2px #f1b0b0; }
+.cg-trip__row-name { flex: 1 1 180px; min-width: 0; }
+.cg-trip__yn { display: inline-flex; border: 1px solid var(--cg-line); border-radius: 999px; overflow: hidden; background: var(--cg-surface, #fff); }
+.cg-trip__yn button { padding: .3rem .8rem; border: 0; background: transparent; font-size: .85rem; color: var(--cg-stone); white-space: nowrap; }
+.cg-trip__yn button + button { border-left: 1px solid var(--cg-line); }
+.cg-trip__yn button.is-have { background: #2e9d57; color: #fff; }
+.cg-trip__yn button.is-need { background: #e0a100; color: #fff; }
+.cg-trip__yn button:focus-visible { outline: 2px solid var(--cg-accent); outline-offset: -2px; }
+.cg-trip__options { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .6rem; }
+.cg-trip__options.is-invalid .cg-trip__option { border-color: #d64545; }
+.cg-trip__option { display: flex; align-items: flex-start; gap: .7rem; padding: .8rem 1rem; border: 2px solid var(--cg-line); border-radius: var(--cg-r); background: var(--cg-surface, #fff); text-align: left; cursor: pointer; }
+.cg-trip__option > .fa { margin-top: .15rem; font-size: 1.25rem; color: var(--cg-accent-dark); }
+.cg-trip__option span { display: flex; flex-direction: column; }
+.cg-trip__option strong { color: var(--cg-ink); }
+.cg-trip__option small { color: var(--cg-stone); }
+.cg-trip__option:hover { border-color: var(--cg-accent); }
+.cg-trip__option.is-active { border-color: var(--cg-accent); background: var(--cg-accent-soft); }
+.cg-trip__option:focus-visible { outline: 2px solid var(--cg-accent); outline-offset: 2px; }
 .cg-res-step {
     display: flex;
     align-items: flex-start;
@@ -706,4 +890,6 @@
     .cg-res-form { padding: 1rem; }
     .cg-res-form__foot .btn { width: 100%; }
 }
+.cg-res-safety { border: 1px solid var(--cg-line); border-radius: var(--cg-r-md, .5rem); padding: .65rem .9rem; }
+.cg-res-safety summary { cursor: pointer; font-weight: 600; }
 </style>

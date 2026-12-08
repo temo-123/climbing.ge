@@ -61,29 +61,28 @@ class OrderConfirm extends Notification implements ShouldQueue
 
         // dd(config('app.user_page_url').'/confir_ordr/order_id/for_user/user_id');
         // $url = 'test';
+        $order = \App\Models\Shop\Order::find($this->order_id);
+        $loc = \App\Services\MailProductService::buyer_locale($notifiable, $order);
+        $ka = $loc === 'ka';
+
         return (new MailMessage)
-            // ->markdown('emails.order.order_confirm', 
-            //     [
-            //         'name'=>$this->name,
-            //         'surname'=>$this->surname,
-    
-            //         'adres'=>$this->adres,
-            //         'products'=>$this->products,
-            //         'payment'=>$this->payment,
-            //         'shiping'=>$this->shiping
-            //     ]
-            // )
-            // ->subject('Order confirm')
-            // ->line('Your payment details are wrong')
-            // ->action('Pay', url('/'))
-            // ->line('Best regards!')
-            ->markdown('emails.order.order_confirm', 
-                [
-                    'action_url'=>config('app.app_ssh').config('app.user_page_url').'/order/confirm_order/'. strval($this->order_id) .'/user/' . strval($this->user_id) . '/token/' . $this->token,
-                ]
-            )
-            // ->action('url', url(config('app.user_page_url').'/confir_ordr/order_id/for_user/user_id'))
-        ;
+            ->subject($ka ? 'მადლობა შეკვეთისთვის! დაადასტურე შეკვეთა #' . $this->order_id . ' 🛒' : 'Thanks for your order! Please confirm order #' . $this->order_id . ' 🛒')
+            ->markdown('emails.order.order_confirm', [
+                'action_url' => config('app.app_ssh').config('app.user_page_url').'/order/confirm_order/'. strval($this->order_id) .'/user/' . strval($this->user_id) . '/token/' . $this->token,
+                // the ordered products: photo, name, variant, qty × price, totals
+                'lines' => \App\Services\MailProductService::order_lines($order, $loc),
+                'order_id' => $this->order_id,
+                'l' => [
+                    'title'   => $ka ? 'მადლობა შეკვეთისთვის! 🛒' : 'Thanks for your order! 🛒',
+                    'got_it'  => $ka ? 'შეკვეთა მივიღეთ და მალე დავიწყებთ შენი აღჭურვილობის მომზადებას.' : "We've got it and we're excited to get your gear ready.",
+                    'step'    => $ka ? 'დარჩა **ერთი პატარა ნაბიჯი**: დაადასტურე შეკვეთა, რომ ვიცოდეთ, ყველაფერი სწორადაა.' : "There's just **one quick step**: please confirm your order, so we know everything is right.",
+                    'button'  => $ka ? 'შეკვეთის დადასტურება' : 'Confirm my order',
+                    'after'   => $ka ? 'დადასტურებისთანავე დავიწყებთ შეფუთვას. შეკვეთას ნებისმიერ დროს ნახავ შენს ანგარიშში.' : "As soon as you confirm, we'll start packing. You can follow the order any time in your account.",
+                    'not_you' => $ka ? 'ეს შეკვეთა შენ არ გაგიკეთებია? უბრალოდ ყურადღება არ მიაქციო ამ წერილს.' : "Didn't place this order? Just ignore this email.",
+                    'bye'     => $ka ? 'კარგ ცოცვას გისურვებ! 🧗' : 'Happy climbing! 🧗',
+                    'team'    => $ka ? config('app.name') . '-ს გუნდი' : 'The ' . config('app.name') . ' team',
+                ],
+            ]);
     }
 
     /**

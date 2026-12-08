@@ -60,6 +60,8 @@ class TourScheduleService
             'start_weekdays' => self::weekdays($tour),
             'lead_days' => (int) $tour->booking_lead_days,
             'max_persons' => $tour->max_persons ? (int) $tour->max_persons : null,
+            // daily capacity: {daily, booked: {date: persons}} → "N places left", full days off (TourTripService)
+            'capacity' => TourTripService::capacity_info($tour),
         ];
     }
 
@@ -94,6 +96,12 @@ class TourScheduleService
             'start_weekdays' => self::weekdays($tour),
             'lead_days' => (int) $tour->booking_lead_days,
             'max_persons' => $tour->max_persons ? (int) $tour->max_persons : null,
+            // trip tools (TourTripService): places per day over all groups + where / when to meet
+            'daily_capacity' => $tour->daily_capacity ? (int) $tour->daily_capacity : null,
+            'meeting_point' => $tour->meeting_point,
+            'meeting_point_ka' => $tour->meeting_point_ka,
+            'meeting_time' => $tour->meeting_time ? substr((string) $tour->meeting_time, 0, 5) : null,
+            'meeting_map_url' => $tour->meeting_map_url,
             'price_durations' => TourPriceService::rules($tour->id)->pluck('days')->unique()->sort()->values(),
         ];
     }
@@ -225,6 +233,14 @@ class TourScheduleService
             $tour->booking_lead_days = max(0, min(365, (int) ($data['lead_days'] ?? 0)));
             $max_persons = isset($data['max_persons']) && $data['max_persons'] !== '' && $data['max_persons'] !== null ? (int) $data['max_persons'] : null;
             $tour->max_persons = $max_persons && $max_persons > 0 ? min($max_persons, 100) : null;
+            if (array_key_exists('daily_capacity', $data)) {
+                $cap = $data['daily_capacity'] !== '' && $data['daily_capacity'] !== null ? (int) $data['daily_capacity'] : null;
+                $tour->daily_capacity = $cap && $cap > 0 ? min($cap, 1000) : null;
+            }
+            foreach (['meeting_point', 'meeting_point_ka', 'meeting_map_url'] as $k) {
+                if (array_key_exists($k, $data)) $tour->{$k} = trim((string) $data[$k]) ?: null;
+            }
+            if (array_key_exists('meeting_time', $data)) $tour->meeting_time = $data['meeting_time'] ?: null;
             $tour->save();
 
             Tour_season::where('tour_id', $tour->id)->delete();

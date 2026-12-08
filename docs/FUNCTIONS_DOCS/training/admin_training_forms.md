@@ -29,15 +29,41 @@ Shared by Add and Edit. Edits `form.steps` in place; a step is `{ phase, label (
 - **Generate steps from formula:** effort → rest → … → effort per set (rest only *between* reps), one recover between sets; never a rest before/after a recover. Labels: `generated_work_label` ("Set {set} • {phase} {rep}").
 - **Shop-product mode** requires an image on every step; on save, the form switches to the Steps tab and lists the step numbers that are missing one.
 
+## Plan steps — `items/TrainingPlanForm.vue`
+Plan add and edit share one form: the pages (`TrainingPlanAddComponent` / `TrainingPlanEditComponent`) only load, save and show errors. The form is five numbered steps in a stepper. Each tile shows its number, title and a short state ("3 days · 5 workouts", "optional", "2 notes"): green ✓ = done, yellow ! = something to fix. Every step has a one-line help under its title and **Back / Next: <step>** buttons at the bottom. Steps can be opened in any order, and **Save** (toolbar, or the last step) works from anywhere.
+
+1. **Basics:**
+   - name (with an example placeholder);
+   - emoji, typed or chosen from quick picks;
+   - level as four cards with a short "who is it for" each;
+   - tagline (one line under the name in the app's list);
+   - description and coach note (with placeholders);
+   - published and paid categories.
+2. **Week:** `TrainingPlanWeekEditor` (below).
+3. **Warm-up & cool-down** (optional): `TrainingPlanWarmupEditor`, see [warmup_cooldown.md](warmup_cooldown.md#admin).
+4. **Georgian** (optional): the KA fields. The English name / tagline show as placeholders, and the English description / coach note show under their boxes.
+5. **Review:**
+   - a summary card (emoji, name, level, days / week, weeks, public, free / paid);
+   - a list of checks, each with a **Fix** link to its step. **Errors:** no name, no training days, a day without a main workout, a training that no longer exists. **Warnings:** a non-public training (the app hides it), a warm-up / cool-down in the main workouts, a public plan without Georgian text;
+   - a Monday → Sunday table: warm-up · main workouts · cool-down · time, and rest days.
+
+A 422 opens the step that holds the first wrong field:
+
+- warm-up / cool-down → step 3;
+- other `sessions.*`, days per week or weeks → step 2;
+- translations → step 4;
+- anything else → step 1.
+
 ## Weekly schedule — `items/TrainingPlanWeekEditor.vue`
-Plan add/edit, tab 2. Shared by Add and Edit; edits `form.sessions` in place and `days_per_week` / `weeks` through `v-model:`. A session is `{ day_index (0 = Mon … 6 = Sun), day_label, training_ids[] }`. The backend is unchanged (full replace of sessions, `training_ids` order = workout order).
+Plan add/edit, step 2. Shared by Add and Edit; edits `form.sessions` in place and `days_per_week` / `weeks` through `v-model:`. A session is `{ day_index (0 = Mon … 6 = Sun), day_label, warmup_ids[], training_ids[], cooldown_ids[] }` (`training_ids` = the main workouts). Sessions are fully replaced on save; list order = the order the climber does them.
 
 - **Program length** (`weeks`, 0 = ongoing) with the total number of sessions. **Days per week** is not typed any more once there is a schedule: it follows the number of training days, set when the schedule changes, including when an old plan with a different number loads. With no training days the number input stays.
 - **Week strip:** seven tiles, Monday first. A training day is filled with the accent colour and shows its workout count; a rest day is dashed with a +. Clicking a rest day makes it a training day; clicking a training day scrolls to its card. A weekday can only hold one day (`day_index` is unique per plan), so duplicates can't be made.
 - **Summary:** training days · rest days · workouts · about how long per week (from the trainings' step durations).
 - **Day card:** weekday, workout count and time. **Move to** another free weekday, **Copy to…** a free weekday (same workouts and custom name), **Make rest day** (asks first if the day has workouts). **Session name** (`day_label`, ≤ 40) is what the app shows. It defaults to the English weekday ("Monday", the app's base language), an emptied field falls back to it on blur, and a default name follows the day when it is moved.
 - **Workouts:** numbered in order, with type, difficulty, duration, and a "Not public" badge for an unpublished training. ↑ ↓ reorder, × removes. **Add:** type to search, filter by type, click a result or press Enter for the first one. The same training may be added twice (e.g. a warm-up repeated).
-- A 422 on any `sessions.*` field switches the form to this tab.
+- Each day card shows its warm-up / cool-down in one line, with **Edit warm-up & cool-down** (→ step 3). The main-workout search hides warm-up / cool-down-only trainings unless **Also show warm-ups / cool-downs** is ticked, and a warm-up in the main list gets a yellow badge. Day time and **Copy to…** include the warm-up and cool-down.
+- A 422 on any `sessions.*` field opens this step.
 
 ## Backend rules worth knowing
 - `validate()` returns only keys that have rules, so `steps.*.label|instructions|image_url|image` have explicit rules. Without them, every save dropped step labels, instructions and kept images. That made a shop-product training impossible to edit: after one save its steps had no images.

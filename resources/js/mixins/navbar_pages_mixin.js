@@ -246,6 +246,17 @@ export default {
                     title: this.$t('user.nav.shop_dashboard'),
                     name: "shop_tasks",
                     routes: [
+                        // staff "Today": orders to pack, rentals due, trips today, low stock (docs/FUNCTIONS_DOCS/shop/today_page.md)
+                        {
+                            name: this.$t('user.nav.today'),
+                            route: "/today",
+                            permissions: [
+                                ['show', 'order'],
+                                ['show', 'gear_rental'],
+                                ['show', 'tour_reservation'],
+                                ['show', 'product'],
+                            ]
+                        },
                         {
                             name: this.$t('user.nav.shop_dashboard_page'),
                             route: "/shop_dashboard_page",
@@ -259,6 +270,21 @@ export default {
                             route: "/order/all_orders",
                             permissions: [
                                 ['show', 'order'],
+                            ]
+                        },
+                        // pick list for open orders (barcode check) + stock alerts (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md)
+                        {
+                            name: this.$t('user.nav.pick_list'),
+                            route: "/pick_list",
+                            permissions: [
+                                ['show', 'order'],
+                            ]
+                        },
+                        {
+                            name: this.$t('user.nav.stock_alerts'),
+                            route: "/stock_alerts",
+                            permissions: [
+                                ['show', 'product'],
                             ]
                         },
                         // tour reservations dashboard (stats + calendar + table)
@@ -312,6 +338,15 @@ export default {
                             route: "/user_tours_reservations_list",
                             permissions: [
                                 ['show', 'tour_guide'],
+                            ],
+                        },
+                        // trip sheet, days off, fee statement, guest requests, reviews (docs/FUNCTIONS_DOCS/shop/tour_trip_tools.md)
+                        {
+                            name: this.$t('user.nav.tour_trip_tools'),
+                            route: "/tour_trip_tools",
+                            permissions: [
+                                ['show', 'tour_guide'],
+                                ['show', 'tour_reservation'],
                             ],
                         },
                     ],

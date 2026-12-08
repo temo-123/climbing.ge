@@ -17,6 +17,17 @@ class TrainingController extends Controller
             $query->where('type', $request->type);
         }
 
+        // ?role=workout|warmup|cooldown — warmup / cooldown also return 'both'; ?suits=fingerboard → that category + general ones
+        if (in_array($request->query('role'), ['warmup', 'cooldown'], true)) {
+            $query->whereIn('role', [$request->query('role'), 'both']);
+        } elseif ($request->query('role') === 'workout') {
+            $query->where('role', 'workout');
+        }
+        if ($request->filled('suits') && in_array($request->query('suits'), Training::SUITS, true)) {
+            $suits = $request->query('suits');
+            $query->where(fn($q) => $q->whereNull('suits')->orWhereJsonLength('suits', 0)->orWhereJsonContains('suits', $suits));
+        }
+
         if ($request->filled('product_id')) {
             $query->where('product_id', $request->product_id);
         }
@@ -65,6 +76,9 @@ class TrainingController extends Controller
             'name' => $training->name,
             'description' => $training->description,
             'type' => $training->type,
+            // workout | warmup | cooldown | both, and the categories a warm-up / cool-down suits ([] = general)
+            'role' => $training->role ?: 'workout',
+            'suits' => array_values($training->suits ?? []),
             'difficulty' => $training->difficulty,
             'targetMuscle' => $training->target_muscle,
             'coachTip' => $training->coach_tip,

@@ -55,7 +55,7 @@ Subjects follow the same style.
 | Order: confirm | `emails/order/order_confirm` | Please confirm your order 🛒 |
 | Order: status (every status except "Order Complete") | `emails/order/order_status_notification` | Your order #N has an update 📦 |
 | Order: complete + review request (once) | `emails/order/order_completed` | Your order #N is complete 🎉 How did it go? |
-| New order (admin) | `emails/order/admin_order_decloration_notification` | 🛒 New order from <name> |
+| New order (admin) | `emails/order/admin_order_decloration_notification` | 🛒 New order #N from <name> |
 | Custom product: buyer | `emails/order/castom_prodaction/castom_prodactio_completed` | Thanks for your request! 🙌 |
 | Custom product: seller | `emails/order/castom_prodaction/seler_castam_prodaction` | 📦 New order request: <product> |
 | Role / permission change | `emails/permission/reservation_completed` | Your access on climbing.ge was updated 🔑 |
@@ -68,6 +68,41 @@ Subjects follow the same style.
 | Tour guide switch (3 mails) | `emails/tour/guide_assigned`, `guide_unassigned`, `guide_changed_client` | 🧭 A reservation is now yours… / Reservation #N moved to another guide / Meet your new guide… 🧭 — [shop/tour_guides.md](../shop/tour_guides.md) |
 
 Removed as unused: `emails/UsersAndFollowersNotificationsMessage` and `emails/tour/reservation_completed`. The contact form mail (`emails/message`) used to be indented, so it showed as a raw code block; it's fixed.
+
+## Product cards
+
+Every mail about products shows them like a shop, not as plain text (`app/Services/MailProductService.php` + partials in `resources/views/emails/shop/partials/`):
+
+| Partial | Looks like | Used by |
+|---|---|---|
+| `product_grid` | 3 per row: photo, red "−N%" pill, name (link), **sale price** + ~~old price~~; optional heading and "and N more →" link | "Sale is coming" ([shop/sale_campaigns.md](../shop/sale_campaigns.md)) |
+| `product_card` | one big card: photo left, name, variant, price + ~~old price~~ + "−N%", "View product →" | Back in stock ("Back in stock 🎉", the awaited variant, link opens it with `?option=`), new product / favourite product alerts (`NotificationDispatchService::sendOnce` for a `Product`), custom-production request to the seller (the variant the buyer picked) |
+| `order_lines` | the order's items: thumbnail, name (link) + variant, "2 × 30 ₾" + ~~old price~~, line total; then Products / Discount (N%) / Delivery / **Total** | Order confirm, order status update, order complete, new order (admin) |
+
+- **Prices:** cards use today's shop price (own discount or a running big sale, never stacked, `ProductService::option_sale_price`). Order lines use the order's snapshot (`OrderService::line_items` / `totals`, the same numbers as the order screens), so a later price change never alters an order mail.
+- **Photos:** the first option photo (the mail's variant first), absolute URL on the shop host (`/images/product_option_img/…`); no photo → a 🧗 tile.
+- **Money:** `MailProductService::money()`: "175 ₾", "17.50 ₾", "1 000 ₾".
+- **Language:** product names in the mail's language (KA → EN fallback); the order mails are English.
+- **Old queued jobs:** `UserNotifications` takes an optional 5th argument `['product' => card, 'heading' => …, 'product_cta' => …]`; jobs queued before it render the plain mail. The admin "new order" mail without an order id renders without the list.
+- Tests: `tests/Feature/Orders/ProductMailCardsTest.php`.
+
+## Language of the order mails
+
+The buyer's order mails are in Georgian when the buyer's account has `users.lang = 'ka'`, otherwise in English:
+
+- order confirm (`OrderConfirm`);
+- status update (`OrderStatusNotification`);
+- order complete + review request (`OrderCompletedNotification`);
+- the custom-production thank-you (`BuyerCastamProdactionNotification`).
+
+The texts and subject are chosen in the notification class and passed to the template as `$l`. The language comes from `MailProductService::buyer_locale($notifiable, $order)`, which uses the notified user. A mail routed to an address only (custom orders) uses the order's buyer (`OrderReviewService::buyer`).
+
+In Georgian mails:
+
+- product names, the item list's totals labels (`order_lines` → `labels`) and the status (`MailProductService::order_status_label`) are in Georgian;
+- product links open `/ka/product/…`.
+
+The admin "new order" and seller mails stay in English.
 
 ## Adding a mail
 

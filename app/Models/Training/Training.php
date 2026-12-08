@@ -14,7 +14,28 @@ class Training extends Model
         'stress_areas' => 'array',
         'progression' => 'array',
         'min_experience_years' => 'float',
+        'suits' => 'array',
     ];
+
+    // Warm-up / cool-down — docs/FUNCTIONS_DOCS/training/warmup_cooldown.md
+    // role: what the training is used as; 'both' = warm-up and cool-down.
+    const ROLES = ['workout', 'warmup', 'cooldown', 'both'];
+    // suits: categories a warm-up / cool-down fits (the training types + yoga + climbing). Empty = general.
+    const SUITS = ['fingerboard', 'campus', 'strength', 'endurance', 'flexibility', 'yoga', 'climbing'];
+    // plan_session_trainings.block, in the order a day runs
+    const BLOCKS = ['warmup', 'main', 'cooldown'];
+
+    /** Fits as a warm-up ('warmup') or cool-down ('cooldown') by its role. */
+    public static function role_fits(?string $role, string $block): bool
+    {
+        return $role === 'both' || $role === $block;
+    }
+
+    /** Only a warm-up / cool-down, not a workout: the planner never picks it as a session. */
+    public static function is_extra_role(?string $role): bool
+    {
+        return in_array($role, ['warmup', 'cooldown', 'both'], true);
+    }
 
     // Mirror: lowest-tier linked category (NULL = free), kept for older app builds — docs/FUNCTIONS_DOCS/training/paid_categories.md
     public function categoryGroup()

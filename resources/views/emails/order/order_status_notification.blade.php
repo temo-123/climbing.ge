@@ -1,21 +1,23 @@
 @component('mail::message')
-# Your order has an update 📦
+# {{ $l['title'] }}
 
-Hi! Just a quick note — the status of your order **#{{ $order_id }}** changed.
+{{ sprintf($l['intro'], $order_id) }}
 
 @component('mail::panel')
-**New status:** {{ ucfirst(str_replace('_', ' ', (string) $status)) }}<br>
-**Updated:** {{ $data_time }}
+**{{ $l['status'] }}:** {{ $status }}<br>
+**{{ $l['updated'] }}:** {{ $data_time }}
 @endcomponent
 
-You can see all the details and the full history in your orders.
+@include('emails.shop.partials.order_lines', ['lines' => $lines ?? null])
+
+{{ $l['details'] }}
 
 @component('mail::button', ['url' => $action_url])
-See my orders
+{{ $l['button'] }}
 @endcomponent
 
-Questions about your order? Just reply to this email.
+{{ $l['question'] }}
 
-Thanks for shopping with us! 🏔<br>
-The {{ config('app.name') }} team
+{{ $l['bye'] }}<br>
+{{ $l['team'] }}
 @endcomponent

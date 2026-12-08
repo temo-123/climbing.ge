@@ -27,23 +27,25 @@
                 </div>
             </div>
         </div>
-        <guideReservationDetailsModal ref="reservationDetailsModal" @show_tour="show_tour" />
-        <guideTourDetailsModal ref="guideTourDetailsModal" />
+        <!-- the admin reservation modal, read-only (guide) -->
+        <tourReservationDetailsModal guide ref="reservationDetailsModal" @show_tour="show_tour" />
+        <guideTourDetailsModal ref="guideTourDetailsModal" @show_reservation="show_details" />
     </div>
 </template>
 
 <script>
     import { money } from '../../../../../../services/shop/tourPrice.js'
+    import { gear_label, transfer_label, experience_label, confirm_label, reservation_row_marks } from '../../../../../../services/shop/tourTrip.js'
     import tabsComponent  from '../../../../items/data_table/TabsComponent.vue'
     import breadcrumb from '../../../../items/BreadcrumbComponent.vue'
-    import guideReservationDetailsModal from '../../modal/GuideReservationDetailsModal.vue'
+    import tourReservationDetailsModal from '../../modal/TourReservationDetailsModal.vue'
     import guideTourDetailsModal from '../../modal/GuideTourDetailsModal.vue'
     import reservationsDashboard from '../for_admin/ReservationsDashboardComponent.vue'
     export default {
         components: {
             tabsComponent ,
             breadcrumb,
-            guideReservationDetailsModal,
+            tourReservationDetailsModal,
             guideTourDetailsModal,
             reservationsDashboard,
         },
@@ -69,14 +71,17 @@
                         'id': 1,
                         'table_name': this.$t('admin.tour.all_tours_reservations_table'),
                         'tab_data': {
-                            // rows flattened to display fields; guest contacts come only after
-                            // the guest confirmed (server nulls them before)
+                            // rows flattened to display fields (all guest data, also before confirming)
                             'data': (response.data || []).map(r => ({
                                 ...r,
                                 check_in: String(r.check_in || '').slice(0, 10),
                                 tour_label: r.tour_title || ('#' + r.tour_id),
-                                contact_label: (r.verificate == 1) ? [r.phone, r.email].filter(Boolean).join(' · ') : this.$t('admin.guide_tour.after_confirm'),
+                                contact_label: [r.phone, r.email].filter(Boolean).join(' · '),
                                 language_label: r.tour_language ? this.$t('shop.tour.lang.' + r.tour_language) : '',
+                                experience_label: experience_label(r, this.$t),
+                                gear_label: gear_label(r, this.$t, this.$i18n.locale),
+                                transfer_label: transfer_label(r, this.$t),
+                                confirm_label: confirm_label(r, this.$t),
                                 price_label: (r.price_total !== null && r.price_total !== undefined) ? money(r.price_total, r.price_currency) : this.$t('shop.tour.calc.on_request'),
                                 fee_label: r.commission_percent
                                     ? (r.commission_amount != null ? money(r.commission_amount, r.price_currency) : r.commission_percent + '%') + ' · ' + (r.commission_paid_at ? this.$t('admin.tour_fee.paid') : this.$t('admin.tour_fee.unpaid'))
@@ -94,9 +99,12 @@
                                     this.$t('admin.tour.reserver_name_col'),
                                     this.$t('admin.guide_tour.contact'),
                                     this.$t('shop.tour.lang.label'),
+                                    this.$t('admin.tour_trip.col_experience'),
+                                    this.$t('admin.tour_trip.col_gear'),
+                                    this.$t('admin.tour_trip.col_transfer'),
                                     this.$t('admin.tour.rd_price'),
                                     this.$t('admin.tour_fee.fee_col'),
-                                    this.$t('admin.tour.verified_col'),
+                                    this.$t('admin.tour_trip.col_confirmation'),
                                     this.$t('admin.tour_fee.completed'),
                                     this.$t('admin.tour.details_col'),
                                 ],
@@ -109,20 +117,22 @@
                                     ['data_action_id', ['name'], 'show_details'],
                                     ['data', ['contact_label']],
                                     ['data', ['language_label']],
+                                    ['data', ['experience_label']],
+                                    ['data', ['gear_label']],
+                                    ['data', ['transfer_label']],
                                     ['data', ['price_label']],
                                     ['data', ['fee_label']],
-                                    ['data', ['verificate'], 'bool'],
+                                    ['data', ['confirm_label']],
                                     ['data', ['completed'], 'bool'],
                                     ['action_fun_id', 'show_details', 'btn btn-sm btn-primary', '<i class="fa fa-eye" aria-hidden="true"></i>'],
                                 ],
                                 'perm': [
                                     ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'],
                                     ['no'], ['no'], ['no'], ['no'], ['no'], ['no'],
+                                    ['no'], ['no'], ['no'],
                                 ],
-                                'row_marks': [
-                                    { field: ['verificate'], when: 'false', class: 'table-warning', label: this.$t('admin.tour.row_unverified') },
-                                    { field: ['is_past'], when: 'true', class: 'cg-row-muted', label: this.$t('admin.guide_tour.past_trips') },
-                                ],
+                                // red = not confirmed, yellow = confirmed, green = finished but fee unpaid, plain = finished
+                                'row_marks': reservation_row_marks(this.$t),
                             }
                         },
                     });
@@ -136,7 +146,7 @@
                 if (this.$refs.dashboard) this.$refs.dashboard.load();
             },
             show_details(id) {
-                this.$refs.reservationDetailsModal.show_modal(id);
+                this.$refs.reservationDetailsModal.open_by_id(id);
             },
             // tour name cell → the table sends the reservation id
             show_tour_of(reservation_id) {

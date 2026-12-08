@@ -33,7 +33,7 @@ class PlannerStateLoader
     public static function trainingRow(Training $t): array
     {
         return [
-            'slug' => $t->slug, 'type' => $t->type, 'difficulty' => $t->difficulty,
+            'slug' => $t->slug, 'type' => $t->type, 'role' => $t->role ?: 'workout', 'difficulty' => $t->difficulty,
             'intensity' => $t->intensity, 'stress_areas' => $t->stress_areas, 'min_rest_hours' => $t->min_rest_hours,
             'progression' => $t->progression, 'min_experience_years' => $t->min_experience_years,
             'hang_time' => $t->hang_time, 'rest_time' => $t->rest_time, 'reps' => $t->reps, 'sets' => $t->sets,
@@ -92,7 +92,8 @@ class PlannerStateLoader
                     'id' => $p->slug, 'start_date' => $ctx['plan_start_date'], 'weeks' => (int) $p->weeks,
                     'sessions' => $p->sessions->map(fn($s) => [
                         'day_index' => (int) $s->day_index,
-                        'training_ids' => $s->planSessionTrainings->sortBy('sort_order')
+                        // main block only — a day's warm-up / cool-down is never the planned session
+                        'training_ids' => $s->block_rows('main')
                             ->map(fn($pst) => $pst->training?->slug)->filter()->values()->all(),
                     ])->all(),
                 ];

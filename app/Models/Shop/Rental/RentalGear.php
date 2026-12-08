@@ -9,13 +9,22 @@ class RentalGear extends Model
 {
     protected $table = 'rental_gear';
 
-    protected $fillable = ['us_name', 'ka_name', 'category', 'code', 'deposit', 'show_in_shop', 'sort_order', 'us_description', 'ka_description'];
+    protected $fillable = ['us_name', 'ka_name', 'category', 'code', 'deposit', 'show_in_shop', 'sort_order', 'us_description', 'ka_description',
+        'purchased_at', 'lifespan_years', 'inspect_every_days'];
 
     protected $casts = [
         'show_in_shop' => 'boolean',
         'deposit' => 'float',
         'sort_order' => 'integer',
+        'purchased_at' => 'date:Y-m-d',
+        'lifespan_years' => 'integer',
+        'inspect_every_days' => 'integer',
     ];
+
+    public function inspections()
+    {
+        return $this->hasMany(RentalGearInspection::class, 'rental_gear_id')->orderByDesc('inspected_at')->orderByDesc('id');
+    }
 
     public function prices()
     {

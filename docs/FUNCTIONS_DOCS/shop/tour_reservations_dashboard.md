@@ -2,7 +2,7 @@
 
 The admin page `/all_tours_reservations_list` is the tour reservations dashboard. Stat cards, a calendar of reserved trips, a month chart and top tours sit **above** the existing reservations table. The table, its tabs, the row colours, the calendar modal and the details modal are unchanged.
 
-In the menu it lives in the **Shop dashboard** group, under "Shop dashboard" (it used to be in the Shop group), with the `tour_reservation.show` permission. The shop dashboard page (`/shop_dashboard_page`) and the user panel home show a **Tour reservations** card in "Needs attention" (`AdminAttentionComponent`, block `tours`, `tour_reservation.show`). It has six tiles: confirmed in 7 days (urgent), waiting for email confirmation, upcoming confirmed trips, new in 7 days, ended but not marked completed (urgent) and guide fees to settle. All of them link here. See [USER_PAGE.md](../../USER_PAGE.md).
+In the menu it lives in the **Shop dashboard** group, under "Shop dashboard" (it used to be in the Shop group), with the `tour_reservation.show` permission. The shop dashboard page (`/shop_dashboard_page`) and the user panel home show a **Tour reservations** card in "Needs attention" (`AdminAttentionComponent`, block `tours`, `tour_reservation.show`). It has seven tiles: confirmed in 7 days (urgent), **gear to prepare for guests (urgent, [tour_gear.md](tour_gear.md#gear-to-prepare-alert))**, waiting for email confirmation, upcoming confirmed trips, new in 7 days, ended but not marked completed (urgent) and guide fees to settle. All of them link here. See [USER_PAGE.md](../../USER_PAGE.md).
 
 **Code:**
 - `user/pages/tour/list/for_admin/ReservationsDashboardComponent.vue` (dashboard)

@@ -44,6 +44,7 @@ const routes = [
 
             { path: 'purchases', name: 'userPurchases', component: load('orders/PurchasesPage'), meta: {title: 'My Purchases'}},
             { path: 'order/user_orders', name: 'userOrders', component: load('orders/PurchasesPage'), meta: {title: 'My Orders'}},
+            { path: 'my_gear_rentals', name: 'myGearRentals', component: load('rentals/MyRentalsPage'), meta: {title: 'My Gear Rentals'}},
             { path: 'order/all_orders', name: 'allOrders', component: load('orders/allOrderPageComponent'), meta: {title: 'All Orders', permissions: [['show', 'order']]}},
             // Minimal sale-creation entry point for warehouse-restricted sellers — the
             // full Orders page requires 'show'/'order' just to load its order list, which
@@ -154,6 +155,10 @@ const routes = [
             { path: 'product/edit/:id', name: 'productEdit', component: load('products_and_categories/products/productEditComponent'), meta: {title: 'Edit Product', permissions: [['show', 'product']]}},
             { path: 'product/add', name: 'productAdd', component: load('products_and_categories/products/productAddComponent'), meta: {title: 'Add Product', permissions: [['show', 'product']]}},
 
+            // stock alerts + pick list + staff "Today" (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md, today_page.md)
+            { path: 'stock_alerts', name: 'stockAlerts', component: load('products_and_categories/stock/StockAlertsPage'), meta: {title: 'Stock Alerts', permissions: [['show', 'product']]}},
+            { path: 'pick_list', name: 'pickList', component: load('orders/PickListPage'), meta: {title: 'Pick List', permissions: [['show', 'order']]}},
+            { path: 'today', name: 'todayPage', component: load('today/TodayPage'), meta: {title: 'Today', permissions: [['show', 'order'], ['show', 'gear_rental'], ['show', 'tour_reservation'], ['show', 'tour_guide'], ['show', 'product']]}},
             { path: 'product_brands', name: 'product_brands', component: load('products_and_categories/brands/product_brands'), meta: {title: 'Product Brands', permissions: [['show', 'product']]}},
             { path: 'product_option_control/:id', name: 'productOptionsControl', component: load('products_and_categories/product_options/productOptionControlPageComponent'), meta: {title: 'Product Options', permissions: [['show', 'product_option']]}},
 
@@ -162,6 +167,8 @@ const routes = [
 
             { path: 'guide_page', name: 'guidePage', component: load('tour/guide/GuidePageComponent'), meta: {title: 'Guide Page', permissions: [['show', 'tour_guide']]}},
             { path: 'user_tours_reservations_list', name: 'userToursReservations', component: load('tour/list/for_user/UserToursReservationsPage'), meta: {title: 'My Tour Reservations'}},
+            // trip tools: trip sheet, days off, fee statement, guest requests, reviews (docs/FUNCTIONS_DOCS/shop/tour_trip_tools.md)
+            { path: 'tour_trip_tools', name: 'tourTripTools', component: load('tour/trip/TourTripToolsPage'), meta: {title: 'Trip Tools', permissions: [['show', 'tour_guide'], ['show', 'tour_reservation']]}},
             { path: 'user_tours_list', name: 'userToursList', component: load('tour/list/for_user/UserToursListPage'), meta: {title: 'My Tours'}},
 
             { path: 'all_tours_list', name: 'allToursList', component: load('tour/list/for_admin/AllToursListPage'), meta: {title: 'All Tours', permissions: [['show', 'tour'], ['show', 'tour_category']]}},

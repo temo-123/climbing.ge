@@ -242,6 +242,46 @@ class SaleCampaignTest extends OrderTestCase
         $this->assertSame(0, SaleCampaignService::announce($c->fresh()));
     }
 
+    public function test_announcement_mail_shows_the_products_on_sale(): void
+    {
+        $a = $this->category_product(200);          // −25% from the sale
+        $b = $this->category_product(80, 50);       // own −50% is bigger → stays
+        $hidden = $this->category_product(90);
+        DB::table('products')->where('id', $hidden['product_id'])->update(['published' => 0]);
+        DB::table('option_images')->insert(['option_id' => $a['option_id'], 'image' => 'sale-test.jpg', 'created_at' => now(), 'updated_at' => now()]);
+        $c = $this->campaign([['discount' => 25, 'target_type' => 'products', 'target_ids' => [$a['product_id'], $b['product_id'], $hidden['product_id']]]], [
+            'start_at' => now()->addDays(5), 'end_at' => now()->addDays(10),   // not started yet: the grid still knows the prices
+        ]);
+
+        $grid = SaleCampaignService::mail_products($c, 'us');
+        $this->assertSame(0, $grid['more']);
+        $this->assertCount(2, $grid['items'], 'unpublished products left out');
+        $first = $grid['items'][0];
+        $this->assertSame('150 ₾', $first['price'], 'with a photo first; 200 − 25%');
+        $this->assertSame('200 ₾', $first['old_price']);
+        $this->assertSame(25, $first['percent']);
+        $this->assertStringEndsWith('/images/product_option_img/sale-test.jpg', $first['image']);
+        $this->assertStringContainsString('/product/', $first['url']);
+        $this->assertSame(50, $grid['items'][1]['percent'], 'own bigger discount, never stacked');
+        $this->assertSame('40 ₾', $grid['items'][1]['price']);
+
+        // the mail renders the grid, a working sale link and no raw markdown
+        Mail::fake();
+        $u = $this->user(['email_verified_at' => now()]);
+        SaleCampaignService::send_mail($c, $u);
+        Mail::assertQueued(SaleCampaignMessage::class, function ($m) use ($c) {
+            $html = $m->render();
+            $this->assertStringContainsString('What will be on sale', $html);
+            $this->assertStringContainsString('sale-test.jpg', $html);
+            $this->assertStringContainsString('150 ₾', $html);
+            $this->assertStringContainsString('200 ₾</s>', $html);   // old price struck through
+            $this->assertStringContainsString('−25%', $html);
+            $this->assertStringContainsString('/sale_products?campaign=' . $c->id, $html);
+            $this->assertStringNotContainsString('**', $html);
+            return true;
+        });
+    }
+
     public function test_opted_out_users_get_no_announcement(): void
     {
         $u = $this->user(['email_verified_at' => now()]);

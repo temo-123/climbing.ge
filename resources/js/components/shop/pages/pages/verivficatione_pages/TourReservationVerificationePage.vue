@@ -19,6 +19,15 @@
                 <p>{{ $t('shop.tour.verification.invalid_text') }}</p>
             </div>
 
+            <!-- cancelled / no-show, or expired and the dates are gone (docs/FUNCTIONS_DOCS/shop/tour_trip_tools.md) -->
+            <div v-else-if="state === 'closed'" class="cg-rv__body">
+                <h1>{{ $t('shop.tour.verification.closed_title') }}</h1>
+                <p>{{ $t(info.status === 'expired' ? 'shop.tour.verification.expired_text' : 'shop.tour.verification.closed_text') }}</p>
+                <router-link v-if="info.tour && info.tour.url_title" :to="{ name: 'tour', params: { url_title: info.tour.url_title } }" class="btn btn-primary">
+                    {{ $t('shop.tour.verification.book_again') }}
+                </router-link>
+            </div>
+
             <div v-else class="cg-rv__body">
                 <h1 v-if="state === 'ready'">{{ $t('shop.tour.verification.confirm_reservation_title') }}</h1>
                 <h1 v-else-if="state === 'done'">{{ $t('shop.tour.verification.done_title') }}</h1>
@@ -50,6 +59,24 @@
                     <template v-if="info.persons">
                         <dt>{{ $t('shop.tour.message.persons') }}</dt>
                         <dd>{{ info.persons }}</dd>
+                    </template>
+                    <!-- trip details (docs/FUNCTIONS_DOCS/shop/tour_gear.md) -->
+                    <template v-if="info.climbing_experience">
+                        <dt>{{ $t('shop.tour.trip.experience') }}</dt>
+                        <dd>{{ $t('shop.tour.trip.exp_' + info.climbing_experience) }}</dd>
+                    </template>
+                    <template v-if="info.gear_choice">
+                        <dt>{{ $t('shop.tour.trip.gear') }}</dt>
+                        <dd>
+                            {{ $t('shop.tour.trip.gear_' + info.gear_choice) }}
+                            <small v-if="info.gear_choice !== 'own' && (info.gear_rent || []).length" class="cg-rv__muted d-block">
+                                {{ $t('shop.tour.trip.you_need') }}: {{ info.gear_rent.map(g => ($i18n.locale === 'ka' && g.ka_name) || g.us_name).join(', ') }}
+                            </small>
+                        </dd>
+                    </template>
+                    <template v-if="info.transfer">
+                        <dt>{{ $t('shop.tour.trip.transfer') }}</dt>
+                        <dd>{{ $t('shop.tour.trip.transfer_' + info.transfer) }}</dd>
                     </template>
                     <template v-if="info.days">
                         <dt>{{ $t('shop.tour.calc.total') }}</dt>
@@ -91,9 +118,14 @@
                     {{ $t('shop.tour.verification.confirm_btn') }}
                 </button>
 
-                <a v-else :href="user_panel_url" class="btn btn-outline-primary">
-                    {{ $t('shop.tour.verification.open_panel') }}
-                </a>
+                <div v-else class="d-flex flex-wrap gap-2 justify-content-center">
+                    <a v-if="info.manage_url" :href="info.manage_url" class="btn btn-primary">
+                        <i class="fa fa-calendar-check-o me-1" aria-hidden="true"></i>{{ $t('shop.tour.manage.open') }}
+                    </a>
+                    <a :href="user_panel_url" class="btn btn-outline-primary">
+                        {{ $t('shop.tour.verification.open_panel') }}
+                    </a>
+                </div>
             </div>
         </div>
     </div>
@@ -106,7 +138,7 @@
         name: 'TourReservationVerificationePage',
         data() {
             return {
-                state: 'loading',   // loading | invalid | ready | done | already
+                state: 'loading',   // loading | invalid | ready | done | already | closed
                 info: {},
                 sending: false,
                 error: '',
@@ -119,6 +151,7 @@
                 return {
                     loading: 'fa-envelope-o',
                     invalid: 'fa-chain-broken',
+                    closed: 'fa-calendar-times-o',
                     ready: 'fa-envelope-open-o',
                     done: 'fa-check',
                     already: 'fa-check',
@@ -147,7 +180,7 @@
                     .post('/set_user_reservation/reservation_status/' + this.reservation_id, { token: this.token })
                     .then(response => {
                         this.info = response.data || {};
-                        this.state = this.info.verified ? 'already' : 'ready';
+                        this.state = this.info.verified ? 'already' : ((this.info.status && this.info.status !== 'expired') ? 'closed' : 'ready');
                     })
                     .catch(() => { this.state = 'invalid'; });
             },
@@ -163,6 +196,10 @@
                     })
                     .catch(error => {
                         if (error.response && error.response.status === 404) this.state = 'invalid';
+                        else if (error.response && error.response.status === 409) {
+                            this.info = (error.response.data && error.response.data.reservation) || this.info;
+                            this.state = 'closed';
+                        }
                         else this.error = this.$t('shop.tour.verification.failed');
                     })
                     .finally(() => { this.sending = false; });

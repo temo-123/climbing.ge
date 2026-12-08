@@ -48,22 +48,24 @@
                 </template>
             </div>
         </div>
-        <guideTourDetailsModal ref="guideTourDetailsModal" />
-        <guideReservationDetailsModal ref="guideReservationDetailsModal" @show_tour="show_tour" />
+        <guideTourDetailsModal ref="guideTourDetailsModal" @show_reservation="show_reservation" />
+        <!-- the admin reservation modal, read-only (guide) -->
+        <tourReservationDetailsModal guide ref="reservationDetailsModal" @show_tour="show_tour" />
     </div>
 </template>
 
 <script>
     import breadcrumb from '../../../items/BreadcrumbComponent.vue'
     import { money } from '../../../../../services/shop/tourPrice.js'
+    import { gear_label, transfer_label, experience_label, confirm_label, reservation_row_marks } from '../../../../../services/shop/tourTrip.js'
     import guideTourDetailsModal from '../modal/GuideTourDetailsModal.vue'
-    import guideReservationDetailsModal from '../modal/GuideReservationDetailsModal.vue'
+    import tourReservationDetailsModal from '../modal/TourReservationDetailsModal.vue'
     import reservationsDashboard from '../list/for_admin/ReservationsDashboardComponent.vue'
     import tabsComponent from '../../../items/data_table/TabsComponent.vue'
 
     export default {
         name: 'GuidePageComponent',
-        components: { breadcrumb, guideTourDetailsModal, guideReservationDetailsModal, reservationsDashboard, tabsComponent },
+        components: { breadcrumb, guideTourDetailsModal, tourReservationDetailsModal, reservationsDashboard, tabsComponent },
         data() { return { loading: true, error: '', data: null }; },
         computed: {
             // admin table (TabsComponent): rows flattened to display fields
@@ -123,12 +125,18 @@
                     name: r.name || '—',
                     persons: r.persons,
                     days: r.days || '',
-                    contact_label: r.verified ? [r.phone, r.email].filter(Boolean).join(' · ') : this.$t('admin.guide_tour.after_confirm'),
+                    contact_label: [r.phone, r.email].filter(Boolean).join(' · '),
                     language_label: r.tour_language ? this.$t('shop.tour.lang.' + r.tour_language) : '',
+                    experience_label: experience_label(r, this.$t),
+                    gear_label: gear_label(r, this.$t, this.$i18n.locale),
+                    transfer_label: transfer_label(r, this.$t),
+                    confirm_label: confirm_label(r, this.$t),
                     price_label: r.price_total !== null && r.price_total !== undefined ? money(r.price_total, r.price_currency) : this.$t('shop.tour.calc.on_request'),
                     fee_label: this.fee_label(r),
                     verified: r.verified,
                     completed: r.completed,
+                    commission_percent: r.commission_percent,
+                    commission_paid: r.commission_paid,
                     is_past: !r.upcoming,
                 }));
                 return [{
@@ -146,9 +154,12 @@
                                 this.$t('admin.tour.reserver_name_col'),
                                 this.$t('admin.guide_tour.contact'),
                                 this.$t('shop.tour.lang.label'),
+                                this.$t('admin.tour_trip.col_experience'),
+                                this.$t('admin.tour_trip.col_gear'),
+                                this.$t('admin.tour_trip.col_transfer'),
                                 this.$t('admin.tour.rd_price'),
                                 this.$t('admin.tour_fee.fee_col'),
-                                this.$t('admin.tour.verified_col'),
+                                this.$t('admin.tour_trip.col_confirmation'),
                                 this.$t('admin.tour_fee.completed'),
                                 this.$t('admin.tour.details_col'),
                             ],
@@ -161,17 +172,18 @@
                                 ['data_action_id', ['name'], 'show_reservation'],
                                 ['data', ['contact_label']],
                                 ['data', ['language_label']],
+                                ['data', ['experience_label']],
+                                ['data', ['gear_label']],
+                                ['data', ['transfer_label']],
                                 ['data', ['price_label']],
                                 ['data', ['fee_label']],
-                                ['data', ['verified'], 'bool'],
+                                ['data', ['confirm_label']],
                                 ['data', ['completed'], 'bool'],
                                 ['action_fun_id', 'show_reservation', 'btn btn-sm btn-primary', '<i class="fa fa-eye" aria-hidden="true"></i>'],
                             ],
-                            perm: [['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no']],
-                            row_marks: [
-                                { field: ['verified'], when: 'false', class: 'table-warning', label: this.$t('admin.tour.row_unverified') },
-                                { field: ['is_past'], when: 'true', class: 'cg-row-muted', label: this.$t('admin.guide_tour.past_trips') },
-                            ],
+                            perm: [['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no']],
+                            // red = not confirmed, yellow = confirmed, green = finished but fee unpaid, plain = finished
+                            row_marks: reservation_row_marks(this.$t),
                         },
                     },
                 }];
@@ -195,7 +207,7 @@
             },
             refresh() { this.load(); if (this.$refs.dashboard) this.$refs.dashboard.load(); },
             show_tour(id) { this.$refs.guideTourDetailsModal.show_modal(id); },
-            show_reservation(id) { this.$refs.guideReservationDetailsModal.show_modal(id); },
+            show_reservation(id) { this.$refs.reservationDetailsModal.open_by_id(id); },
             // tour cell → the table sends the reservation id
             show_tour_of(reservation_id) {
                 const r = ((this.data && this.data.reservations) || []).find(x => String(x.id) === String(reservation_id));

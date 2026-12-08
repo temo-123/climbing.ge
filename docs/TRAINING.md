@@ -50,6 +50,8 @@ There is no dedicated subdomain for this feature — it's authored entirely from
 | `name` | `varchar(120)` | |
 | `description` | `text`\|null | |
 | `type` | enum | `fingerboard`, `campus`, `flexibility`, `strength`, `endurance` |
+| `role` | `varchar(12)` | `workout` (default), `warmup`, `cooldown`, `both` — [warmup_cooldown.md](FUNCTIONS_DOCS/training/warmup_cooldown.md) |
+| `suits` | JSON\|null | Categories a warm-up / cool-down fits (types + `yoga`, `climbing`); NULL = general |
 | `difficulty` | enum | `easy`, `medium`, `hard` — default `medium` |
 | `target_muscle` | `varchar(160)`\|null | |
 | `coach_tip` | `text`\|null | |
@@ -136,7 +138,8 @@ Join table: which trainings run on a given session day, and in what order.
 |---|---|---|
 | `plan_session_id` | FK → `plan_sessions.id`, `ON DELETE CASCADE` | |
 | `training_id` | FK → `trainings.id`, `ON DELETE RESTRICT` | Deleting a training still referenced here is blocked — the admin API returns a 422 instead of failing the SQL constraint |
-| `sort_order` | int | |
+| `block` | `varchar(8)` | `warmup`, `main` (default), `cooldown` — optional warm-up / cool-down of the day ([warmup_cooldown.md](FUNCTIONS_DOCS/training/warmup_cooldown.md)) |
+| `sort_order` | int | Through the whole day: warm-up → main → cool-down |
 
 ---
 
@@ -148,7 +151,7 @@ Join table: which trainings run on a given session day, and in what order.
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/get_training/get_all_trainings?type=<type>&product_id=<id>` | All published trainings, optional `type` filter and optional `product_id` filter — **`product_id` only matches `trainings.product_id` (the single primary-suggested product), not the `training_products` many-to-many pivot** (`Api\Training\TrainingController::get_all_trainings` does a plain `where('product_id', ...)`, no `orWhereHas('products', ...)`) — a training that lists a product only as a secondary/compatible option via `training_products` will **not** appear when filtering by that product's id here |
+| GET | `/api/get_training/get_all_trainings?type=<type>&product_id=<id>&role=<role>&suits=<category>` | All published trainings, optional `role` (`warmup` / `cooldown` include `both`) and `suits` (that category + general) filters, optional `type` filter and optional `product_id` filter — **`product_id` only matches `trainings.product_id` (the single primary-suggested product), not the `training_products` many-to-many pivot** (`Api\Training\TrainingController::get_all_trainings` does a plain `where('product_id', ...)`, no `orWhereHas('products', ...)`) — a training that lists a product only as a secondary/compatible option via `training_products` will **not** appear when filtering by that product's id here |
 | GET | `/api/get_training/get_training_data/{id}` | Single published training incl. `steps` + `translations` |
 | GET | `/api/get_training_plan/get_all_plans?sort=id\|name` | All published plans, ordered by `id` (default) or by `name` (`?sort=name`) |
 | GET | `/api/get_training_plan/get_plan_data/{id}` | Single published plan incl. `sessions` (each with nested training objects) + `translations` |
@@ -164,6 +167,8 @@ Field names are camelCase to match the mobile app's TypeScript models directly:
   "name": "20s Dead Hang",
   "description": "...",
   "type": "fingerboard",
+  "role": "workout",
+  "suits": [],
   "difficulty": "medium",
   "targetMuscle": "Forearms",
   "coachTip": "Keep shoulders engaged.",
@@ -209,7 +214,9 @@ Field names are camelCase to match the mobile app's TypeScript models directly:
     {
       "dayIndex": 0,
       "dayLabel": "Monday",
-      "workouts": [ /* same shape as a single training above */ ]
+      "warmups": [ /* optional, [] = none */ ],
+      "workouts": [ /* main workouts — same shape as a single training above */ ],
+      "cooldowns": [ /* optional, [] = none */ ]
     }
   ],
   "translations": { "ka": { "name": "...", "tagline": "...", "description": "...", "coachNote": "..." } }
@@ -291,7 +298,7 @@ Note: `isActive`, `startDate`, `notificationsEnabled` and similar per-device sta
   "emoji": "🧗", "level": "beginner", "tagline": "...", "description": "...", "coach_note": "...",
   "days_per_week": 3, "weeks": 4, "is_published": 1,
   "sessions": [
-    { "day_index": 0, "day_label": "Monday", "training_ids": ["dead-hang-20s", "campus-ladders"] }
+    { "day_index": 0, "day_label": "Monday", "warmup_ids": [12], "training_ids": [3, 7], "cooldown_ids": [] }
   ],
   "translations": {
     "ka": { "name": "...", "tagline": "...", "description": "...", "coach_note": "..." }
@@ -299,7 +306,7 @@ Note: `isActive`, `startDate`, `notificationsEnabled` and similar per-device sta
 }
 ```
 
-Same full-replace rule applies to `sessions` (and the `plan_session_trainings` rows they generate, in `training_ids` order).
+Same full-replace rule applies to `sessions` (and the `plan_session_trainings` rows they generate: warm-up → `training_ids` → cool-down, with `block` set). `warmup_ids` / `cooldown_ids` are optional (≤ 5 each). Ids are integer `trainings.id`.
 
 ---
 

@@ -44,6 +44,8 @@ class SaleCampaignMessage extends Mailable implements ShouldQueue
                     'coming'  => $ka ? 'climbing.ge-ს მაღაზიაში დიდი ფასდაკლება იწყება.' : 'A big sale is coming to the climbing.ge shop.',
                     'upto'    => $ka ? 'ფასდაკლება %s%%-მდე' : 'Up to %s%% off',
                     'when'    => $ka ? 'როდის' : 'When',
+                    'on_sale' => $ka ? 'რაზე იქნება ფასდაკლება' : 'What will be on sale',
+                    'more'    => $ka ? 'და კიდევ %d პროდუქტი ფასდაკლებით →' : 'and %d more products on sale →',
                     'tip'     => $ka ? 'დაამატე სასურველი ნივთები რჩეულებში, რომ ფასდაკლების დაწყებისას სწრაფად იპოვო.' : 'Add the gear you like to your favourites now, so it is quick to find when the sale starts.',
                     'open'    => $ka ? 'ფასდაკლების ნახვა' : 'See the sale',
                     'why'     => $ka ? 'ამ წერილს იღებ, რადგან ჩართული გაქვს მაღაზიის ფასდაკლებების შეტყობინებები.' : 'You get this because shop sale alerts are switched on in your account.',

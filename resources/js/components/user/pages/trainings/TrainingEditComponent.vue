@@ -133,6 +133,9 @@
                     </div>
                 </div>
 
+                <!-- normal workout / warm-up / cool-down (docs/FUNCTIONS_DOCS/training/warmup_cooldown.md) -->
+                <training_role_field v-model:role="form.role" v-model:suits="form.suits" />
+
                 <div class="form-group">
                     <label>{{ $t('admin.training.target_muscle_label') }}</label>
                     <input type="text" v-model="form.target_muscle" class="form-control">
@@ -273,13 +276,14 @@
 
 <script>
 import single_image_edit from '../../items/single_image/singleImageEditComponent.vue'
+import training_role_field from './items/TrainingRoleField.vue'
 import training_steps_editor, { new_step, work_phase_for } from './items/TrainingStepsEditor.vue'
 import training_planner_tab, { planner_form_from, empty_planner_form, append_planner_fields } from './items/TrainingPlannerTab.vue'
 import training_feedback_tab from './items/TrainingFeedbackTab.vue'
 
 export default {
     name: 'TrainingEditComponent',
-    components: {
+    components: { training_role_field,
         single_image_edit,
         training_planner_tab,
         training_steps_editor,
@@ -309,6 +313,8 @@ export default {
                 name: '',
                 description: '',
                 type: 'fingerboard',
+                role: 'workout',     // workout | warmup | cooldown | both
+                suits: [],           // categories a warm-up / cool-down fits; [] = general
                 difficulty: 'medium',
                 target_muscle: '',
                 coach_tip: '',
@@ -370,6 +376,8 @@ export default {
                 this.form.description = data.description;
                 this.form.type = data.type;
                 this.form.difficulty = data.difficulty;
+                this.form.role = data.role || 'workout';
+                this.form.suits = Array.isArray(data.suits) ? data.suits : [];
                 this.form.target_muscle = data.target_muscle;
                 this.form.coach_tip = data.coach_tip;
                 this.form.image_url = data.image_url;
@@ -573,6 +581,9 @@ export default {
             if (this.form.description) formData.append('description', this.form.description);
             formData.append('type', this.form.type);
             formData.append('difficulty', this.form.difficulty);
+            formData.append('role', this.form.role || 'workout');
+            if (this.form.role !== 'workout' && this.form.suits.length) this.form.suits.forEach(c => formData.append('suits[]', c));
+            else formData.append('suits', '');
             if (this.form.target_muscle) formData.append('target_muscle', this.form.target_muscle);
             if (this.form.coach_tip) formData.append('coach_tip', this.form.coach_tip);
             if (this.mainImageFile) {

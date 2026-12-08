@@ -115,6 +115,9 @@ class GearRentalController extends Controller
             'sort_order' => 'nullable|integer|min:0|max:100000',
             'us_description' => 'nullable|string|max:500',
             'ka_description' => 'nullable|string|max:500',
+            'purchased_at' => 'nullable|date|before_or_equal:today',
+            'lifespan_years' => 'nullable|integer|min:1|max:50',
+            'inspect_every_days' => 'nullable|integer|min:1|max:3650',
             'prices' => 'array',
             'prices.*.days' => 'required|integer|min:1|max:365|distinct',
             'prices.*.price' => 'required|numeric|min:0|max:100000',
@@ -187,8 +190,12 @@ class GearRentalController extends Controller
     {
         if ($auth = PermissionService::authorize('gear_rental', 'show')) return $auth;
 
-        $r = Rental::with(['items', 'warehouse:id,name', 'user:id,name,surname,email,phone_number,image', 'creator:id,name,surname'])->findOrFail($id);
-        return response()->json($this->row($r) + ['creator' => $r->creator]);
+        $r = Rental::with(['items', 'warehouse:id,name,address', 'user:id,name,surname,email,phone_number,image', 'creator:id,name,surname'])->findOrFail($id);
+        return response()->json($this->row($r) + ['creator' => $r->creator, 'shop' => [
+            'name' => config('company.legal_name') ?: config('app.name'),
+            'phone' => config('company.phone'),
+            'address' => optional($r->warehouse)->address ?: config('company.address'),
+        ]]);
     }
 
     public function quote(Request $request)
@@ -199,13 +206,14 @@ class GearRentalController extends Controller
             'days' => 'required|integer|min:1|max:365',
             'rental_warehouse_id' => 'nullable|integer',
             'rental_id' => 'nullable|integer',
+            'start_at' => 'nullable|date',
             'items' => 'array',
             'items.*.gear_id' => 'required|integer',
             'items.*.quantity' => 'nullable|integer|min:1',
             'items.*.unit_price' => 'nullable|numeric|min:0',
         ]);
 
-        return response()->json(GearRentalService::quote($data['items'] ?? [], (int) $data['days'], $data['rental_warehouse_id'] ?? null, $data['rental_id'] ?? null));
+        return response()->json(GearRentalService::quote($data['items'] ?? [], (int) $data['days'], $data['rental_warehouse_id'] ?? null, $data['rental_id'] ?? null, $data['start_at'] ?? null));
     }
 
     // multipart: `data` (JSON) + optional `id_card` image
@@ -224,6 +232,7 @@ class GearRentalController extends Controller
             'email' => 'nullable|email|max:255',
             'phone' => 'required|string|max:50',
             'id_number' => 'nullable|string|max:60',
+            'lang' => 'nullable|in:ka,us',
             'start_at' => 'required|date',
             'days' => 'required|integer|min:1|max:365',
             'discount' => 'nullable|numeric|min:0',
@@ -244,17 +253,99 @@ class GearRentalController extends Controller
         return response()->json($this->row($rental->fresh(['items', 'warehouse:id,name', 'user:id,name,surname'])), $id ? 200 : 201);
     }
 
+    /**
+     * Gear back at the shop: everything (no `items`) or a part —
+     * items [{id, returned, lost, damage_note}], late_fee, damage_charge, deposit_kept,
+     * deposit_returned, paid, return_note. See GearRentalService::process_return.
+     */
     public function return_rental(Request $request, $id)
     {
         if ($auth = PermissionService::authorize('gear_rental', 'edit')) return $auth;
 
+        $data = $request->validate([
+            'items' => 'nullable|array',
+            'items.*.id' => 'required|integer',
+            'items.*.returned' => 'nullable|integer|min:0|max:1000',
+            'items.*.lost' => 'nullable|integer|min:0|max:1000',
+            'items.*.damage_note' => 'nullable|string|max:500',
+            'late_fee' => 'nullable|numeric|min:0|max:100000',
+            'damage_charge' => 'nullable|numeric|min:0|max:100000',
+            'deposit_kept' => 'nullable|numeric|min:0|max:100000',
+            'deposit_returned' => 'nullable|boolean',
+            'paid' => 'nullable|boolean',
+            'return_note' => 'nullable|string|max:5000',
+        ]);
+
         $rental = Rental::findOrFail($id);
         if ($rental->status !== Rental::ACTIVE) return response()->json(['message' => 'This rental is not active.'], 422);
+        if (!array_key_exists('deposit_returned', $data)) $data['deposit_returned'] = true;
 
-        GearRentalService::mark_returned($rental, $request->boolean('deposit_returned', true));
-        if ($request->boolean('paid') && !$rental->paid_at) { $rental->paid_at = now(); $rental->save(); }
+        $rental = GearRentalService::process_return($rental, $data);
 
         return response()->json($this->row($rental->fresh(['items', 'warehouse:id,name', 'user:id,name,surname'])));
+    }
+
+    // receipt mail to the renter (rental e-mail), in the rental's language or `lang`
+    public function send_receipt(Request $request, $id)
+    {
+        if ($auth = PermissionService::authorize('gear_rental', 'show')) return $auth;
+        $request->validate(['lang' => 'nullable|in:ka,us', 'email' => 'nullable|email|max:255']);
+
+        $rental = Rental::findOrFail($id);
+        $email = $request->input('email') ?: $rental->email;
+        if (!$email) return response()->json(['message' => 'This rental has no e-mail — add one first.'], 422);
+
+        \Illuminate\Support\Facades\Notification::route('mail', $email)
+            ->notify(new \App\Notifications\rental\RentalReceiptNotification($rental->id, $request->input('lang') ?: $rental->lang));
+
+        return response()->json(['sent' => true, 'email' => $email]);
+    }
+
+    // ───────────── gear: life, checks, stats ─────────────
+
+    public function gear_stats(Request $request)
+    {
+        if ($auth = PermissionService::authorize('gear_rental', 'show')) return $auth;
+        return response()->json(GearRentalService::gear_stats((int) $request->query('days', 90)));
+    }
+
+    public function get_inspections($gear_id)
+    {
+        if ($auth = PermissionService::authorize('gear_rental', 'show')) return $auth;
+        $gear = RentalGear::findOrFail($gear_id);
+        return $gear->inspections()->with(['user:id,name,surname'])->limit(200)->get()->map(fn ($i) => array_merge($i->toArray(), [
+            'warehouse_name' => optional(RentalWarehouse::find($i->rental_warehouse_id))->name,
+        ]));
+    }
+
+    public function add_inspection(Request $request, $gear_id)
+    {
+        if ($auth = PermissionService::authorize('gear_rental', 'edit')) return $auth;
+        $gear = RentalGear::findOrFail($gear_id);
+        $data = $request->validate([
+            'inspected_at' => 'nullable|date|before_or_equal:today',
+            'result' => 'required|in:' . implode(',', \App\Models\Shop\Rental\RentalGearInspection::RESULTS),
+            'pieces' => 'nullable|integer|min:0|max:100000',
+            'rental_warehouse_id' => 'nullable|integer|exists:rental_warehouses,id',
+            'note' => 'nullable|string|max:1000',
+        ]);
+        $i = GearRentalService::add_inspection($gear, $data, $request->user());
+        return response()->json($i, 201);
+    }
+
+    // removes the record only — retired pieces are not put back on the stock
+    public function del_inspection($id)
+    {
+        if ($auth = PermissionService::authorize('gear_rental', 'del')) return $auth;
+        \App\Models\Shop\Rental\RentalGearInspection::findOrFail($id)->delete();
+        return response()->json(['deleted' => true]);
+    }
+
+    // past renters for "rent again" (personal no. / phone / name / e-mail)
+    public function search_renters(Request $request)
+    {
+        if ($auth = PermissionService::authorize('gear_rental', 'show')) return $auth;
+        return response()->json(GearRentalService::search_renters((string) $request->query('q', '')));
     }
 
     public function cancel_rental($id)
@@ -379,7 +470,10 @@ class GearRentalController extends Controller
     // table / modal row
     private function row(Rental $r): array
     {
-        return array_merge($r->toArray(), [
+        return array_merge($r->toArray(), GearRentalService::late_info($r), [
+            'pieces_out' => (int) $r->items->sum(fn ($i) => $i->outstanding),
+            'is_partly_back' => $r->status === Rental::ACTIVE && $r->items->sum('returned_quantity') + $r->items->sum('lost_quantity') > 0,
+            'has_started' => $r->start_at ? $r->start_at->lte(now()) : true,
             'renter' => trim($r->name . ' ' . $r->surname),
             'warehouse_name' => optional($r->warehouse)->name,
             'gear_summary' => $r->items->map(fn ($i) => $i->quantity . '× ' . $i->gear_name)->implode(', '),

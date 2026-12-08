@@ -82,7 +82,7 @@ class GuideTourDetailsTest extends TourTestCase
         return $r->fresh();
     }
 
-    public function test_guide_sees_reservation_details_contacts_only_after_confirmation(): void
+    public function test_guide_sees_all_reservation_details_also_before_confirmation(): void
     {
         $tour = $this->tour();
         $helper = $this->user(['name' => 'Helper']);
@@ -92,15 +92,19 @@ class GuideTourDetailsTest extends TourTestCase
 
         $res = $this->getJson('/api/set_tour/get_reservation/get_guide_reservation/' . $r->id)->assertOk()
             ->assertJsonPath('id', $r->id)->assertJsonPath('verified', false)->assertJsonPath('tour.id', $tour->id);
-        $this->assertNull($res->json('email'));
-        $this->assertNull($res->json('phone'));
-        $this->assertNull($res->json('text'));
+        // everything from the start: contacts, message, confirmation state
+        $this->assertSame('nino@example.test', $res->json('email'));
+        $this->assertSame('599000000', $res->json('phone'));
+        $this->assertSame('See you', $res->json('text'));
         $this->assertSame('Nino', $res->json('name'));
 
-        // list: unconfirmed → contacts hidden too
+        // list: unconfirmed → contacts shown too
         $row = collect($this->getJson('/api/set_tour/get_reservation/get_user_reservations')->assertOk()->json())->firstWhere('id', $r->id);
         $this->assertNotNull($row);
-        $this->assertNull($row['email']);
+        $this->assertSame('nino@example.test', $row['email']);
+        $this->assertSame('599000000', $row['phone']);
+        $this->assertSame(0, (int) $row['verificate']);
+        $this->assertSame('See you', $row['text']);
 
         DB::table('tour_reservations')->where('id', $r->id)->update(['verificate' => 1]);
         $this->getJson('/api/set_tour/get_reservation/get_guide_reservation/' . $r->id)->assertOk()

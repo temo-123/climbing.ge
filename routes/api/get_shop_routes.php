@@ -68,6 +68,14 @@ Route::group(['namespace'=>'Api\Shop'], function() {
         Route::post('/reservation_status/{reservation_id}', 'reservation_status')->middleware('throttle:30,1');
         Route::post('/verify_reservation/{reservation_id}', 'verify_reservation')->middleware('throttle:10,1');
     });
+    // guest pages of a tour reservation — token = access (docs/FUNCTIONS_DOCS/shop/tour_trip_tools.md)
+    Route::controller(\App\Http\Controllers\Api\Shop\TourGuestController::class)->prefix('tour_guest')->group( function() {
+        Route::get('/manage/{id}', 'manage')->middleware('throttle:30,1');
+        Route::post('/request/{id}', 'add_request')->middleware('throttle:6,1');
+        Route::get('/review/{id}', 'review_form')->middleware('throttle:30,1');
+        Route::post('/review/{id}', 'save_review')->middleware('throttle:10,1');
+        Route::get('/tour_reviews/{tour_id}', 'tour_reviews')->whereNumber('tour_id');
+    });
     /*
     *   Tours and tour categories routes
     */

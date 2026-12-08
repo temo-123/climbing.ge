@@ -31,8 +31,9 @@ deletes a reservation or a donation).
 | Subcategory | — | products (`subcategory_id` → NULL, shown in "all", can be filed again) |
 | Category | its subcategories | products (their `subcategory_id` → NULL) |
 | Warehouse | empty stock rows, seller links | orders (`warehouse_id` → NULL). **Refused (422) while it still holds stock** |
-| Tour | images, prices, seasons, guide links | **reservations** — `tour_id` → NULL, they keep `tour_title` / `tour_title_ka`; lists and modals show "(tour deleted)" |
+| Tour | images, prices, seasons, guide links, gear links (`tour_gear_relations`) | the shared gear items (`tour_gears`); **reservations** — `tour_id` → NULL, they keep `tour_title` / `tour_title_ka`; lists and modals show "(tour deleted)" |
 | Tour category | — | tours (`category_id` → NULL) |
+| Tour gear item | its links to every tour (`tour_gear_relations`, CASCADE) | reservations: `gear_rent` is a JSON snapshot of the names, nothing points at the item ([tour_gear.md](../FUNCTIONS_DOCS/shop/tour_gear.md)) |
 | Sale campaign | its groups | order lines (`sale_campaign_id` → NULL) |
 | Shipping region | — | **refused (422) while an order's address (`user_adreses` on an order, `custom_order_addresses` on a custom order) uses it** — edit it instead. Addresses on no order keep a dead `region_id`; checkout then blocks with `address_region_missing` instead of shipping for free |
 | Service | gallery images, its en/ka rows (`locale_services`, deleted in code — the key points from the service to them) | — |

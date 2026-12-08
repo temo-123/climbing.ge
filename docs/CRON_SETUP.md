@@ -12,6 +12,9 @@ protected function schedule(Schedule $schedule)
     $schedule->command('app:generate-merchant-feed')->daily();
     $schedule->command('app:send-back-in-stock')->hourly();      // shop back-in-stock emails
     $schedule->command('app:announce-sale-campaigns')->hourly(); // big sales: "sale is coming" mail
+    $schedule->command('app:gear-rental-tasks')->hourlyAt(5);  // rental reminders / overdue / ID photo clean-up
+    $schedule->command('app:tour-tasks')->hourlyAt(10);        // tour confirm reminder / expiry / trip reminder / review request
+    $schedule->command('app:shop-tasks')->hourlyAt(15);        // unconfirmed COD orders, abandoned carts
 }
 ```
 
@@ -22,6 +25,9 @@ protected function schedule(Schedule $schedule)
 - **`app:send-seasonal-campaigns`** (`app/Console/Commands/SendSeasonalCampaigns.php`, **daily at 10:30**) — [seasonal campaigns](FUNCTIONS_DOCS/user/seasonal_campaigns.md): mails due users content picked for the season. Queues `SeasonalCampaignMessage`, so it needs the queue worker.
 
 - **`app:announce-sale-campaigns`** (`app/Console/Commands/AnnounceSaleCampaigns.php`, **hourly**) — [big sales](FUNCTIONS_DOCS/shop/sale_campaigns.md#sale-is-coming-e-mail): mails subscribers once about a published sale that starts within 7 days. Queues `SaleCampaignMessage`, so it needs the queue worker. `--dry` counts only.
+- **`app:gear-rental-tasks`** (`app/Console/Commands/GearRentalTasks.php`, **hourly at :05**) — [gear rental](FUNCTIONS_DOCS/shop/gear_rental.md#scheduled-jobs): due-tomorrow reminder, overdue mail, ID photo deletion. Queued mails.
+- **`app:tour-tasks`** (`app/Console/Commands/TourTasks.php`, **hourly at :10**) — [tour trip tools](FUNCTIONS_DOCS/shop/tour_trip_tools.md#scheduled-jobs): unconfirmed reservation reminder + expiry, trip reminder with `.ics`, review request. Queued mails.
+- **`app:shop-tasks`** (`app/Console/Commands/ShopTasks.php`, **hourly at :15**) — [shop tools](FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md#scheduled-jobs): unconfirmed cash-on-delivery order reminder + auto-cancel (stock back), abandoned-cart reminder. Queued mails.
 - **`app:send-back-in-stock`** (`app/Console/Commands/SendBackInStockNotifications.php`, **hourly**) — emails users whose "notify me when back in stock" product option has stock again (see [SHOP.md](SHOP.md#productpagevue--product-detail)). Queues `UserNotifications` jobs, so it also needs the queue worker. Not part of `npm run build`.
 
 All three are also chained onto the end of `npm run build` (see `package.json`'s `build` script) — the schedule keeps them fresh day-to-day between deploys, the build step means a deploy doesn't have to wait for the next midnight run to reflect what just shipped.

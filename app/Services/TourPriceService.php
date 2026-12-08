@@ -44,6 +44,8 @@ class TourPriceService
             'rules' => $rules->values(),
             // season, duration options, start days, lead time (TourScheduleService)
             'schedule' => TourScheduleService::public_schedule($tour),
+            // gear list for the reservation form (TourGearService)
+            'gear' => TourGearService::tour_gear($tour),
         ];
     }
 

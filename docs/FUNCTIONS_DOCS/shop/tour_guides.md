@@ -20,6 +20,9 @@ Migration `2026_11_11_100000_add_tour_guide_roles_and_reservation_guide.php` bac
 
 ## Rules
 
+- **Who gets a new reservation:** the general guide, unless they marked those days as days off, then a free guide of the tour (with the 15 % fee). See [tour_trip_tools.md](tour_trip_tools.md#guide-days-off--who-gets-a-new-reservation).
+- **Guide in charge may also** cancel / mark no-show / reopen and answer guest requests on their reservations ([tour_trip_tools.md](tour_trip_tools.md#reservation-states)).
+
 - **First guide = general.** `add_guide` sets `is_main` when the tour had no guide, and then also gives reservations that had nobody in charge to that guide. A new tour's creator is its first guide.
 - **New reservation** → `guide_id` = the general guide (`TourReservationService::create`).
 - **Switch** (`assign`) only to a guide of the reservation's tour, otherwise 422 "This user is not a guide of this tour". It is logged, and mails go out (see below). Switching to the same guide does nothing.
@@ -39,7 +42,7 @@ Migration `2026_11_11_100000_add_tour_guide_roles_and_reservation_guide.php` bac
 |---|---|---|
 | Reservation confirmed by the guest (subject "✅ Guest confirmed reservation #N") | **guide in charge** + info@ (sites.email). All tour guides only when nobody is in charge. | `emails/tour/reservation_confirmed_guide`. The trip card shows "🧭 Guide" (name, email, phone). |
 | New reservation (admin notice) | info@ | `emails/tour/admin_new_reservation`, also with the 🧭 Guide row |
-| Switch / handover / guide removed | **exactly two mails:** the new guide + info@ (the info@ copy has office wording: "🧭 Reservation #N is now with <guide>") | `guide_assigned`: "🧭 A reservation is now yours". Previous guide, who changed it, an optional note, Call / Email buttons when confirmed, the trip card, dashboard link. |
+| Switch / handover / guide removed | **exactly two mails:** the new guide + info@ (the info@ copy has office wording: "🧭 Reservation #N is now with <guide>") | `guide_assigned`: "🧭 A reservation is now yours". Previous guide, who changed it, an optional note, Call / Email buttons and the guest's contacts **also before the guest confirmed** (the text then says they haven't confirmed yet and that another mail follows when they do), the trip card, dashboard link. |
 | Reservation confirmed | the guest | `reservation_confirmed_client`: "Your guide" = the guide in charge |
 
 A failing mail is logged (`Tour guide switch mail failed`) and never blocks the switch.
@@ -77,7 +80,7 @@ Next to it, the 👁 **"Tour details"** column (`tour › show`) opens the read-
 - **Dashboard:**
   - a **By guide (open trips)** panel with trips, confirmed and persons per guide in charge ("Nobody in charge" in orange)
   - calendar tooltips show 🧭 guide
-- **"My tours reservations"** (`get_user_reservations`): only the reservations in my charge (see [Guide role & Guide page](#guide-role--guide-page)). Unconfirmed rows are yellow.
+- **"My tours reservations"** (`get_user_reservations`): only the reservations in my charge (see [Guide role & Guide page](#guide-role--guide-page)). Row colours: see [Reservation row colours](#reservation-row-colours).
 
 ## Endpoints
 
@@ -90,7 +93,7 @@ Next to it, the 👁 **"Tour details"** column (`tour › show`) opens the read-
 | POST | `set_tour/handover_tour/{tour_id}` `{user_id, move_reservations, notify_clients}` | `tour › edit`, returns `moved` |
 | GET | `set_tour/get_tour_open_reservations/{tour_id}` | `tour_reservation › show` |
 | POST | `set_tour/set_reservation/assign_guide/{reservation_id}` `{user_id, note?, notify_client?}` | `tour_reservation › edit`, returns fresh details |
-| GET | `set_tour/get_reservation/get_guide_reservation/{id}` | the guide in charge, or `tour_reservation › show`. Read-only details, guest contacts only after confirmation |
+| GET | `set_tour/get_reservation/get_guide_reservation/{id}` | the guide in charge, or `tour_reservation › show`. Read-only, all data: contacts, message, trip answers, confirmation status (also before the guest confirms) |
 | GET | `set_tour/get_reservation/get_guide_reservation_stats` | `tour_guide › show` or `tour_reservation › show`. The reservations dashboard (`TourReservationService::dashboard_stats($me)`) for **only the reservations in my charge**; tour names only for those tours |
 | GET | `set_tour/get_guide_tour/{tour_id}` | `tour_guide › show` **and** a guide of that tour or in charge of one of its reservations, or `tour › show`. Read-only tour details for the Guide page modal (`TourGuideService::guide_tour`) |
 
@@ -115,23 +118,32 @@ Rules:
   - facts: location, duration, season, start weekdays, booking lead days, max group size
   - the price list (days × group size, per person / per group / on request)
   - the tour's guides with ★ and phone / email
-  - **My reservations on this tour** (`my_reservations` = `TourGuideService::guide_reservations($me, $tour)`, same 60-day window as the page) in the shared admin table: #, date, guest, contact (only after the guest confirms), persons, days, language, price, fee, message (only after confirmation), confirmed ✓/✗, completed ✓/✗. Unconfirmed rows are yellow, past trips muted.
+  - **My reservations on this tour** (`my_reservations` = `TourGuideService::guide_reservations($me, $tour)`, same 60-day window as the page) in the shared admin table: #, date, guest (click → reservation details modal), contact, persons, days, language, experience, gear, getting there, price, fee, message, confirmation, completed ✓/✗, 👁 details. Row colours: [Reservation row colours](#reservation-row-colours).
   - "Open the tour page" link, only when the tour is published
-- **my reservations table** (`reservations_table`, `TabsComponent`, no bulk selection): upcoming first, then past trips of the last 60 days. Columns: #, tour (click → tour details), check-in, days, persons, guest (click → reservation details modal), contact (**only after the guest confirms**), language, price, fee, confirmed ✓/✗, completed ✓/✗, 👁 details. Unconfirmed rows are yellow, past rows muted. It replaced the upcoming cards and the folded past table.
+- **my reservations table** (`reservations_table`, `TabsComponent`, no bulk selection): upcoming first, then past trips of the last 60 days. Columns: #, tour (click → tour details), check-in, days, persons, guest (click → reservation details modal), contact, language, experience, gear, getting there, price, fee, confirmation, completed ✓/✗, 👁 details. Row colours: [Reservation row colours](#reservation-row-colours). It replaced the upcoming cards and the folded past table.
 - the tour details modal photo fills its 16:9 frame (max 420px high) and the thumbs fill theirs. `<site-img>` wraps the `<img>` in `div#image`, which the modal stretches with `:deep(#image)`.
 - only reservations with a date are listed
 
 "My tours reservations" (`/user_tours_reservations_list`, menu "Tour guide" → "My tours reservations", `GET set_tour/get_reservation/get_user_reservations`) works for any logged-in guide without admin permissions; the guide mails link there.
 - Rows: **only my reservations** — the ones where I'm the guide in charge (`guide_id` = me), on any tour. Other guides' reservations of the same tour are not listed (admins use "All tours reservations").
-- Guest email / phone / address / message are **null until the guest confirms** (unless I have `tour_reservation › show`), same rule as the Guide page.
+- Guides see **all guest data from the start**, also before the guest confirms: email, phone, where they're from, message, trip answers. The **Confirmation** column (`confirm_label`, `services/shop/tourTrip.js`) says "✓ Confirmed · 12 Nov, 14:05 · by email" or "⏳ Waiting for the guest · mail sent 12 Nov, 10:00 · 2 times". Row colours: [Reservation row colours](#reservation-row-colours).
 - The guide's reservations dashboard (cards + calendar, `mine`) above the table, as on the admin reservations page.
-- Admin table (`TabsComponent`, no bulk selection): #, tour (click → tour details modal), check-in, days, persons, guest (click → details), contact, language, price, fee, confirmed ✓/✗, completed ✓/✗, 👁 details. Rows: unconfirmed yellow, past muted.
-- **Reservation details modal** (`user/pages/tour/modal/GuideReservationDetailsModal.vue`, `GET set_tour/get_reservation/get_guide_reservation/{id}` → `TourGuideService::guide_reservation_details`). Allowed only for its guide in charge (`can_see_reservation`), or `tour_reservation › show`. Read-only:
-  - status bar (waiting / confirmed / check-in passed / completed, with "in N days")
-  - trip: tour (click → tour details modal), location, check-in, duration, persons, language, price (+ per person for group prices), fee, completed
-  - guest: name, then phone / email / from, Call / Email buttons and message, but only after confirmation ("Waiting for the guest to confirm" before)
-  - guide in charge with ★ and contacts, the tour's other guides, guide change history
-  - made / confirmed dates
+- Admin table (`TabsComponent`, no bulk selection): #, tour (click → tour details modal), check-in, days, persons, guest (click → details), contact, language, experience, gear, getting there, price, fee, confirmation, completed ✓/✗, 👁 details. Row colours: [Reservation row colours](#reservation-row-colours).
+- **Reservation details modal**: the **same modal as the admin** (`user/pages/tour/modal/TourReservationDetailsModal.vue` with the `guide` prop; the old `GuideReservationDetailsModal.vue` is gone). It loads `GET set_tour/get_reservation/get_guide_reservation/{id}` → `TourGuideService::guide_reservation_details`, allowed only for the guide in charge (`can_see_reservation`) or `tour_reservation › show`. It shows the same layout as the admin modal:
+  - head: status, tour (click → tour details modal), reservation number and date
+  - **the guest's message**, full width under the facts (before confirming too)
+  - facts: check-in ("in N days"), persons, duration (+ the tour's length text), language, price + breakdown
+  - confirmation timeline
+  - guest: name, email, phone, from — always (unconfirmed: the note "Waiting for the guest to confirm the reservation by email")
+  - **Trip details:** experience, gear, transfer and the tour's gear list ([tour_gear.md](tour_gear.md))
+  - tour + its guides (with a **Tour details** button)
+  - guide in charge + change history
+  - completion & fee
+  - Email / Call / Add to Google Calendar
+  
+  **Read-only:** no verify / resend, no linked accounts or "same email" note, no guide switch, no completion / fee buttons, no delete. `guide_reservation_details` sends the admin field names (`verificate`, `verify_method`, `verify_sent_at/count`, `tour_id`, `tour_title(_ka)`, tour `us/ka_duration`, `min_price`), plus `climbing_experience`, `gear_choice`, `gear_rent`, `transfer`, `tour_gear`. The trip details aren't private, so the guide sees them before confirmation too.
+- Opened from: the guide's dashboard calendar, the "My reservations" table (guest / 👁), and the **tour details modal → My reservations on this tour** (guest name / 👁, the modal emits `show_reservation`).
+- Admin: a calendar trip that isn't in the current table rows opens by id (`open_by_id`).
 
 ## Fee & completion
 
@@ -153,7 +165,7 @@ Migration `2026_11_11_120000_add_language_completion_commission_to_tour_reservat
 - **Where:**
   - **Details modal:** a "Completion & fee" card with Mark completed / Mark fee paid and the rule text.
   - **Manage tour & guides modal:** a **To settle** list with confirmed past trips not marked completed and unpaid fees, each with buttons.
-  - **Reservations table:** Fee ("81 € · unpaid / paid ✓") and Completed columns. Row colours: red = fee unpaid, green = completed, grey = ended but not marked.
+  - **Reservations table:** Fee ("81 € · unpaid / paid ✓") and Completed columns. Row colours: [Reservation row colours](#reservation-row-colours).
   - **Dashboard:** a **Fees unpaid** card (sum, count, trips to mark completed).
   - **Guide's own page:** a Fee column.
 - **Mails:** staff mails (`guide_assigned`, `reservation_confirmed_guide`, `admin_new_reservation`) show an amber **climbing.ge fee · 15%** box ("81 EUR", ✓ paid, "please pay it after the tour"). `guide_assigned` adds a one-line explanation. **Guest mails never show the fee.**
@@ -172,6 +184,22 @@ The public `get_tour/get_all_tours` and `get_tour/{lang}/{url_title}` used to se
 ## Toasts
 
 The tour admin components (details modal, Prices tab, Season & duration tab) used `this.$notify`, which the user panel doesn't have, so their success and error messages never showed. They now use the app toast: `this.$bus.$emit('toast', { type, message })`.
+
+## Reservation row colours
+
+Cancelled / no-show / expired reservations are grey (`cg-row-muted`), before every other colour ([tour_trip_tools.md](tour_trip_tools.md#reservation-states)).
+
+Every reservation table uses the same colours, one per row, first match wins (`reservation_state()` / `reservation_row_marks()` / `reservation_row_class()` in `resources/js/services/shop/tourTrip.js`):
+
+| Colour | When |
+|---|---|
+| 🟢 green (`table-success`) | the trip is **finished** and the guide hasn't paid the climbing.ge fee yet |
+| plain | the trip is **finished** (fee paid, or no fee) |
+| 🔴 red (`table-danger`) | **not confirmed** by the guest yet |
+| 🔵 blue (`table-info`) | **with another guide**: a helper guide (not the tour's general guide) is in charge, so there is a fee. **Admin tables only** |
+| 🟡 yellow (`table-warning`) | **confirmed** |
+
+"Finished" = marked completed, or the trip's last day (check-in + days − 1) is before today. Tables: All tours reservations + Declarations (admin), Manage tour & guides → open reservations / To settle (admin), My tours reservations, Guide page, tour details modal → My reservations (guides). The table legend shows the chips with counts.
 
 ## i18n
 

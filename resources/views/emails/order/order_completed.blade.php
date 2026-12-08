@@ -1,9 +1,11 @@
 @component('mail::message')
-# Your order is complete! 🎉
+# {{ $l['title'] }}
 
-Hi{{ $name ? ' ' . $name : '' }}! Your order **#{{ $order_id }}** is done. Thanks for gearing up with us.
+{{ $l['hi'] }}{{ $name ? ' ' . $name : '' }}! {{ sprintf($l['done'], $order_id) }}
 
-@if(count($products))
+@if(!empty($lines['items']))
+@include('emails.shop.partials.order_lines', ['lines' => $lines])
+@elseif(count($products))
 @component('mail::panel')
 @foreach($products as $p)
 **{{ $p['title'] }}**@if(!empty($p['options'])) — {{ implode(', ', $p['options']) }}@endif<br>
@@ -11,14 +13,14 @@ Hi{{ $name ? ' ' . $name : '' }}! Your order **#{{ $order_id }}** is done. Thank
 @endcomponent
 @endif
 
-How did it go? Tell us about the delivery and rate the gear you got. It takes a minute, and your product reviews help other climbers choose.
+{{ $l['ask'] }}
 
 @component('mail::button', ['url' => $review_url, 'color' => 'success'])
-Rate my order
+{{ $l['button'] }}
 @endcomponent
 
-<p style="font-size:13px;color:#87939b;">The delivery review is only seen by our team. Product reviews appear on the product pages.</p>
+<p style="font-size:13px;color:#87939b;">{{ $l['note'] }}</p>
 
-Happy climbing! 🧗<br>
-The {{ config('app.name') }} team
+{{ $l['bye'] }}<br>
+{{ $l['team'] }}
 @endcomponent

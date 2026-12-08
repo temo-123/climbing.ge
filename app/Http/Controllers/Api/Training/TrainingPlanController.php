@@ -63,7 +63,15 @@ class TrainingPlanController extends Controller
             'sessions' => $plan->sessions->map(fn($session) => [
                 'dayIndex' => $session->day_index,
                 'dayLabel' => $session->day_label,
-                'workouts' => $session->planSessionTrainings->map(
+                // workouts = the main block only (older app builds read just this list);
+                // warmups / cooldowns are optional and may be empty. docs/FUNCTIONS_DOCS/training/warmup_cooldown.md
+                'workouts' => $session->block_rows('main')->map(
+                    fn($pst) => TrainingController::format($pst->training, $entitledGroupIds, $locked)
+                )->values(),
+                'warmups' => $session->block_rows('warmup')->map(
+                    fn($pst) => TrainingController::format($pst->training, $entitledGroupIds, $locked)
+                )->values(),
+                'cooldowns' => $session->block_rows('cooldown')->map(
                     fn($pst) => TrainingController::format($pst->training, $entitledGroupIds, $locked)
                 )->values(),
             ])->values(),

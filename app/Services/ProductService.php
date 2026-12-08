@@ -233,6 +233,15 @@ class ProductService extends LocaleContentService
         return $reponce;
     }
 
+    /** the category's size guide text for a product, or null (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md#size-guides) */
+    public static function size_guide($product, $locale): ?string
+    {
+        $cat = \Illuminate\Support\Facades\DB::table('product_subcategories as s')->join('product_categories as c', 'c.id', '=', 's.category_id')
+            ->where('s.id', $product->subcategory_id ?? 0)->first(['c.us_size_guide', 'c.ka_size_guide']);
+        if (!$cat) return null;
+        return $locale === 'ka' ? ($cat->ka_size_guide ?: $cat->us_size_guide) : ($cat->us_size_guide ?: $cat->ka_size_guide);
+    }
+
     public static function get_locale_product_in_page_use_locale($product, $locale)
     {
         $product_data = [];
@@ -284,6 +293,9 @@ class ProductService extends LocaleContentService
         $has_discount = $priced->contains(fn ($o) => (float) $o->discount > 0);
         $max_discount = $has_discount ? $priced->max('discount') : 0;
 
+        // size guide of the product's category (lines "S | 86-90", first = header), page language first
+        $size_guide = self::size_guide($product['global_data'], $locale);
+
         if($has_discount){
             array_push($product_data, [
                 "global_product"=>$product['global_data'],
@@ -301,6 +313,7 @@ class ProductService extends LocaleContentService
                 'has_discount' => $has_discount,
                 'max_discount' => $max_discount,
                 'out_of_stock' => $out_of_stock,
+                'size_guide' => $size_guide,
             ]);
         }
         else{
@@ -316,6 +329,7 @@ class ProductService extends LocaleContentService
                 'gallery_images' => $gallery_images,
                 'has_discount' => $has_discount,
                 'out_of_stock' => $out_of_stock,
+                'size_guide' => $size_guide,
             ]);
         }
 

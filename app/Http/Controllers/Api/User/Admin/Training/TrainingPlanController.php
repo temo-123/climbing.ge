@@ -192,6 +192,11 @@ class TrainingPlanController extends Controller
             'sessions.*.day_label' => 'required_with:sessions|string|max:40',
             'sessions.*.training_ids' => 'nullable|array',
             'sessions.*.training_ids.*' => 'integer|exists:trainings,id',
+            // optional warm-up / cool-down per day (any training may be used; docs/FUNCTIONS_DOCS/training/warmup_cooldown.md)
+            'sessions.*.warmup_ids' => 'nullable|array|max:5',
+            'sessions.*.warmup_ids.*' => 'integer|exists:trainings,id',
+            'sessions.*.cooldown_ids' => 'nullable|array|max:5',
+            'sessions.*.cooldown_ids.*' => 'integer|exists:trainings,id',
             'translations' => 'nullable|array',
         ]);
     }
@@ -205,11 +210,16 @@ class TrainingPlanController extends Controller
                 'day_label' => $session['day_label'],
             ]);
 
-            foreach (array_values($session['training_ids'] ?? []) as $index => $trainingId) {
-                $planSession->planSessionTrainings()->create([
-                    'training_id' => $trainingId,
-                    'sort_order' => $index,
-                ]);
+            // one ordered list per block; sort_order runs through the whole day (warm-up → main → cool-down)
+            $order = 0;
+            foreach (['warmup' => 'warmup_ids', 'main' => 'training_ids', 'cooldown' => 'cooldown_ids'] as $block => $key) {
+                foreach (array_values($session[$key] ?? []) as $trainingId) {
+                    $planSession->planSessionTrainings()->create([
+                        'training_id' => $trainingId,
+                        'block' => $block,
+                        'sort_order' => $order++,
+                    ]);
+                }
             }
         }
     }

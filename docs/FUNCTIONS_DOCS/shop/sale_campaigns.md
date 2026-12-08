@@ -84,6 +84,8 @@ Moving the start date of a sale that was announced but hasn't started yet clears
 - Audience (`audience_query()`): confirmed e-mail, not banned, not under 13, `shop_sales` alert not off (**on when missing**, also for users without a preferences row), `all_off` not on.
 - One mail per person per sale: `content_notification_logs` row (`notifiable_type = SaleCampaign`, `notification_key = sale_announce`, unique key). Shows in Notification analytics as "Big Sale Coming".
 - Mail `App\Mail\SaleCampaignMessage` → `resources/views/emails/shop/sale_campaign_announce.blade.php` (`climbing` theme): title, "up to N% off", dates, text, favourites tip, "See the sale" button (`/sale_products?campaign=<id>` + UTM `sale_<id>`), manage-alerts + unsubscribe-all links and `List-Unsubscribe` headers. Language from `users.lang`.
+- **"What will be on sale" grid** (`SaleCampaignService::mail_products($c, $loc, 6)`, rendered by the shared `emails/shop/partials/product_grid` — [mail_design.md › Product cards](../global/mail_design.md#product-cards)): up to 6 products, 3 per row — photo (first option photo, absolute shop URL), name (KA / EN) linking to the product page (+ UTM), a red "−N%" pill, the sale price in bold and the old price struck through. Then "and N more products on sale →" to the sale page. Products: published (`published = 1`), getting > 0% from **this** sale — the same resolver as the admin preview, so it works a week before the start. Per product the cheapest variant on sale; an own bigger discount stays (never stacks). With a photo first, then the biggest %. Built once per language per announcement, not per person.
+- Before 2026-12-08 the button linked to `/sale?campaign=…`, a route the shop doesn't have, and the panel printed "**When:**" with raw asterisks (markdown inside an HTML block). Both fixed.
 - Users switch it off under Options → Notifications → **Shop sales** (`shop_sales`). `update_user_notification_data` keeps the saved value when an older client doesn't send the key.
 
 ## Rules / gotchas
@@ -98,4 +100,4 @@ Moving the start date of a sale that was announced but hasn't started yet clears
 - `app/Http/Controllers/Api/User/Admin/Shop/SaleCampaignController.php` (admin), `app/Http/Controllers/Api/Shop/SaleCampaignController.php` (banners)
 - `app/Console/Commands/AnnounceSaleCampaigns.php`, `app/Mail/SaleCampaignMessage.php`
 - Migrations `2026_12_01_120000_create_sale_campaigns_tables.php`, `2026_12_01_120100_sync_sale_campaign_permissions_with_admin_role.php`
-- Tests: `tests/Feature/Orders/SaleCampaignTest.php`
+- Tests: `tests/Feature/Orders/SaleCampaignTest.php` (incl. the mail's product grid)

@@ -23,7 +23,18 @@ export function in_season(schedule, day) {
 }
 
 // why a start day can't be chosen: null (ok) | 'past' | 'lead' | 'weekday' | 'season' | 'end'
-export function start_problem(schedule, day, days) {
+// places left for a trip starting on `day` (daily capacity over all groups, every trip day),
+// or null when the tour has no daily limit (schedule.capacity — TourTripService::capacity_info)
+export function places_left(schedule, day, days) {
+    const cap = schedule && schedule.capacity
+    if (!cap || !cap.daily) return null
+    const n = Math.max(parseInt(days, 10) || 1, 1)
+    let max = 0
+    for (let i = 0; i < n; i++) max = Math.max(max, Number((cap.booked || {})[ymd(add_days(day, i))]) || 0)
+    return Math.max(0, cap.daily - max)
+}
+
+export function start_problem(schedule, day, days, persons = 1) {
     const first = add_days(today(), (schedule && schedule.lead_days) || 0);
     if (day < today()) return 'past';
     if (day < first) return 'lead';
@@ -32,6 +43,8 @@ export function start_problem(schedule, day, days) {
     if (!in_season(schedule, day)) return 'season';
     const n = Math.max(parseInt(days, 10) || 1, 1);
     for (let i = 1; i < n; i++) if (!in_season(schedule, add_days(day, i))) return 'end';
+    const left = places_left(schedule, day, n);
+    if (left !== null && left < Math.max(parseInt(persons, 10) || 1, 1)) return left > 0 ? 'few' : 'full';
     return null;
 }
 

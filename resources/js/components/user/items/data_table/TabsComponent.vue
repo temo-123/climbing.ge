@@ -760,6 +760,7 @@ export default {
 .cg-row-mark-chip.table-warning .cg-row-mark-chip__swatch { background: var(--bs-warning-bg-subtle); box-shadow: none; }
 .cg-row-mark-chip.table-danger .cg-row-mark-chip__swatch { background: var(--bs-danger-bg-subtle); box-shadow: none; }
 .cg-row-mark-chip.table-success .cg-row-mark-chip__swatch { background: var(--bs-success-bg-subtle); box-shadow: none; }
+.cg-row-mark-chip.table-info .cg-row-mark-chip__swatch { background: var(--bs-info-bg-subtle); box-shadow: none; }
 .multi-filter-wrapper {
     display: block;
     margin-bottom: 15px;

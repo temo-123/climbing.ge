@@ -39,6 +39,20 @@
                                     </div>
                                 </div>
                             </div>
+                            <!-- size guide: one row per line, cells split by "|", first line = header (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md#size-guides) -->
+                            <div class="form-group clearfix">
+                                <label class='col-xs-2 control-label'>{{ $t('admin.size_guide.label') }} (EN)</label>
+                                <div class="col-10">
+                                    <textarea v-model="data.us_size_guide" rows="5" maxlength="5000" class="form-control font-monospace" :placeholder="$t('admin.size_guide.placeholder')"></textarea>
+                                </div>
+                            </div>
+                            <div class="form-group clearfix">
+                                <label class='col-xs-2 control-label'>{{ $t('admin.size_guide.label') }} (KA)</label>
+                                <div class="col-10">
+                                    <textarea v-model="data.ka_size_guide" rows="5" maxlength="5000" class="form-control font-monospace" :placeholder="$t('admin.size_guide.placeholder')"></textarea>
+                                    <small class="text-muted">{{ $t('admin.size_guide.help') }}</small>
+                                </div>
+                            </div>
                         </form>
         
                         <subcategoryControl :category_id_prop="data.id"/>
@@ -62,6 +76,8 @@
                     us_name: '',
                     // ru_name: '',
                     ka_name: '',
+                    us_size_guide: '',
+                    ka_size_guide: '',
                 },
 
                 is_back_action_query: true,

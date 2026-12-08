@@ -145,12 +145,13 @@ class OrderController extends Controller
                 "messaged_user_email" => $user->email,
                 "product_id" => $request->product_id,
                 "option_name" => $selected_option->name ?? null,
+                "option_id" => $selected_option->id ?? null,
                 "number" => $request->form_data['number'],
                 "message" => $request->form_data['text']
             ];
 
             Notification::route('mail', $actyve_product_user->email)->notify(new SelerCastamProdactionNotification($info));
-            Notification::route('mail', $user->email)->notify(new BuyerCastamProdactionNotification());
+            Notification::route('mail', $user->email)->notify(new BuyerCastamProdactionNotification($user->lang));
 
             return 'Thank you for message!';
         }
@@ -265,13 +266,15 @@ class OrderController extends Controller
     // Accepts an explicit $user so this can be called from contexts with no
     // authenticated session (e.g. the unauthenticated TBC payment callback) —
     // falls back to Auth::user() for the existing buyer-confirms-by-email path.
-    public function send_order_mail_ot_admin($user = null)
+    public function send_order_mail_ot_admin($user = null, $order = null)
     {
         $user = $user ?: Auth::user();
         $order_info = array(
             'name' => $user->name,
             'surname' => $user->surname,
             'user_id' => $user->id,
+            // the mail lists the order's products (MailProductService::order_lines)
+            'order_id' => $order ? $order->id : null,
         );
         $site_data = Site::first();
         // dd($site_data);
@@ -472,7 +475,7 @@ class OrderController extends Controller
         $order['status_updating_data'] = date("Y-m-d H:i:s");
         $order->update();
 
-        (new static)->send_order_mail_ot_admin();
+        (new static)->send_order_mail_ot_admin(null, $order);
 
         return response()->json(['message' => 'Order confirmed successfully']);
     }
@@ -527,7 +530,7 @@ class OrderController extends Controller
             $buyer = OrderReviewService::buyer($order);
             if (!$buyer['email']) return;
 
-            $products = collect(OrderReviewService::products($order, 'en', null))
+            $products = collect(OrderReviewService::products($order, $buyer['lang'] === 'ka' ? 'ka' : 'en', null))
                 ->map(fn ($p) => ['title' => $p['title'], 'options' => $p['options']])->all();
             $mail = new OrderCompletedNotification(
                 (int) $order->id,

@@ -7,6 +7,8 @@
                     <h1 class="tour-title">{{ tour.locale_data.title }}</h1>
                 </div>
             </section>
+            <!-- guest rating (TourTripService::rating_summary) → jumps to the reviews -->
+            <a v-if="tour.rating" href="#reviews" class="tour-rating"><i class="fa fa-star" aria-hidden="true"></i> {{ tour.rating.average }} · {{ $t('shop.tour.review.count', { n: tour.rating.count }) }}</a>
         </div>
 
         <!-- <breadcrumb /> -->
@@ -56,6 +58,8 @@
             />
         </div>
 
+        <tourReviews :tour_id="tour.global_data.id" />
+
         <div class="gallery-section">
             <gallery
                 :images_prop="tour.tour_images"
@@ -93,6 +97,7 @@
     import breadcrumb from '../../items/BreadcrumbComponent.vue'
     import gallery from '../../items/GalleryComponent.vue'
     import tourMessageForm from '../../items/reservation_forms/TourMessageFormComponent.vue'
+    import tourReviews from '../../items/tour/TourReviewsComponent.vue'
 
     import teamCardsSlider from '../../../global_components/TeamCardsSliderComponent.vue'
     import { schedule_summary } from '../../../../services/shop/tourSchedule.js'
@@ -104,6 +109,7 @@
             breadcrumb,
             gallery,
             tourMessageForm,
+            tourReviews,
             teamCardsSlider
         },
         props:[
@@ -154,6 +160,8 @@
 </script>
 
 <style scoped>
+    .tour-rating { display: inline-flex; gap: .35rem; align-items: center; margin: .25rem 0 .75rem; font-weight: 600; color: var(--cg-ink); text-decoration: none; }
+    .tour-rating .fa { color: #e0a100; }
     .tour-container {
         width: 100%;
         /* padding: 20px; */

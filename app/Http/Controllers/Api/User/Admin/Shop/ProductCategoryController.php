@@ -31,6 +31,10 @@ class ProductCategoryController extends Controller
 
             $new_product_category['us_name'] = $request->data['us_name'];
             $new_product_category['ka_name'] = $request->data['ka_name'];
+            // size guide: lines "S | 86-90 | 70" — first line = header (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md#size-guides)
+            foreach (['us_size_guide', 'ka_size_guide'] as $k) {
+                if (array_key_exists($k, (array) $request->data)) $new_product_category[$k] = mb_substr(trim((string) $request->data[$k]), 0, 5000) ?: null;
+            }
             // $new_product_category['ru_name'] = $request->data['ru_name'];
 
             $new_product_category -> save();
@@ -59,6 +63,10 @@ class ProductCategoryController extends Controller
 
             $editing_product_category['us_name'] = $request->data['us_name'];
             $editing_product_category['ka_name'] = $request->data['ka_name'];
+            // size guide: lines "S | 86-90 | 70" — first line = header (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md#size-guides)
+            foreach (['us_size_guide', 'ka_size_guide'] as $k) {
+                if (array_key_exists($k, (array) $request->data)) $editing_product_category[$k] = mb_substr(trim((string) $request->data[$k]), 0, 5000) ?: null;
+            }
             // $editing_product_category['ru_name'] = $request->data['ru_name'];
 
             $editing_product_category -> save();

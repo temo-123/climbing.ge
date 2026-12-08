@@ -29,6 +29,28 @@ class TrainingController extends Controller
         'category_group_id' => 'nullable|integer|exists:training_category_groups,id',
     ];
 
+    // Warm-up / cool-down use (docs/FUNCTIONS_DOCS/training/warmup_cooldown.md). Not sent = unchanged.
+    private static function role_rules(): array
+    {
+        return [
+            'role' => 'nullable|in:' . implode(',', Training::ROLES),
+            'suits' => 'nullable|array',
+            'suits.*' => 'in:' . implode(',', Training::SUITS),
+        ];
+    }
+
+    private static function roleAttributes(Request $request, array $data): array
+    {
+        $out = [];
+        if ($request->exists('role')) $out['role'] = $data['role'] ?? 'workout';
+        if ($request->exists('suits') || $request->exists('role')) {
+            // a normal workout has no "suits"; empty = general warm-up / cool-down
+            $suits = array_values(array_unique($data['suits'] ?? []));
+            $out['suits'] = (($out['role'] ?? 'workout') !== 'workout' && $suits) ? $suits : null;
+        }
+        return $out;
+    }
+
     /** Paid categories from the form (several allowed); not sent = unchanged. */
     private static function sync_groups(Request $request, int $id): void
     {
@@ -209,7 +231,7 @@ class TrainingController extends Controller
             'translations' => 'nullable|array',
             'product_ids' => 'nullable|array',
             'product_ids.*' => 'integer|exists:products,id',
-        ] + self::PLANNER_RULES + TrainingAccessService::form_rules());
+        ] + self::PLANNER_RULES + self::role_rules() + TrainingAccessService::form_rules());
 
         $image_url = $data['image_url'] ?? null;
         if ($request->hasFile('image')) {
@@ -236,7 +258,7 @@ class TrainingController extends Controller
                 'sets' => $data['sets'] ?? 4,
                 'recover_time' => $data['recover_time'] ?? 180,
                 'is_published' => $data['is_published'] ?? 1,
-            ] + self::plannerAttributes($request, $data));
+            ] + self::plannerAttributes($request, $data) + self::roleAttributes($request, $data));
 
             $this->syncSteps($training, $data['steps'] ?? [], $request);
             $this->syncTranslations($training, $data['translations'] ?? []);
@@ -290,7 +312,7 @@ class TrainingController extends Controller
             'translations' => 'nullable|array',
             'product_ids' => 'nullable|array',
             'product_ids.*' => 'integer|exists:products,id',
-        ] + self::PLANNER_RULES + TrainingAccessService::form_rules());
+        ] + self::PLANNER_RULES + self::role_rules() + TrainingAccessService::form_rules());
 
         $image_url = $data['image_url'] ?? null;
         if ($request->hasFile('image')) {
@@ -316,7 +338,7 @@ class TrainingController extends Controller
                 'sets' => $data['sets'] ?? 4,
                 'recover_time' => $data['recover_time'] ?? 180,
                 'is_published' => $data['is_published'] ?? $training->is_published,
-            ] + self::plannerAttributes($request, $data));
+            ] + self::plannerAttributes($request, $data) + self::roleAttributes($request, $data));
 
             $this->syncSteps($training, $data['steps'] ?? [], $request);
             $this->syncTranslations($training, $data['translations'] ?? []);

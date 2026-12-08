@@ -58,6 +58,11 @@
 
                         <label for="5" >{{ $t('admin.tour_schedule.tab') }}</label>
                     </div>
+                    <div class="col" >
+                        <input type="radio" id="6" :value="6" v-model="tab_num">
+
+                        <label for="6" >{{ $t('admin.tour_gear.tab') }}</label>
+                    </div>
                 </div>
             </div>
             <div class="col-md-12">
@@ -211,6 +216,10 @@
                 <div class="row" v-show="tab_num == 5">
                     <TourScheduleEditor ref="schedule_editor" :tour_id="$route.params.id" />
                 </div>
+                <!-- gear list (shared catalogue) — saved on every change, so the main Save skips it -->
+                <div class="row" v-show="tab_num == 6">
+                    <TourGearEditor :tour_id="$route.params.id" />
+                </div>
             </div>
         </div>
 
@@ -223,6 +232,7 @@
     import notify_subscribers from '../../../items/form/parts/NotifySubscribersComponent.vue'
     import TourPricesEditor from './TourPricesEditorComponent.vue'
     import TourScheduleEditor from './TourScheduleEditorComponent.vue'
+    import TourGearEditor from './TourGearEditorComponent.vue'
 
     export default {
         components: {
@@ -231,6 +241,7 @@
             notify_subscribers,
             TourPricesEditor,
             TourScheduleEditor,
+            TourGearEditor,
         },
         mixins: [],
         props: [

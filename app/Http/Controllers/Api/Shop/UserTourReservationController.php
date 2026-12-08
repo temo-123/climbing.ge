@@ -85,6 +85,20 @@ class UserTourReservationController extends Controller
             return response()->json(['error' => 'invalid_link'], 404);
         }
 
+        // closed reservations (TourTripService): a cancelled one stays closed; an expired one
+        // comes back when the trip is still ahead and the dates still have room
+        if ($reservation->status === 'expired') {
+            $tour = Tour::find($reservation->tour_id);
+            $ahead = $reservation->check_in && \Carbon\Carbon::parse($reservation->check_in)->startOfDay()->gte(today());
+            $full = $tour ? \App\Services\TourTripService::capacity_problem($tour, $reservation->check_in, (int) $reservation->days, (int) $reservation->persons, $reservation->id) : null;
+            if (!$ahead || $full) {
+                return response()->json(['status' => 'expired', 'reservation' => TourReservationService::public_summary($reservation)], 409);
+            }
+            \App\Services\TourTripService::set_state($reservation, null);
+        } elseif ($reservation->status) {
+            return response()->json(['status' => 'closed', 'reservation' => TourReservationService::public_summary($reservation)], 409);
+        }
+
         $changed = TourReservationService::verify($reservation, 'email');
 
         return response()->json([

@@ -20,4 +20,10 @@ class PlanSession extends Model
     {
         return $this->hasMany(PlanSessionTraining::class, 'plan_session_id')->orderBy('sort_order');
     }
+
+    /** Rows of one block (warmup | main | cooldown), in order — uses the loaded planSessionTrainings. */
+    public function block_rows(string $block)
+    {
+        return $this->planSessionTrainings->filter(fn ($pst) => ($pst->block ?: 'main') === $block)->sortBy('sort_order')->values();
+    }
 }

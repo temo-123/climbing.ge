@@ -73,6 +73,8 @@ abstract class TourTestCase extends TestCase
         return array_merge([
             'check_in' => now()->addDays(10)->format('Y-m-d'),
             'days' => 2, 'persons' => 3, 'tour_language' => 'en',
+            'transfer' => 'tbilisi', // required (climbing_experience defaults to first_time)
+            'gear_choice' => 'own',   // required: own / rent without a gear list, else form_data.gear answers
             'name' => 'Guest Person', 'email' => 'guest-' . Str::random(8) . '@example.test',
             'phone' => '+995 555 12 34 56', 'country' => 'Georgia', 'city' => 'Tbilisi',
             'text' => 'We are three beginners.',

@@ -1,9 +1,13 @@
 @component('mail::message')
-# Something new for you 🏔
+# {{ $data['heading'] ?? 'Something new for you 🏔' }}
 
 Hi,
 
 {{ $data['text'] }}
+
+@if(!empty($data['product']))
+@include('emails.shop.partials.product_card', ['product' => $data['product'], 'cta' => $data['product_cta'] ?? null])
+@endif
 
 @component('mail::button', ['url' => $data['url']])
 Take a look

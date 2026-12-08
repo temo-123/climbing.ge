@@ -14,6 +14,8 @@ use App\Services\TourService;
 use App\Services\TourPriceService;
 use App\Services\TourScheduleService;
 use App\Services\TourGuideService;
+use App\Services\TourGearService;
+use App\Models\Shop\Tour_gear;
 use App\Services\URLTitleService;
 use App\Services\Abstract\ImageControllService;
 use App\Services\GalleryService;
@@ -308,6 +310,11 @@ class TourController extends Controller
             'start_weekdays.*' => 'integer|min:0|max:6',
             'lead_days' => 'nullable|integer|min:0|max:365',
             'max_persons' => 'nullable|integer|min:1|max:100',
+            'daily_capacity' => 'nullable|integer|min:1|max:1000',
+            'meeting_point' => 'nullable|string|max:500',
+            'meeting_point_ka' => 'nullable|string|max:500',
+            'meeting_time' => 'nullable|date_format:H:i',
+            'meeting_map_url' => ['nullable', 'string', 'max:1000', 'regex:/^https?:\/\//i'],
         ]);
         if ($validator->fails()) {
             return response()->json(['message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
@@ -317,6 +324,99 @@ class TourController extends Controller
         if ($error) return response()->json(['message' => $error], 422);
 
         return response()->json(['success' => true] + TourScheduleService::admin_schedule($tour->fresh()));
+    }
+
+    // ── Gear tab (TourGearService, docs/FUNCTIONS_DOCS/shop/tour_gear.md) ──
+
+    // the tour's gear list + the whole shared catalogue to pick from
+    public function get_tour_gear(Request $request)
+    {
+        if ($auth = PermissionService::authorize('tour', 'show')) return $auth;
+        $tour = Tour::where('id', (int) $request->tour_id)->first();
+        if (!$tour) return response()->json(['message' => 'Tour not found.'], 404);
+
+        return response()->json(['gear' => TourGearService::tour_gear($tour), 'catalog' => TourGearService::catalog()]);
+    }
+
+    // replace the tour's list (order + required) — items: [{id, required}]
+    public function save_tour_gear(Request $request)
+    {
+        if ($auth = PermissionService::authorize('tour', 'edit')) return $auth;
+        $tour = Tour::where('id', (int) $request->tour_id)->first();
+        if (!$tour) return response()->json(['message' => 'Tour not found.'], 404);
+
+        $validator = Validator::make($request->all(), [
+            'items' => 'present|array|max:' . TourGearService::MAX_PER_TOUR,
+            'items.*.id' => 'required|integer',
+            'items.*.required' => 'nullable|boolean',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        }
+
+        $gear = TourGearService::save_tour_gear($tour, $request->input('items', []));
+        return response()->json(['gear' => $gear, 'catalog' => TourGearService::catalog()]);
+    }
+
+    // new catalogue item; with tour_id it is also added to that tour's list
+    public function add_gear(Request $request)
+    {
+        if ($auth = PermissionService::authorize('tour', 'edit')) return $auth;
+        $validator = Validator::make($request->all(), $this->gear_rules() + ['tour_id' => 'nullable|integer']);
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        }
+
+        $gear = TourGearService::save_item($request->all());
+        $tour = $request->tour_id ? Tour::where('id', (int) $request->tour_id)->first() : null;
+        if ($tour && $tour->gears()->count() < TourGearService::MAX_PER_TOUR) {
+            $tour->gears()->syncWithoutDetaching([$gear->id => ['required' => $request->boolean('required', true), 'sort_order' => $tour->gears()->count()]]);
+        }
+
+        return response()->json([
+            'item' => TourGearService::item($gear),
+            'gear' => $tour ? TourGearService::tour_gear($tour) : null,
+            'catalog' => TourGearService::catalog(),
+        ]);
+    }
+
+    // rename / describe a catalogue item (changes it on every tour that uses it)
+    public function edit_gear(Request $request)
+    {
+        if ($auth = PermissionService::authorize('tour', 'edit')) return $auth;
+        $gear = Tour_gear::where('id', (int) $request->gear_id)->first();
+        if (!$gear) return response()->json(['message' => 'Gear not found.'], 404);
+
+        $validator = Validator::make($request->all(), $this->gear_rules());
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+        }
+
+        TourGearService::save_item($request->all(), $gear);
+        return response()->json(['item' => TourGearService::item($gear->fresh()), 'catalog' => TourGearService::catalog()]);
+    }
+
+    // delete from the catalogue: it leaves every tour (links CASCADE); reservations keep the names
+    public function del_gear(Request $request)
+    {
+        if ($auth = PermissionService::authorize('tour', 'edit')) return $auth;
+        $gear = Tour_gear::where('id', (int) $request->gear_id)->first();
+        if (!$gear) return response()->json(['message' => 'Gear not found.'], 404);
+
+        $gear->delete();
+        return response()->json(['success' => true, 'catalog' => TourGearService::catalog()]);
+    }
+
+    private function gear_rules(): array
+    {
+        return [
+            'us_name' => 'required|string|min:2|max:150',
+            'ka_name' => 'nullable|string|max:150',
+            'us_description' => 'nullable|string|max:500',
+            'ka_description' => 'nullable|string|max:500',
+            'rentable' => 'nullable|boolean',
+            'required' => 'nullable|boolean',
+        ];
     }
 
     public function get_editing_tour(Request $request)

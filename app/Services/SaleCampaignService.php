@@ -395,7 +395,8 @@ class SaleCampaignService
     public static function announce(SaleCampaign $c, bool $dry = false): int
     {
         $sent = 0;
-        self::audience_query()->select('id', 'name', 'email', 'lang', 'birthday')->lazyById(200)->each(function (User $u) use ($c, $dry, &$sent) {
+        $products = [];   // the product grid, built once per language (not per person)
+        self::audience_query()->select('id', 'name', 'email', 'lang', 'birthday')->lazyById(200)->each(function (User $u) use ($c, $dry, &$sent, &$products) {
             if ($u->isUnderage()) return;     // no marketing mail under 13 (docs/FUNCTIONS_DOCS/global/age_restriction.md)
             if ($dry) { $sent++; return; }
             $now = now();
@@ -409,7 +410,7 @@ class SaleCampaignService
                 'updated_at'       => $now,
             ]);
             if (!$inserted) return;
-            self::send_mail($c, $u);
+            self::send_mail($c, $u, $products[$u->lang === 'ka' ? 'ka' : 'us'] ??= self::mail_products($c, $u->lang === 'ka' ? 'ka' : 'us'));
             $sent++;
         });
 
@@ -419,11 +420,13 @@ class SaleCampaignService
         return $sent;
     }
 
-    public static function send_mail(SaleCampaign $c, User $u): void
+    public static function send_mail(SaleCampaign $c, User $u, ?array $products = null): void
     {
         $loc = $u->lang === 'ka' ? 'ka' : 'us';
         $shop = self::shop_url($loc);
-        $sale_url = $shop . '/sale?campaign=' . $c->id . '&utm_source=climbing_email&utm_medium=email&utm_campaign=sale_' . $c->id;
+        // the shop's sale page is /sale_products (there is no /sale route)
+        $sale_url = $shop . '/sale_products?campaign=' . $c->id . '&' . self::utm($c);
+        $products ??= self::mail_products($c, $loc);
         Mail::to($u->email)->queue(new SaleCampaignMessage([
             'locale'      => $loc,
             'name'        => trim((string) $u->name),
@@ -433,9 +436,77 @@ class SaleCampaignService
             'start_at'    => $c->start_at,
             'end_at'      => $c->end_at,
             'url'         => $sale_url,
+            // "what will be on sale": photo, name, sale price / old price, −N% (mail_products)
+            'products'    => $products['items'],
+            'more_count'  => $products['more'],
             'manage_url'  => UserNotificationMessage::manage_alerts_url(),
             'unsubscribe_url' => NotificationPreferenceService::unsubscribe_url($u),
         ]));
+    }
+
+    private static function utm(SaleCampaign $c): string
+    {
+        return 'utm_source=climbing_email&utm_medium=email&utm_campaign=sale_' . $c->id;
+    }
+
+    /**
+     * Products for the mail's "what will be on sale" grid: published products this sale
+     * gives > 0% (the same resolver as the admin preview, so it works before the sale
+     * starts), biggest discount first, ones with a photo first. Per product the cheapest
+     * variant on sale: price → sale price (an own bigger discount stays, never stacks).
+     * @return array{items: array, more: int}  items: [{title, url, image, price, old_price, percent}]
+     */
+    public static function mail_products(SaleCampaign $c, string $loc = 'us', int $limit = 6): array
+    {
+        $rows = collect(self::preview($c->groups()->get()->all())['rows'])
+            ->filter(fn ($r) => (int) $r['published'] === 1)
+            ->map(function ($r) {
+                $on_sale = collect($r['variants'])->filter(fn ($v) => $v['campaign'] > 0 && $v['price'] > 0);
+                if ($on_sale->isEmpty()) return null;
+                $v = $on_sale->sortBy('new_price')->first();
+                return ['id' => (int) $r['id'], 'url_title' => $r['url_title'], 'variant' => $v, 'percent' => (int) round($on_sale->max('final'))];
+            })
+            ->filter()->values();
+        if ($rows->isEmpty()) return ['items' => [], 'more' => 0];
+
+        // first photo per product (photos are on the options — Product::photo_urls)
+        $photos = DB::table('option_images as i')->join('product_options as o', 'o.id', '=', 'i.option_id')
+            ->whereIn('o.product_id', $rows->pluck('id'))->whereNotNull('i.image')->where('i.image', '!=', '')
+            ->orderBy('o.price')->orderBy('o.id')->orderBy('i.id')
+            ->get(['o.product_id', 'i.image'])->groupBy('product_id')->map(fn ($g) => $g->first()->image);
+
+        $picked = $rows->sortBy([
+            fn ($a, $b) => (int) !isset($photos[$a['id']]) <=> (int) !isset($photos[$b['id']]),
+            fn ($a, $b) => $b['percent'] <=> $a['percent'],
+            fn ($a, $b) => $a['id'] <=> $b['id'],
+        ])->take($limit)->values();
+
+        $titles = \App\Models\Shop\Product::with(['us_product:id,title', 'ka_product:id,title'])
+            ->whereIn('id', $picked->pluck('id'))->get()->keyBy('id');
+        $shop = self::shop_url($loc);
+        // images: the shop host (absolute, mail clients need it); same public dir on every subdomain
+        $img_base = self::shop_url('us') . '/images/product_option_img/';
+
+        $items = $picked->map(function ($r) use ($titles, $photos, $shop, $img_base, $loc, $c) {
+            $p = $titles->get($r['id']);
+            $title = ($loc === 'ka' ? optional(optional($p)->ka_product)->title : null) ?: optional(optional($p)->us_product)->title ?: $r['url_title'];
+            $v = $r['variant'];
+            return [
+                'title'     => $title,
+                'url'       => $shop . '/product/' . rawurlencode($r['url_title']) . '?' . self::utm($c),
+                'image'     => isset($photos[$r['id']]) ? $img_base . rawurlencode($photos[$r['id']]) : null,
+                'price'     => self::money($v['new_price'], $v['currency']),
+                'old_price' => self::money($v['price'], $v['currency']),
+                'percent'   => (int) round($v['final']),
+            ];
+        })->all();
+
+        return ['items' => $items, 'more' => max(0, $rows->count() - count($items))];
+    }
+
+    private static function money(float $v, ?string $currency): string
+    {
+        return MailProductService::money($v, $currency);
     }
 
     /** https://shop.climbing.ge (+ /ka) */

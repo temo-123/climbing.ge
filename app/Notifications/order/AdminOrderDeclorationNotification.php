@@ -15,6 +15,7 @@ class AdminOrderDeclorationNotification extends Notification implements ShouldQu
     public $name;
     public $surname;
     public $user_id;
+    public $order_id;
 
     // Sent by the supervisor queue worker, not inside the web request.
     public function viaQueues(): array
@@ -32,6 +33,7 @@ class AdminOrderDeclorationNotification extends Notification implements ShouldQu
         $this->name = $order_info['name'];
         $this->surname = $order_info['surname'];
         $this->user_id = $order_info['user_id'];
+        $this->order_id = $order_info['order_id'] ?? null;
     }
 
     /**
@@ -61,6 +63,9 @@ class AdminOrderDeclorationNotification extends Notification implements ShouldQu
                     'name'=>$this->name,
                     'surname'=>$this->surname,
                     'user_id'=>$this->user_id,
+                    'order_id'=>$this->order_id,
+                    // what to pack: photo, name, variant, qty × price, totals
+                    'lines' => $this->order_id ? \App\Services\MailProductService::order_lines(\App\Models\Shop\Order::find($this->order_id)) : null,
 
                     'action_url'=>config('app.app_ssh').config('app.user_page_url').'/order/all_orders',
 
@@ -70,7 +75,7 @@ class AdminOrderDeclorationNotification extends Notification implements ShouldQu
                     // 'shiping'=>$this->shiping
                 ]
             )
-            ->subject('🛒 New order from ' . trim($this->name . ' ' . $this->surname))
+            ->subject('🛒 New order' . ($this->order_id ? ' #' . $this->order_id : '') . ' from ' . trim($this->name . ' ' . $this->surname))
         ;
     }
 

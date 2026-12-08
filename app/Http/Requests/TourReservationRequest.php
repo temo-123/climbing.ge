@@ -34,6 +34,20 @@ class TourReservationRequest extends FormRequest
             'form_data.days' => 'required|integer|min:1|max:60',
             'form_data.tour_language' => 'required|in:ka,en',
             'form_data.text' => 'required|string|min:5|max:1000',
+            // trip details (TourReservationService): experience defaults to first_time,
+            // transfer is required, gear is required — every item of the tour's gear list
+            // answered "have" / "need" (form_data.gear = {gear_id: have|need}); a tour without
+            // a gear list asks gear_choice own / rent instead (checked in withValidator)
+            'form_data.climbing_experience' => 'nullable|in:first_time,some,experienced',
+            'form_data.gear' => 'nullable|array|max:50',
+            'form_data.gear.*' => 'in:have,need',
+            'form_data.gear_choice' => 'nullable|in:own,rent',
+            'form_data.transfer' => 'required|in:tbilisi,self',
+            // safety + mail language (TourTripService)
+            'form_data.emergency_name' => 'nullable|string|max:120',
+            'form_data.emergency_phone' => 'nullable|string|max:50',
+            'form_data.health_notes' => 'nullable|string|max:1000',
+            'form_data.lang' => 'nullable|in:us,ka',
         ];
     }
 
@@ -68,7 +82,32 @@ class TourReservationRequest extends FormRequest
             'form_data.text.min' => 'Please write a little more about your travel requirements.',
             'form_data.text.max' => 'The message may not be greater than 1000 characters.',
             'form_data.phone.min' => 'Please enter a valid phone number.',
+            'form_data.climbing_experience.in' => 'Please choose your climbing experience.',
+            'form_data.gear_choice.in' => 'Please tell us whether you have your own gear.',
+            'form_data.gear.*.in' => 'Please answer "I have it" or "I need it".',
+            'form_data.transfer.required' => 'Please choose how you will get to the tour.',
+            'form_data.transfer.in' => 'Please choose how you will get to the tour.',
         ];
+    }
+
+    /**
+     * Gear is required: every item of the tour's list needs an answer (or, without a
+     * list, own / rent). The tour comes from the route (public and admin create_reservation).
+     */
+    public function withValidator($validator)
+    {
+        $validator->after(function ($validator) {
+            $tour = \App\Models\Shop\Tour::find((int) $this->route('tour_id'));
+            if (!$tour) return; // the controller answers 404
+            $form = (array) $this->input('form_data', []);
+            $problem = \App\Services\TourGearService::answer_problem($tour, $form);
+            if ($problem) $validator->errors()->add('form_data.' . $problem['field'], $problem['message']);
+            // daily capacity: the group must fit on every day of the trip
+            if (!$validator->errors()->has('form_data.check_in') && !empty($form['check_in']) && !empty($form['days']) && !empty($form['persons'])) {
+                $full = \App\Services\TourTripService::capacity_problem($tour, $form['check_in'], (int) $form['days'], (int) $form['persons']);
+                if ($full) $validator->errors()->add('form_data.check_in', $full['message']);
+            }
+        });
     }
 
     /**

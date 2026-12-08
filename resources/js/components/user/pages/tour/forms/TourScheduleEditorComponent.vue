@@ -101,6 +101,37 @@
                     <input v-model.number="form.lead_days" type="number" min="0" max="365" :aria-label="$t('admin.tour_schedule.lead_before')" class="form-control form-control-sm cg-ts__day">
                     <span>{{ $t('admin.tour_schedule.lead_after') }}</span>
                 </div>
+                <!-- places per day over ALL groups (TourTripService::capacity_problem) -->
+                <div class="cg-ts__lead">
+                    <span>{{ $t('admin.tour_schedule.cap_before') }}</span>
+                    <input v-model="form.daily_capacity" type="number" min="1" max="1000" :placeholder="$t('admin.tour_schedule.max_none')" :aria-label="$t('admin.tour_schedule.cap_before')" class="form-control form-control-sm cg-ts__day">
+                    <span>{{ $t('admin.tour_schedule.cap_after') }}</span>
+                </div>
+                <p class="cg-ts__help mb-0">{{ $t('admin.tour_schedule.cap_help') }}</p>
+            </section>
+
+            <!-- meeting point: trip reminder mail, guest page, trip sheet -->
+            <section class="cg-ts__block">
+                <h3><i class="fa fa-map-marker" aria-hidden="true"></i> {{ $t('admin.tour_schedule.meeting_title') }}</h3>
+                <p class="cg-ts__help">{{ $t('admin.tour_schedule.meeting_help') }}</p>
+                <div class="row g-2">
+                    <div class="col-md-6">
+                        <label class="form-label small" for="ts_mp_us">{{ $t('admin.tour_schedule.meeting_point') }} (EN)</label>
+                        <input id="ts_mp_us" v-model="form.meeting_point" type="text" maxlength="500" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label small" for="ts_mp_ka">{{ $t('admin.tour_schedule.meeting_point') }} (KA)</label>
+                        <input id="ts_mp_ka" v-model="form.meeting_point_ka" type="text" maxlength="500" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small" for="ts_mt">{{ $t('admin.tour_schedule.meeting_time') }}</label>
+                        <input id="ts_mt" v-model="form.meeting_time" type="time" class="form-control form-control-sm">
+                    </div>
+                    <div class="col-md-9">
+                        <label class="form-label small" for="ts_map">{{ $t('admin.tour_schedule.meeting_map') }}</label>
+                        <input id="ts_map" v-model="form.meeting_map_url" type="url" maxlength="1000" placeholder="https://maps.google.com/…" class="form-control form-control-sm">
+                    </div>
+                </div>
             </section>
 
             <div v-if="error" class="alert alert-danger py-2">{{ error }}</div>
@@ -141,6 +172,8 @@
                     start_weekdays: [0, 1, 2, 3, 4, 5, 6],
                     lead_days: 0,
                     max_persons: '',
+                    daily_capacity: '',
+                    meeting_point: '', meeting_point_ka: '', meeting_time: '', meeting_map_url: '',
                 },
             };
         },
@@ -169,6 +202,11 @@
                     start_weekdays: f.start_weekdays,
                     lead_days: f.lead_days || 0,
                     max_persons: f.max_persons === '' || f.max_persons === null ? null : parseInt(f.max_persons, 10),
+                    daily_capacity: f.daily_capacity === '' || f.daily_capacity === null ? null : parseInt(f.daily_capacity, 10),
+                    meeting_point: f.meeting_point || null,
+                    meeting_point_ka: f.meeting_point_ka || null,
+                    meeting_time: f.meeting_time || null,
+                    meeting_map_url: f.meeting_map_url || null,
                 };
             },
             // unsaved changes (EditTourPage's main Save only sends the schedule then)
@@ -221,6 +259,9 @@
                     start_weekdays: Array.isArray(d.start_weekdays) && d.start_weekdays.length ? d.start_weekdays.map(Number) : [0, 1, 2, 3, 4, 5, 6],
                     lead_days: d.lead_days || 0,
                     max_persons: d.max_persons || '',
+                    daily_capacity: d.daily_capacity || '',
+                    meeting_point: d.meeting_point || '', meeting_point_ka: d.meeting_point_ka || '',
+                    meeting_time: d.meeting_time || '', meeting_map_url: d.meeting_map_url || '',
                 };
                 this.saved_json = JSON.stringify(this.payload);
             },

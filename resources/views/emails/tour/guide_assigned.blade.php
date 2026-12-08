@@ -16,7 +16,7 @@ you're now the guide in charge of **reservation #{{ $reservation['id'] ?? '' }}*
 @elseif(!empty($reservation['verified']))
 The guest has **confirmed** the reservation — please get in touch with {{ !empty($reservation['name']) ? $reservation['name'] : 'them' }} soon to agree on the details.
 @else
-The guest hasn't confirmed their email yet. You'll get another email as soon as they do — no need to contact them before that.
+The guest hasn't confirmed the reservation by email yet. Their contacts are below if you want to get in touch already — we'll email you as soon as they confirm.
 @endif
 
 @if(!empty($reservation['commission']))
@@ -29,7 +29,7 @@ The guest hasn't confirmed their email yet. You'll get another email as soon as 
 @endcomponent
 @endif
 
-@if(!empty($reservation['verified']) && (!empty($reservation['email']) || !empty($reservation['phone'])))
+@if(!empty($reservation['email']) || !empty($reservation['phone']))
 <p>
 @if(!empty($reservation['phone']))<a href="tel:{{ preg_replace('/[^0-9+]/', '', $reservation['phone']) }}" style="display:inline-block;margin:0 6px 6px 0;padding:8px 14px;border-radius:999px;background:#18a06f;color:#ffffff;text-decoration:none;font-weight:bold;">📞 Call {{ $reservation['phone'] }}</a>@endif
 @if(!empty($reservation['email']))<a href="mailto:{{ $reservation['email'] }}" style="display:inline-block;margin:0 6px 6px 0;padding:8px 14px;border-radius:999px;background:#24343f;color:#ffffff;text-decoration:none;font-weight:bold;">✉️ Email {{ $reservation['email'] }}</a>@endif

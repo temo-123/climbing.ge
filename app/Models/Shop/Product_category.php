@@ -11,6 +11,8 @@ class Product_category extends Model
     protected $fillable = [
         "us_name",
         "ka_name",
+        "us_size_guide",
+        "ka_size_guide",
         // "ru_name",
     ];
 

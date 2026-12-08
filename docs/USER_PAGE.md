@@ -69,7 +69,7 @@ There is no account-alerts block on the home page any more: the profile checklis
 | Badge | Where | Source |
 |---|---|---|
 | Account — red count on the avatar + "N to fix in your profile" (tooltip lists them) | sidebar user card (→ Options); also the top-bar bell count (`NavBadgesComponent`, same `account_alerts()`) | `auth_user`: e-mail not verified, name / surname missing, country / city missing, no date of birth, no photo |
-| **Urgent** — orange | the menu link the "Needs attention" tile opens (`services/adminAttention.js`, shared with the dashboard) | comment complaints, user complaints, orders to ship, hazard reports, newly confirmed tour reservations; database relation issues (`set_admin_alerts/summary`, severity `danger`) |
+| **Urgent** — orange | the menu link the "Needs attention" tile opens (`services/adminAttention.js`, shared with the dashboard) | comment complaints, user complaints, orders to ship, hazard reports, newly confirmed tour reservations, tour gear to prepare; database relation issues (`set_admin_alerts/summary`, severity `danger`) |
 | **New** — accent | All comments / All reviews / Summits … | `set_admin_alerts/summary` "info" alerts: new comments, product feedback, route / MTP reviews, summit ascents since you last looked. **Opening the page marks them seen** (`set_admin_alerts/mark_viewed`). |
 | **Unread** — accent | Mail | `mail/unread_count` (`mail › show`) |
 | **Urgent** / **New** | Gear rental | `set_gear_rental/summary` (`gear_rental › show`): overdue rentals (orange), due back today (accent) |

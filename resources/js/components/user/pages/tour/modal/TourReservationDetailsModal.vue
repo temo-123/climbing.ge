@@ -1,8 +1,11 @@
 <template>
-    <!-- Admin: one tour reservation. Opens with the table row, then loads the full
-         details (tour, guides, linked accounts, confirmation timeline) from
+    <!-- One tour reservation. Opens with the table row (or just an id), then loads the full
+         details (tour, guides, linked accounts, confirmation timeline, trip details) from
          set_tour/get_reservation/get_reservation/{id}.
-         docs/FUNCTIONS_DOCS/shop/tour_reservation_verification.md -->
+         `guide`: the same modal for guides (Guide page / My tours reservations), read-only —
+         no verify / resend / switch / completion / delete, no linked accounts; loads
+         get_guide_reservation/{id} (guest contacts only after the guest confirms).
+         docs/FUNCTIONS_DOCS/shop/tour_reservation_verification.md, tour_guides.md -->
     <div>
         <stack-modal
             :show="show_modal"
@@ -20,7 +23,10 @@
                             <i class="fa" :class="status_icon" aria-hidden="true"></i>
                             {{ status_label }}
                         </span>
-                        <h3 class="cg-rd__title">{{ tour_title }}</h3>
+                        <h3 class="cg-rd__title">
+                            <button v-if="guide && reservation.tour_id && tour" type="button" class="cg-rd__title-link" @click="$emit('show_tour', reservation.tour_id)">{{ tour_title }}</button>
+                            <template v-else>{{ tour_title }}</template>
+                        </h3>
                         <p class="cg-rd__sub">
                             {{ $t('admin.tour.reservation_number_prefix') }}{{ reservation.id }}
                             <span v-if="reservation.created_at"> · {{ $t('admin.tour.rd_made') }} {{ fmt_datetime(reservation.created_at) }}</span>
@@ -67,6 +73,13 @@
                 </div>
 
                 <div class="cg-rd__grid">
+                    <!-- the guest's message: first and full width (admin and guide, before confirming too) -->
+                    <section class="cg-rd__card cg-rd__msgcard">
+                        <h4><i class="fa fa-comment-o" aria-hidden="true"></i> {{ $t('admin.tour.rd_message') }}</h4>
+                        <p v-if="reservation.text" class="cg-rd__message">{{ reservation.text }}</p>
+                        <p v-else class="cg-rd__muted">{{ $t('admin.tour.rd_no_message') }}</p>
+                    </section>
+
                     <!-- confirmation timeline -->
                     <section class="cg-rd__card">
                         <h4><i class="fa fa-envelope-o" aria-hidden="true"></i> {{ $t('admin.tour.rd_confirmation') }}</h4>
@@ -93,7 +106,7 @@
                                 <span v-else>{{ $t('admin.tour.waiting_email_confirm') }}</span>
                             </li>
                         </ol>
-                        <div v-if="!is_verified" class="cg-rd__card-actions">
+                        <div v-if="!is_verified && !guide" class="cg-rd__card-actions">
                             <button type="button" class="btn btn-success btn-sm" :disabled="isLoading" @click="verifyReservation">
                                 <i class="fa fa-check" aria-hidden="true"></i> {{ $t('admin.tour.verify_btn') }}
                             </button>
@@ -115,6 +128,7 @@
                             <dd><a v-if="reservation.phone" :href="'tel:' + reservation.phone">{{ reservation.phone }}</a><span v-else>—</span></dd>
                             <dt>{{ $t('admin.tour.rd_from') }}</dt>
                             <dd>{{ [reservation.city, reservation.country].filter(Boolean).join(', ') || '—' }}</dd>
+                            <template v-if="!guide">
                             <dt>{{ $t('admin.tour.rd_account') }}</dt>
                             <dd>
                                 <template v-if="accounts.length">
@@ -124,11 +138,69 @@
                                 </template>
                                 <span v-else class="cg-rd__muted">{{ $t('admin.tour.rd_guest') }}</span>
                             </dd>
+                            </template>
                         </dl>
-                        <p v-if="details && details.same_email_count" class="cg-rd__note">
+                        <p v-if="guide && !is_verified" class="cg-rd__wait">
+                            <i class="fa fa-hourglass-half" aria-hidden="true"></i> {{ $t('admin.guide_page.waiting') }}
+                        </p>
+                        <p v-if="!guide && details && details.same_email_count" class="cg-rd__note">
                             <i class="fa fa-history" aria-hidden="true"></i>
                             {{ $t('admin.tour.rd_same_email', { n: details.same_email_count }) }}
                         </p>
+                    </section>
+
+                    <!-- trip details from the form: experience, gear, transfer (docs/FUNCTIONS_DOCS/shop/tour_gear.md) -->
+                    <section class="cg-rd__card">
+                        <h4><i class="fa fa-suitcase" aria-hidden="true"></i> {{ $t('admin.tour_trip.title') }}</h4>
+                        <dl class="cg-rd__list">
+                            <dt>{{ $t('shop.tour.trip.experience') }}</dt>
+                            <dd>{{ reservation.climbing_experience ? $t('shop.tour.trip.exp_' + reservation.climbing_experience) : $t('admin.tour_trip.not_asked') }}</dd>
+                            <dt>{{ $t('shop.tour.trip.gear') }}</dt>
+                            <dd>
+                                <template v-if="reservation.gear_choice">
+                                    {{ $t('shop.tour.trip.gear_' + reservation.gear_choice) }}
+                                    <div v-if="missing_gear.length && reservation.gear_choice !== 'own'" class="cg-rd__rent">
+                                        <span v-for="g in missing_gear" :key="g.id" class="cg-rd__chip is-warn">
+                                            <i class="fa fa-shopping-bag" aria-hidden="true"></i> {{ gear_name(g) }}<small v-if="g.rentable === false"> · {{ $t('shop.tour.trip.not_for_rent') }}</small>
+                                        </span>
+                                    </div>
+                                </template>
+                                <span v-else class="cg-rd__muted">{{ reservation.climbing_experience ? $t('admin.tour_trip.not_said') : $t('admin.tour_trip.not_asked') }}</span>
+                            </dd>
+                            <!-- needs gear → "Gear prepared" mark; until then it counts in the "Gear to prepare" alert -->
+                            <template v-if="needs_gear">
+                                <dt>{{ $t('admin.tour_trip.gear_ready') }}</dt>
+                                <dd class="cg-rd__gearready">
+                                    <span v-if="reservation.gear_ready_at" class="cg-rd__chip is-ok">{{ $t('admin.tour_trip.gear_prepared') }} · {{ fmt_date(reservation.gear_ready_at) }}</span>
+                                    <span v-else class="cg-rd__chip is-warn"><i class="fa fa-shopping-bag" aria-hidden="true"></i> {{ $t('admin.tour_trip.gear_to_prepare') }}</span>
+                                    <button v-if="!guide && $can('edit', 'tour_reservation')" type="button" class="btn btn-sm" :class="reservation.gear_ready_at ? 'btn-outline-secondary' : 'btn-success'" :disabled="isLoading" @click="setStatus({ gear_ready: !reservation.gear_ready_at })">
+                                        {{ reservation.gear_ready_at ? $t('admin.tour_fee.undo') : $t('admin.tour_trip.mark_gear_ready') }}
+                                    </button>
+                                </dd>
+                            </template>
+                            <dt>{{ $t('shop.tour.trip.transfer') }}</dt>
+                            <dd>
+                                <template v-if="reservation.transfer">
+                                    <i class="fa" :class="reservation.transfer === 'tbilisi' ? 'fa-bus' : 'fa-map-marker'" aria-hidden="true"></i>
+                                    {{ $t('shop.tour.trip.transfer_' + reservation.transfer) }}
+                                    <small v-if="reservation.transfer === 'tbilisi' && reservation.persons" class="cg-rd__muted d-block">{{ $t('admin.tour_trip.seats', { n: reservation.persons }) }}</small>
+                                </template>
+                                <span v-else class="cg-rd__muted">{{ $t('admin.tour_trip.not_asked') }}</span>
+                            </dd>
+                        </dl>
+                        <template v-if="tour_gear.length">
+                            <h5 class="cg-rd__sub">{{ $t('admin.tour_trip.tour_gear') }}</h5>
+                            <ul class="cg-rd__gear">
+                                <li v-for="g in tour_gear" :key="g.id" :class="{ 'is-rent': rents(g) }">
+                                    <span>{{ gear_name(g) }}</span>
+                                    <small v-if="!g.required" class="cg-rd__muted"> · {{ $t('shop.tour.trip.recommended') }}</small>
+                                    <template v-if="reservation.gear_choice">
+                                        <span v-if="rents(g)" class="cg-rd__chip is-warn">{{ g.rentable ? $t('admin.tour_trip.needs') : $t('admin.tour_trip.missing') }}</span>
+                                        <span v-else class="cg-rd__chip is-ok">{{ $t('admin.tour_trip.has') }}</span>
+                                    </template>
+                                </li>
+                            </ul>
+                        </template>
                     </section>
 
                     <!-- tour + guides -->
@@ -139,11 +211,14 @@
                             <dd>
                                 <a v-if="tour.public_url" :href="tour.public_url" target="_blank" rel="noopener">{{ tour_title }} <i class="fa fa-external-link" aria-hidden="true"></i></a>
                                 <span v-else>{{ tour_title }}</span>
+                                <button v-if="guide && reservation.tour_id" type="button" class="btn btn-sm btn-outline-primary ms-1" @click="$emit('show_tour', reservation.tour_id)">
+                                    <i class="fa fa-eye" aria-hidden="true"></i> {{ $t('admin.guide_tour.details_btn') }}
+                                </button>
                                 <span v-if="!tour.published" class="cg-rd__chip is-warn">{{ $t('admin.tour.rd_unpublished') }}</span>
                             </dd>
                             <template v-if="tour_location">
                                 <dt>{{ $t('admin.tour.rd_location') }}</dt>
-                                <dd>{{ tour_location }}</dd>
+                                <dd v-html="tour_location"></dd>
                             </template>
                             <dt>{{ $t('admin.tour.rd_guide') }}</dt>
                             <dd>
@@ -169,7 +244,7 @@
                         </div>
                         <p v-else-if="details" class="cg-rd__muted">{{ $t('admin.tour_guides.nobody') }}</p>
 
-                        <div v-if="details && tour_guides.length > 1 && $can('edit', 'tour_reservation')" class="cg-rd__switch">
+                        <div v-if="!guide && details && tour_guides.length > 1 && $can('edit', 'tour_reservation')" class="cg-rd__switch">
                             <label class="form-label">{{ $t('admin.tour_guides.switch_to') }}</label>
                             <div class="cg-rd__switch-row">
                                 <select v-model="switch_form.user_id" class="form-select form-select-sm">
@@ -193,6 +268,78 @@
                         </ol>
                     </section>
 
+                    <!-- safety: emergency contact + health / diet (guest form, optional) -->
+                    <section v-if="reservation.emergency_name || reservation.emergency_phone || reservation.health_notes" class="cg-rd__card">
+                        <h4><i class="fa fa-heartbeat" aria-hidden="true"></i> {{ $t('admin.tour_trip_tools.safety') }}</h4>
+                        <dl class="cg-rd__list">
+                            <template v-if="reservation.emergency_name || reservation.emergency_phone">
+                                <dt>{{ $t('admin.tour_trip_tools.emergency') }}</dt>
+                                <dd>{{ reservation.emergency_name }} <a v-if="reservation.emergency_phone" :href="'tel:' + reservation.emergency_phone">{{ reservation.emergency_phone }}</a></dd>
+                            </template>
+                            <template v-if="reservation.health_notes">
+                                <dt>{{ $t('admin.tour_trip_tools.health') }}</dt>
+                                <dd class="cg-rd__pre">{{ reservation.health_notes }}</dd>
+                            </template>
+                        </dl>
+                    </section>
+
+                    <!-- guest requests from the manage page (change dates / cancel / message) -->
+                    <section v-if="requests.length" class="cg-rd__card">
+                        <h4><i class="fa fa-hand-paper-o" aria-hidden="true"></i> {{ $t('admin.tour_trip_tools.requests') }}</h4>
+                        <div v-for="q in requests" :key="q.id" class="cg-rd__req" :class="'is-' + q.state">
+                            <div class="d-flex justify-content-between gap-2">
+                                <strong>{{ $t('shop.tour.manage.type_' + q.type) }}</strong>
+                                <span class="cg-rd__chip" :class="q.state === 'open' ? 'is-warn' : (q.state === 'done' ? 'is-ok' : '')">{{ $t('shop.tour.manage.state_' + q.state) }}</span>
+                            </div>
+                            <small class="cg-rd__muted d-block">{{ fmt_datetime(q.created_at) }}</small>
+                            <div v-if="q.new_check_in" class="small">→ {{ fmt_date(q.new_check_in) }}<template v-if="q.new_days"> · {{ q.new_days }} {{ $t('admin.tour_trip_tools.days') }}</template><template v-if="q.new_persons"> · {{ q.new_persons }} 👤</template></div>
+                            <p v-if="q.message" class="mb-1 small cg-rd__pre">{{ q.message }}</p>
+                            <p v-if="q.answer" class="mb-0 small"><i class="fa fa-reply" aria-hidden="true"></i> {{ q.answer }} <span v-if="q.handled_by_name" class="cg-rd__muted">— {{ q.handled_by_name }}</span></p>
+                            <div v-if="q.state === 'open' && can_act" class="mt-2">
+                                <textarea v-model="answers[q.id]" rows="2" maxlength="1000" class="form-control form-control-sm" :placeholder="$t('admin.tour_trip_tools.answer_ph')"></textarea>
+                                <div class="d-flex gap-2 mt-1">
+                                    <button type="button" class="btn btn-sm btn-success" :disabled="isLoading" @click="handle_request(q, 'done')">✓ {{ $t('admin.tour_trip_tools.done') }}</button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" :disabled="isLoading" @click="handle_request(q, 'declined')">{{ $t('admin.tour_trip_tools.decline') }}</button>
+                                </div>
+                                <small v-if="q.type === 'change'" class="cg-rd__muted d-block mt-1">{{ $t('admin.tour_trip_tools.change_hint') }}</small>
+                                <small v-if="q.type === 'cancel'" class="cg-rd__muted d-block mt-1">{{ $t('admin.tour_trip_tools.cancel_hint') }}</small>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- cancelled / no-show / expired + guest link + review -->
+                    <section class="cg-rd__card">
+                        <h4><i class="fa fa-toggle-on" aria-hidden="true"></i> {{ $t('admin.tour_trip_tools.state_title') }}</h4>
+                        <div v-if="reservation.status" class="cg-rd__closed">
+                            <strong>{{ $t('admin.tour_trip_tools.state_' + reservation.status) }}</strong>
+                            <small class="cg-rd__muted d-block">{{ fmt_datetime(reservation.status_at) }} · {{ $t('admin.tour_trip_tools.by_' + (reservation.status_by || 'staff')) }}</small>
+                            <p v-if="reservation.status_reason" class="mb-1 small">{{ reservation.status_reason }}</p>
+                            <button v-if="can_act" type="button" class="btn btn-sm btn-outline-primary" :disabled="isLoading" @click="set_state(null)">{{ $t('admin.tour_trip_tools.reopen') }}</button>
+                        </div>
+                        <div v-else-if="can_act && !reservation.completed_at">
+                            <input v-model="state_reason" type="text" maxlength="500" class="form-control form-control-sm mb-2" :placeholder="$t('admin.tour_trip_tools.reason_ph')">
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-sm btn-outline-danger" :disabled="isLoading" @click="set_state('cancelled')">{{ $t('admin.tour_trip_tools.cancel') }}</button>
+                                <button v-if="status === 'past'" type="button" class="btn btn-sm btn-outline-secondary" :disabled="isLoading" @click="set_state('no_show')">{{ $t('admin.tour_trip_tools.no_show') }}</button>
+                            </div>
+                            <small class="cg-rd__muted d-block mt-1">{{ $t('admin.tour_trip_tools.state_hint') }}</small>
+                        </div>
+                        <p v-else class="cg-rd__muted mb-0">{{ $t('admin.tour_trip_tools.state_open') }}</p>
+
+                        <div v-if="reservation.manage_url" class="mt-2">
+                            <button type="button" class="btn btn-sm btn-link px-0" @click="copy(reservation.manage_url)"><i class="fa fa-link" aria-hidden="true"></i> {{ $t('admin.tour_trip_tools.copy_guest_link') }}</button>
+                        </div>
+                        <small v-if="reservation.trip_reminder_sent_at" class="cg-rd__muted d-block">✉ {{ $t('admin.tour_trip_tools.reminder_sent') }} · {{ fmt_date(reservation.trip_reminder_sent_at) }}</small>
+                        <small v-if="reservation.review_requested_at" class="cg-rd__muted d-block">✉ {{ $t('admin.tour_trip_tools.review_asked') }} · {{ fmt_date(reservation.review_requested_at) }}</small>
+
+                        <div v-if="reservation.review" class="cg-rd__review mt-2">
+                            <strong>{{ $t('admin.tour_trip_tools.review') }}:</strong>
+                            <span class="cg-rd__stars">{{ '★'.repeat(reservation.review.rating) }}{{ '☆'.repeat(5 - reservation.review.rating) }}</span>
+                            <small v-if="reservation.review.guide_rating" class="cg-rd__muted"> · {{ $t('admin.tour_trip_tools.guide_stars', { n: reservation.review.guide_rating }) }}</small>
+                            <p v-if="reservation.review.text" class="mb-0 small cg-rd__pre">{{ reservation.review.text }}</p>
+                        </div>
+                    </section>
+
                     <!-- completion + climbing.ge fee (fee only when a helper guide has it) -->
                     <section class="cg-rd__card">
                         <h4><i class="fa fa-flag-checkered" aria-hidden="true"></i> {{ $t('admin.tour_fee.title') }}</h4>
@@ -202,7 +349,7 @@
                                 <span v-if="reservation.completed_at" class="cg-rd__chip is-ok">✓ {{ $t('admin.tour_fee.completed') }} · {{ fmt_date(reservation.completed_at) }}</span>
                                 <span v-else class="cg-rd__muted">{{ $t('admin.tour_fee.not_completed') }}</span>
                             </div>
-                            <button v-if="$can('edit', 'tour_reservation')" type="button" class="btn btn-sm" :class="reservation.completed_at ? 'btn-outline-secondary' : 'btn-success'" :disabled="isLoading" @click="setStatus({ completed: !reservation.completed_at })">
+                            <button v-if="!guide && $can('edit', 'tour_reservation')" type="button" class="btn btn-sm" :class="reservation.completed_at ? 'btn-outline-secondary' : 'btn-success'" :disabled="isLoading" @click="setStatus({ completed: !reservation.completed_at })">
                                 {{ reservation.completed_at ? $t('admin.tour_fee.undo') : $t('admin.tour_fee.mark_completed') }}
                             </button>
                         </div>
@@ -216,19 +363,13 @@
                                 </template>
                                 <span v-else class="cg-rd__muted">{{ $t('admin.tour_fee.no_fee') }}</span>
                             </div>
-                            <button v-if="reservation.commission_percent && $can('edit', 'tour_reservation')" type="button" class="btn btn-sm" :class="reservation.commission_paid_at ? 'btn-outline-secondary' : 'btn-warning'" :disabled="isLoading" @click="setStatus({ commission_paid: !reservation.commission_paid_at })">
+                            <button v-if="!guide && reservation.commission_percent && $can('edit', 'tour_reservation')" type="button" class="btn btn-sm" :class="reservation.commission_paid_at ? 'btn-outline-secondary' : 'btn-warning'" :disabled="isLoading" @click="setStatus({ commission_paid: !reservation.commission_paid_at })">
                                 {{ reservation.commission_paid_at ? $t('admin.tour_fee.undo') : $t('admin.tour_fee.mark_paid') }}
                             </button>
                         </div>
                         <p class="cg-rd__note">{{ $t('admin.tour_fee.rule') }}</p>
                     </section>
 
-                    <!-- message -->
-                    <section class="cg-rd__card">
-                        <h4><i class="fa fa-comment-o" aria-hidden="true"></i> {{ $t('admin.tour.rd_message') }}</h4>
-                        <p v-if="reservation.text" class="cg-rd__message">{{ reservation.text }}</p>
-                        <p v-else class="cg-rd__muted">{{ $t('admin.tour.rd_no_message') }}</p>
-                    </section>
                 </div>
 
                 <!-- actions -->
@@ -242,13 +383,13 @@
                     <button type="button" class="btn btn-outline-primary" @click="addToCalendar">
                         <i class="fa fa-calendar-plus-o" aria-hidden="true"></i> {{ $t('admin.tour.add_to_calendar_btn') }}
                     </button>
-                    <button v-if="$can('del', 'tour_reservation')" type="button" class="btn btn-outline-danger ms-auto" @click="showDeleteConfirm = true">
+                    <button v-if="!guide && $can('del', 'tour_reservation')" type="button" class="btn btn-outline-danger ms-auto" @click="showDeleteConfirm = true">
                         <i class="fa fa-trash" aria-hidden="true"></i> {{ $t('common.delete') }}
                     </button>
                 </div>
 
                 <!-- delete confirmation -->
-                <div v-if="showDeleteConfirm" class="cg-rd__confirm" role="alertdialog">
+                <div v-if="showDeleteConfirm && !guide" class="cg-rd__confirm" role="alertdialog">
                     <p><strong>{{ $t('admin.tour.confirm_delete_title') }}</strong> {{ $t('admin.tour.confirm_delete_reservation_msg') }} <span class="cg-rd__muted">{{ $t('admin.tour.action_cannot_be_undone') }}</span></p>
                     <div>
                         <button type="button" class="btn btn-secondary btn-sm" @click="showDeleteConfirm = false">{{ $t('admin.comments.cancel_btn') }}</button>
@@ -259,6 +400,7 @@
                 </div>
             </div>
 
+            <div v-else-if="details_loading" class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></div>
             <div v-else class="cg-rd__empty">
                 <i class="fa fa-exclamation-circle" aria-hidden="true"></i>
                 <h4>{{ $t('admin.tour.no_reservation_data_title') }}</h4>
@@ -282,7 +424,11 @@
     const has_time = v => /\d{2}:\d{2}/.test(String(v || ''));
 
     export default {
-        emits: ['deleted', 'verified'],
+        emits: ['deleted', 'verified', 'show_tour'],
+        props: {
+            // read-only guide version (no admin permission needed)
+            guide: { type: Boolean, default: false },
+        },
         data(){
             return{
                 show_modal: false,
@@ -290,8 +436,11 @@
                 isLoading: false,
                 details_loading: false,
                 reservation: null,
+                pending_id: null,
                 details: null,
                 switch_form: { user_id: '', note: '', notify: true },
+                state_reason: '',
+                answers: {},
             }
         },
         computed: {
@@ -302,6 +451,10 @@
             accounts() { return (this.details && this.details.accounts) || []; },
             // the tour's guides (general first) — the only people a reservation can switch to
             tour_guides() { return (this.details && this.details.tour_guides) || []; },
+            tour_gear() { return (this.details && this.details.tour_gear) || []; },
+            // the items the guest doesn't have (names kept with the reservation)
+            needs_gear() { return !!this.reservation && ['rent', 'partial'].includes(this.reservation.gear_choice); },
+            missing_gear() { return ((this.reservation && this.reservation.gear_rent) || []).filter(g => this.gear_name(g)); },
             tour_title() {
                 const t = this.tour;
                 if (!t) {
@@ -321,6 +474,8 @@
             },
             // past (check-in day gone) > confirmed > waiting
             status() {
+                // cancelled / no-show / expired (TourTripService) beat the date
+                if (this.reservation && this.reservation.status) return 'closed';
                 const d = to_date(this.reservation && this.reservation.check_in);
                 const today = new Date(); today.setHours(0, 0, 0, 0);
                 if (d && d < today) return 'past';
@@ -331,10 +486,11 @@
                     past: this.$t('admin.tour.rd_status_past'),
                     confirmed: this.$t('admin.tour.rd_status_confirmed'),
                     waiting: this.$t('admin.tour.rd_status_waiting'),
+                    closed: this.reservation && this.reservation.status ? this.$t('admin.tour_trip_tools.state_' + this.reservation.status) : '',
                 }[this.status];
             },
             status_icon() {
-                return { past: 'fa-history', confirmed: 'fa-check-circle', waiting: 'fa-hourglass-half' }[this.status];
+                return { past: 'fa-history', confirmed: 'fa-check-circle', waiting: 'fa-hourglass-half', closed: 'fa-ban' }[this.status];
             },
             check_in_time() {
                 const v = this.reservation && this.reservation.check_in;
@@ -363,37 +519,54 @@
                 if (q.price_type === 'per_group') return this.$t('admin.tour_prices.per_group');
                 return this.money_of(q.unit_price) + ' × ' + q.persons;
             },
+            requests() { return (this.reservation && this.reservation.requests) || []; },
+            // staff with edit, or the guide in charge (TourTripController::can)
+            can_act() { return this.guide ? !!(this.details && this.details.is_mine) : this.$can('edit', 'tour_reservation'); },
             mail_link() {
                 const subject = encodeURIComponent(this.$t('admin.tour.rd_mail_subject', { tour: this.tour_title }));
                 return 'mailto:' + this.reservation.email + '?subject=' + subject;
             },
         },
         methods: {
+            // guide pages / calendar: only the id is known — the row comes with the details
+            open_by_id(id){
+                this.show_modal_func({ id });
+            },
             show_modal_func(reservation){
-                this.reservation = { ...reservation };
+                // only an id: nothing to draw until the details arrive (spinner)
+                this.reservation = reservation && Object.keys(reservation).length > 1 ? { ...reservation } : null;
+                this.pending_id = reservation ? reservation.id : null;
                 this.details = null;
                 this.switch_form = { user_id: '', note: '', notify: true };
                 this.showDeleteConfirm = false;
+                this.state_reason = '';
+                this.answers = {};
                 this.show_modal = true;
                 this.load_details();
             },
             load_details(){
-                if (!this.reservation) return;
-                const id = this.reservation.id;
+                const id = this.reservation ? this.reservation.id : this.pending_id;
+                if (!id) return;
                 this.details_loading = true;
-                axios.get('/set_tour/get_reservation/get_reservation/' + id)
+                const url = this.guide
+                    ? '/set_tour/get_reservation/get_guide_reservation/' + id
+                    : '/set_tour/get_reservation/get_reservation/' + id;
+                axios.get(url)
                 .then(response => {
-                    if (!this.reservation || this.reservation.id !== id) return;
+                    if (!this.show_modal || String(this.pending_id) !== String(id)) return;
                     this.details = response.data;
                     // the fresh row (verify_sent_at etc.) wins over the table copy
-                    this.reservation = { ...this.reservation, ...response.data };
+                    this.reservation = { ...(this.reservation || {}), ...response.data };
                 })
                 .catch(error => console.log(error))
                 .finally(() => { this.details_loading = false; });
             },
+            gear_name(g) { return (g && ((this.$i18n.locale === 'ka' && g.ka_name) || g.us_name)) || ''; },
+            rents(g) { return ((this.reservation && this.reservation.gear_rent) || []).some(x => String(x.id) === String(g.id)); },
             close_modal(){
                 this.show_modal = false;
                 this.reservation = null;
+                this.pending_id = null;
                 this.details = null;
                 this.showDeleteConfirm = false;
             },
@@ -420,10 +593,49 @@
                     this.details = r.data;
                     this.reservation = { ...this.reservation, ...r.data };
                     this.$emit('verified', this.reservation.id);
+                    // home tiles / menu badges count to-complete and gear-to-prepare reservations
+                    this.$bus.$emit('menu-badges-refresh');
                     this.$bus.$emit('toast', { type: 'success', message: this.$t('admin.tour_fee.saved') });
                 })
                 .catch(e => this.$bus.$emit('toast', { type: 'danger', message: (e.response && e.response.data && e.response.data.message) || this.$t('admin.tour_guides.failed') }))
                 .finally(() => { this.isLoading = false; });
+            },
+
+            // cancelled / no_show, or null = reopen (TourTripController::set_state)
+            set_state(state){
+                if (!this.reservation || this.isLoading) return;
+                if (state && !window.confirm(this.$t('admin.tour_trip_tools.confirm_' + state))) return;
+                this.isLoading = true;
+                axios.post('/set_tour/trip/set_state/' + this.reservation.id, { state, reason: this.state_reason || null })
+                .then(r => {
+                    this.details = r.data;
+                    this.reservation = { ...this.reservation, ...r.data };
+                    this.state_reason = '';
+                    this.$emit('verified', this.reservation.id);
+                    this.$bus.$emit('menu-badges-refresh');
+                    this.$bus.$emit('toast', { type: 'success', message: this.$t('admin.tour_fee.saved') });
+                })
+                .catch(e => this.$bus.$emit('toast', { type: 'danger', message: (e.response && e.response.data && e.response.data.message) || this.$t('admin.tour_guides.failed') }))
+                .finally(() => { this.isLoading = false; });
+            },
+            handle_request(q, state){
+                if (this.isLoading) return;
+                this.isLoading = true;
+                axios.post('/set_tour/trip/handle_request/' + q.id, { state, answer: this.answers[q.id] || null })
+                .then(r => {
+                    this.details = r.data;
+                    this.reservation = { ...this.reservation, ...r.data };
+                    this.$emit('verified', this.reservation.id);
+                    this.$bus.$emit('menu-badges-refresh');
+                    this.$bus.$emit('toast', { type: 'success', message: this.$t('admin.tour_trip_tools.answered') });
+                })
+                .catch(e => this.$bus.$emit('toast', { type: 'danger', message: (e.response && e.response.data && e.response.data.message) || this.$t('admin.tour_guides.failed') }))
+                .finally(() => { this.isLoading = false; });
+            },
+            copy(text){
+                const done = () => this.$bus.$emit('toast', { type: 'success', message: this.$t('admin.tour_trip_tools.copied') });
+                if (navigator.clipboard) navigator.clipboard.writeText(text).then(done).catch(() => window.prompt('', text));
+                else window.prompt('', text);
             },
 
             is_general(id) { const g = this.tour_guides.find(x => x.id === id); return !!(g && g.is_main); },
@@ -548,6 +760,13 @@
 .cg-rd__status.is-waiting { background: #fff3cd; color: #8a6100; }
 .cg-rd__status.is-confirmed { background: #e3f5ec; color: #1f7a4d; }
 .cg-rd__status.is-past { background: var(--cg-chalk-2); color: var(--cg-stone); }
+.cg-rd__status.is-closed { background: #fbe4e4; color: #a33; }
+.cg-rd__req { border-top: 1px solid var(--cg-line); padding: .55rem 0; }
+.cg-rd__req:first-of-type { border-top: 0; }
+.cg-rd__req.is-open { background: #fffaf0; margin: 0 -.5rem; padding: .55rem .5rem; border-radius: .4rem; }
+.cg-rd__pre { white-space: pre-line; }
+.cg-rd__closed { background: #fbe4e4; border-radius: .4rem; padding: .5rem .7rem; }
+.cg-rd__stars { color: #e0a100; letter-spacing: 1px; }
 .cg-rd__title {
     margin: .45rem 0 .15rem;
     font-family: var(--cg-font-display);
@@ -556,6 +775,15 @@
     color: var(--cg-ink);
 }
 .cg-rd__sub { margin: 0; font-size: .85rem; color: var(--cg-muted); }
+.cg-rd__card h5.cg-rd__sub { margin: .9rem 0 .35rem; font-size: .75rem; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: var(--cg-stone); }
+.cg-rd__title-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cg-rd__title-link:hover { color: var(--cg-accent-dark); text-decoration: underline; }
+.cg-rd__wait { margin: .75rem 0 0; padding: .5rem .7rem; border-radius: var(--cg-r-sm, .5rem); background: #fff8e6; color: #7a5a00; font-size: .9rem; }
+.cg-rd__rent { margin-top: .3rem; }
+.cg-rd__gear { margin: 0; padding-left: 1.1rem; font-size: .9rem; }
+.cg-rd__gear li { margin-bottom: .2rem; color: var(--cg-ink); }
+.cg-rd__gear li.is-rent span:first-child { font-weight: 700; }
+.cg-rd__list dd :deep(p) { margin: 0; }
 
 .cg-rd__facts {
     display: grid;
@@ -636,7 +864,10 @@
 .cg-rd__state strong { min-width: 3.5rem; color: var(--cg-ink); }
 .cg-rd__fee { font-weight: 700; color: var(--cg-ink); }
 .cg-rd__chip.is-ok { background: #e3f5ec; color: #1f7a4d; }
-.cg-rd__guidecard { grid-column: 1 / -1; }
+.cg-rd__guidecard,
+.cg-rd__msgcard { grid-column: 1 / -1; }
+.cg-rd__msgcard { border-left: 3px solid var(--cg-accent); }
+.cg-rd__gearready { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .cg-rd__incharge { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; margin-bottom: .6rem; }
 .cg-rd__incharge strong { font-size: 1.05rem; color: var(--cg-ink); }
 .cg-rd__incharge small { flex-basis: 100%; }

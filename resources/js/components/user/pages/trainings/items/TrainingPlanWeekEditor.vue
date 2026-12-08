@@ -91,6 +91,20 @@
                 <small class="text-muted">{{ $t('admin.training.plan_day_label_hint') }}</small>
             </div>
 
+            <!-- optional warm-up / cool-down of the day (edited in the next step) -->
+            <div class="pw-extra">
+                <span class="pw-extra__item is-warmup">
+                    <i class="fa fa-sun-o" aria-hidden="true"></i> {{ $t('admin.warmup.block_warmup') }}:
+                    <strong>{{ (session.warmup_ids || []).length ? (session.warmup_ids || []).map(name_of).join(', ') : $t('admin.warmup.none_short') }}</strong>
+                </span>
+                <span class="pw-extra__item is-cooldown">
+                    <i class="fa fa-moon-o" aria-hidden="true"></i> {{ $t('admin.warmup.block_cooldown') }}:
+                    <strong>{{ (session.cooldown_ids || []).length ? (session.cooldown_ids || []).map(name_of).join(', ') : $t('admin.warmup.none_short') }}</strong>
+                </span>
+                <button type="button" class="btn btn-sm btn-link p-0" @click="$emit('go-warmup')">{{ $t('admin.warmup.edit_extra') }}</button>
+            </div>
+
+            <div class="pw-block-title">{{ $t('admin.warmup.block_main') }}</div>
             <!-- workouts, in the order the climber does them -->
             <ol v-if="session.training_ids.length" class="pw-list">
                 <li v-for="(id, i) in session.training_ids" :key="id + '-' + i" class="pw-item">
@@ -103,6 +117,7 @@
                                 <span v-if="training(id).difficulty" class="badge text-bg-light">{{ $t('admin.training.difficulty_' + training(id).difficulty) }}</span>
                                 <span v-if="training_seconds(id)">{{ format_time(training_seconds(id)) }}</span>
                                 <span v-if="!training(id).is_published" class="badge text-bg-warning">{{ $t('admin.common.not_public') }}</span>
+                                <span v-if="is_extra(training(id))" class="badge text-bg-warning" :title="$t('admin.warmup.extra_in_main_hint')">{{ $t('admin.warmup.role_' + training(id).role) }}</span>
                             </template>
                             <span v-else class="badge text-bg-danger">{{ $t('admin.training.plan_missing_training') }}</span>
                         </span>
@@ -134,6 +149,10 @@
                         <option v-for="t in types" :key="t" :value="t">{{ $t('admin.training.type_' + t) }}</option>
                     </select>
                 </div>
+                <div class="form-check form-check-inline small mt-1">
+                    <input :id="'pw-extra-' + session.day_index" v-model="show_extra" class="form-check-input" type="checkbox">
+                    <label :for="'pw-extra-' + session.day_index" class="form-check-label text-muted">{{ $t('admin.warmup.show_extra_in_main') }}</label>
+                </div>
                 <ul v-if="picker_day === session.day_index" class="pw-add__results">
                     <li v-for="t in matches(session)" :key="t.id">
                         <button type="button" @mousedown.prevent="add_workout(session, t.id)">
@@ -152,6 +171,8 @@
 </template>
 
 <script>
+import { is_extra, training_seconds } from '../../../../../services/training/warmup.js'
+
 // Day labels default to the English weekday (the app's base language; existing plans use "Monday" …).
 const EN_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 
@@ -163,13 +184,14 @@ export default {
         days_per_week: { type: Number, default: 3 },
         weeks: { type: Number, default: 0 },
     },
-    emits: ['update:days_per_week', 'update:weeks'],
+    emits: ['update:days_per_week', 'update:weeks', 'go-warmup'],
     data() {
         return {
             open_day: null,
             picker_day: null,
             search: {},
             type_filter: {},
+            show_extra: false,   // offer warm-up / cool-down-only trainings as main workouts too
             types: ['fingerboard', 'campus', 'flexibility', 'strength', 'endurance'],
         }
     },
@@ -215,12 +237,17 @@ export default {
             return this.by_id[id]
         },
         training_seconds(id) {
-            const t = this.by_id[id]
-            if (!t || !Array.isArray(t.steps)) return 0
-            return t.steps.reduce((n, s) => n + (parseInt(s.duration_seconds, 10) || 0), 0)
+            return training_seconds(this.by_id[id])
         },
+        is_extra,
+        name_of(id) {
+            const t = this.by_id[id]
+            return t ? t.name : '#' + id
+        },
+        // whole day: warm-up + workouts + cool-down
         day_seconds(session) {
-            return session.training_ids.reduce((n, id) => n + this.training_seconds(id), 0)
+            return [...(session.warmup_ids || []), ...session.training_ids, ...(session.cooldown_ids || [])]
+                .reduce((n, id) => n + this.training_seconds(id), 0)
         },
         format_time(sec) {
             const m = Math.round(sec / 60)
@@ -230,7 +257,7 @@ export default {
         },
 
         click_day(d) {
-            if (!this.session_at(d)) this.sessions.push({ day_index: d, day_label: EN_DAYS[d], training_ids: [] })
+            if (!this.session_at(d)) this.sessions.push({ day_index: d, day_label: EN_DAYS[d], warmup_ids: [], training_ids: [], cooldown_ids: [] })
             this.open_day = d
             this.$nextTick(() => {
                 const el = this.$refs['day_' + d]
@@ -256,7 +283,10 @@ export default {
             e.target.value = ''
             if (this.session_at(d)) return
             const own = session.day_label && session.day_label !== EN_DAYS[session.day_index]
-            this.sessions.push({ day_index: d, day_label: own ? session.day_label : EN_DAYS[d], training_ids: [...session.training_ids] })
+            this.sessions.push({
+                day_index: d, day_label: own ? session.day_label : EN_DAYS[d],
+                warmup_ids: [...(session.warmup_ids || [])], training_ids: [...session.training_ids], cooldown_ids: [...(session.cooldown_ids || [])],
+            })
             this.open_day = d
         },
         fill_label(session) {
@@ -267,7 +297,7 @@ export default {
             const q = (this.search[session.day_index] || '').trim().toLowerCase()
             const type = this.type_filter[session.day_index] || ''
             return this.trainings
-                .filter(t => (!type || t.type === type) && (!q || String(t.name).toLowerCase().includes(q)))
+                .filter(t => (!type || t.type === type) && (!q || String(t.name).toLowerCase().includes(q)) && (this.show_extra || !is_extra(t)))
                 .slice(0, 12)
         },
         add_workout(session, id) {
@@ -327,6 +357,10 @@ export default {
 .pw-card__label { max-width: 420px; margin-bottom: .75rem; display: flex; flex-direction: column; }
 .pw-card__none { color: var(--bs-secondary-color); font-size: .9rem; margin-bottom: .6rem; }
 
+.pw-extra { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1rem; font-size: .85rem; padding: .45rem .65rem; margin-bottom: .6rem; border-radius: var(--bs-border-radius); background: var(--bs-tertiary-bg); }
+.pw-extra__item.is-warmup .fa { color: #e8902a; }
+.pw-extra__item.is-cooldown .fa { color: #3a7bd5; }
+.pw-block-title { font-size: .78rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--bs-secondary-color); margin-bottom: .2rem; }
 .pw-list { list-style: none; padding: 0; margin: 0 0 .6rem; }
 .pw-item { display: flex; align-items: center; gap: .65rem; padding: .45rem 0; border-top: 1px solid var(--bs-border-color-translucent); }
 .pw-item:first-child { border-top: 0; }

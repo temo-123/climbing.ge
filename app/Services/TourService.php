@@ -54,6 +54,8 @@ class TourService extends LocaleContentService
             "user"         => $tour_users->first(),
             "tour_images"  => $tour['global_data']->tour_images,
             "schedule"     => TourScheduleService::summary($tour['global_data']),
+            // guest reviews: {count, average} or null (TourTripService; the list loads separately)
+            "rating"       => \App\Services\TourTripService::rating_summary($tour['global_data']->id),
         ]);
 
         return $locale_tour[0];

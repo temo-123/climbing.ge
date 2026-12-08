@@ -17,6 +17,9 @@ export function attention_defs(data) {
         ['moderation', 'comment_complaints', 'fa-flag', [{ name: 'commentsAndReviewsList' }], true],
         ['moderation', 'user_complaints', 'fa-user-times', [{ name: 'usersList', query: { view: 'list' } }], true],
         ['shop', 'open_orders', 'fa-truck', [orders, shop], true],
+        // pick list + stock alerts (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md)
+        ['shop', 'orders_to_pack', 'fa-archive', [{ name: 'pickList' }, orders], true],
+        ['shop', 'low_stock', 'fa-battery-quarter', [{ name: 'stockAlerts' }, shop], true],
         ['guide', 'hazard_reports', 'fa-exclamation-triangle', [guide], true],
         ['moderation', 'new_comments', 'fa-comments-o', [{ name: 'commentsAndReviewsList' }], false],
         ['moderation', 'new_reviews', 'fa-star-half-o', [{ name: 'allRoutesReviews' }], false],
@@ -26,8 +29,12 @@ export function attention_defs(data) {
         ['shop', 'orders_week', 'fa-shopping-cart', [shop, orders], false],
         ['shop', 'revenue_week', 'fa-money', [shop, orders], false],
         ['shop', 'awaiting_confirmation', 'fa-envelope-o', [orders, shop], false],
-        ['shop', 'back_in_stock_waiting', 'fa-bell-o', [shop, { name: 'productsList' }], false],
+        ['shop', 'back_in_stock_waiting', 'fa-bell-o', [{ name: 'stockAlerts', query: { filter: 'wanted' } }, shop, { name: 'productsList' }], false],
         ['tours', 'tour_new_confirmed', 'fa-calendar-check-o', [{ name: 'allToursReservations' }], true],
+        // guests who need gear rented and nobody marked "Gear prepared" (docs/FUNCTIONS_DOCS/shop/tour_gear.md)
+        ['tours', 'tour_gear_to_prepare', 'fa-shopping-bag', [{ name: 'allToursReservations' }], true],
+        // guest requests from the reservation page (change dates / cancel / message), unanswered
+        ['tours', 'tour_requests_open', 'fa-hand-paper-o', [{ name: 'tourTripTools', query: { tab: 'requests' } }], true],
         ['tours', 'tour_waiting', 'fa-hourglass-half', [{ name: 'allToursReservations' }], false],
         ['tours', 'tour_upcoming', 'fa-compass', [{ name: 'allToursReservations' }], false],
         ['tours', 'tour_new_week', 'fa-bolt', [{ name: 'allToursReservations' }], false],
@@ -39,6 +46,7 @@ export function attention_defs(data) {
         ['rentals', 'rental_out', 'fa-suitcase', [{ name: 'gearRental' }], false],
         ['rentals', 'rental_pieces_out', 'fa-cubes', [{ name: 'gearRental' }], false],
         ['rentals', 'rental_revenue_month', 'fa-money', [{ name: 'gearRental' }], false],
+        ['rentals', 'rental_gear_attention', 'fa-stethoscope', [{ name: 'gearRental', query: { section: 'gear' } }], true],
         ['training', 'training_paid_week', 'fa-credit-card', [{ name: 'trainingPaymentsList' }], false],
         ['training', 'training_revenue_week', 'fa-money', [{ name: 'trainingPaymentsList' }], false],
         ['training', 'training_subscribers', 'fa-heartbeat', [{ name: 'trainingPaymentsList' }], false],

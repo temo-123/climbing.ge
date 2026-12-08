@@ -238,7 +238,7 @@ class TourGuideService
     /**
      * Reservations in a guide's charge for the Guide page and the tour details modal: only
      * dated ones from the last 60 days on (old rows from before the date field are left out).
-     * Guest contacts / message are hidden by the frontend until the guest confirms.
+     * All guest data (contacts, message, trip answers) is shown, also before the guest confirms.
      */
     public static function guide_reservations($user_id, $tour_id = null, $titles = null)
     {
@@ -254,25 +254,37 @@ class TourGuideService
                 'check_in' => $r->check_in, 'days' => $r->days, 'persons' => $r->persons, 'tour_language' => $r->tour_language,
                 'price_total' => $r->price_total, 'price_currency' => $r->price_currency,
                 'verified' => (int) $r->verificate === 1, 'completed' => (bool) $r->completed_at,
+                'verificate' => (int) $r->verificate === 1 ? 1 : 0, 'verified_at' => $r->verified_at, 'verify_method' => $r->verify_method,
+                'verify_sent_at' => $r->verify_sent_at, 'verify_sent_count' => $r->verify_sent_count, 'created_at' => $r->created_at,
                 'commission_amount' => $r->commission_amount, 'commission_percent' => $r->commission_percent, 'commission_paid' => (bool) $r->commission_paid_at,
                 'upcoming' => $r->check_in >= $today,
+                // trip answers (tour_gear.md) + message: the guide needs them to prepare
+                'climbing_experience' => $r->climbing_experience,
+                'gear_choice' => $r->gear_choice,
+                'gear_rent' => $r->gear_rent,
+                'gear_ready_at' => $r->gear_ready_at,
+                'transfer' => $r->transfer,
+                'country' => $r->country,
+                'city' => $r->city,
                 'text' => $r->text,
             ])->values();
     }
 
     /**
      * "My tours reservations" → reservation details modal for guides (no admin permission
-     * needed). Read-only, whitelisted fields. The guest's contacts, address and message only
-     * after the guest confirmed — same rule as the Guide page and the guide mails.
+     * needed). Read-only, whitelisted fields: everything about the reservation — contacts,
+     * message, trip answers — also before the guest confirmed.
      */
     public static function guide_reservation_details(Tour_reservation $r, ?User $me = null): array
     {
         $tour = Tour::with('us_tour:id,title,location,duration', 'ka_tour:id,title,location,duration')->find($r->tour_id);
         $verified = (int) $r->verificate === 1;
-        $private = fn ($v) => $verified ? $v : null;
 
         return [
             'id' => $r->id,
+            'tour_id' => $r->tour_id,
+            'tour_title' => $r->tour_title,
+            'tour_title_ka' => $r->tour_title_ka,
             'check_in' => $r->check_in,
             'days' => $r->days,
             'persons' => $r->persons,
@@ -282,17 +294,29 @@ class TourGuideService
             'price_details' => $r->price_details,
             'created_at' => $r->created_at,
             'verified' => $verified,
+            // same names as the admin details, so one modal shows both (TourReservationDetailsModal)
+            'verificate' => $verified ? 1 : 0,
             'verified_at' => $r->verified_at,
+            'verify_method' => $r->verify_method,
+            'verify_sent_at' => $r->verify_sent_at,
+            'verify_sent_count' => $r->verify_sent_count,
+            // trip details from the form — not private, the guide needs them to prepare
+            'climbing_experience' => $r->climbing_experience,
+            'gear_choice' => $r->gear_choice,
+            'gear_rent' => $r->gear_rent,
+            'gear_ready_at' => $r->gear_ready_at,
+            'transfer' => $r->transfer,
+            'tour_gear' => TourGearService::tour_gear($tour),
             'completed_at' => $r->completed_at,
             'commission_percent' => $r->commission_percent,
             'commission_amount' => $r->commission_amount,
             'commission_paid_at' => $r->commission_paid_at,
             'name' => $r->name,
-            'email' => $private($r->email),
-            'phone' => $private($r->phone),
-            'country' => $private($r->country),
-            'city' => $private($r->city),
-            'text' => $private($r->text),
+            'email' => $r->email,
+            'phone' => $r->phone,
+            'country' => $r->country,
+            'city' => $r->city,
+            'text' => $r->text,
             'is_mine' => $me && (int) $r->guide_id === (int) $me->id,
             'guide' => self::contact($r->guide_id),
             'tour' => $tour ? [
@@ -302,6 +326,9 @@ class TourGuideService
                 'ka_title' => optional($tour->ka_tour)->title ?: (optional($tour->us_tour)->title ?: $tour->url_title),
                 'us_location' => optional($tour->us_tour)->location,
                 'ka_location' => optional($tour->ka_tour)->location,
+                'us_duration' => optional($tour->us_tour)->duration,
+                'ka_duration' => optional($tour->ka_tour)->duration,
+                'min_price' => $tour->min_price,
                 'public_url' => (int) $tour->published === 1 ? rtrim(config('app.app_ssh') . config('app.shop_url'), '/') . '/tour/' . $tour->url_title : null,
             ] : null,
             'tour_guides' => self::relations($r->tour_id)->map(function ($rel) {
@@ -309,7 +336,7 @@ class TourGuideService
                 return $c ? $c + ['is_main' => (bool) $rel->is_main] : null;
             })->filter()->values(),
             'guide_history' => self::history($r),
-        ];
+        ] + TourReservationService::trip_tool_data($r);
     }
 
     /** May this user see this reservation as a guide? Only the guide in charge of it. */
@@ -438,9 +465,13 @@ class TourGuideService
     }
 
     /** Admin: mark the tour completed / the fee paid (or undo). @return string|null error */
-    public static function set_status(Tour_reservation $r, ?bool $completed, ?bool $paid): ?string
+    public static function set_status(Tour_reservation $r, ?bool $completed, ?bool $paid, ?bool $gear_ready = null): ?string
     {
         if ($paid !== null && !$r->commission_percent) return 'This reservation has no fee.';
+        if ($completed && $r->status) return 'This reservation is ' . str_replace('_', '-', $r->status) . ' — reopen it first.';
+        if ($gear_ready !== null && !TourGearService::needs_gear($r)) return 'The guest has all the gear.';
+        // "Gear prepared": takes the reservation out of the "Gear to prepare" alert
+        if ($gear_ready !== null) $r->gear_ready_at = $gear_ready ? ($r->gear_ready_at ?: now()) : null;
         if ($completed !== null) $r->completed_at = $completed ? ($r->completed_at ?: now()) : null;
         if ($paid !== null) $r->commission_paid_at = $paid ? ($r->commission_paid_at ?: now()) : null;
         $r->save();

@@ -176,6 +176,8 @@
                                          when out of stock, so "notify me" can be offered) -->
                                     <div class="option-select-wrap">
                                         <label class="option-label">{{ $t('shop.product.select_variant') }}<span v-if="selectedOptionName">: <strong>{{ selectedOptionName }}</strong></span></label>
+                                        <!-- category size guide (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md#size-guides) -->
+                                        <sizeGuide v-if="product.size_guide" :text="product.size_guide" class="ms-2" />
                                         <div class="variant-chips" role="radiogroup" :aria-label="$t('shop.product.select_variant')">
                                             <button
                                                 v-for="option in product.product_option"
@@ -342,6 +344,11 @@
             <similarProduct :activ_product_id_prop="product.global_product.id" />
         </div>
 
+        <!-- products this browser looked at before (localStorage) -->
+        <div class="container" v-if="!is_loading">
+            <recentlyViewed :exclude_id="product.global_product.id" />
+        </div>
+
         <div class="container all-products-section">
             <router-link :to="{name: 'catalog'}" exact class="all-products-link">
                 <i class="fa fa-arrow-left" aria-hidden="true"></i>
@@ -372,12 +379,17 @@ import { stock_message } from '../../../../services/shop/cartStock.js'
     import ProductImageZoom from '../../items/ProductImageZoomComponent.vue'
     import BackInStockButton from '../../items/BackInStockButtonComponent.vue'
     import favoriteProductButton from '../../items/FavoriteProductButtonComponent.vue'
+    import sizeGuide from '../../items/SizeGuideComponent.vue'
+    import recentlyViewed from '../../items/RecentlyViewedComponent.vue'
+    import { remember_viewed } from '../../../../services/shop/recentlyViewed.js'
     export default {
         components: {
             metaData,
             breadcrumb,
             ProductImageZoom,
             similarProduct,
+            sizeGuide,
+            recentlyViewed,
             feedbackForm,
             ProductProdaction,
             GalleryComponent,
@@ -616,6 +628,7 @@ import { stock_message } from '../../../../services/shop/cartStock.js'
                 .get('/get_product/get_local_product_in_page/'+localStorage.getItem('lang')+'/'+this.$route.params.url_title)
                 .then(response => {
                     this.product = response.data
+                    if (this.product.global_product && this.product.global_product.id) remember_viewed(this.product.global_product.id)
 
                     this.get_product_options_images()
 

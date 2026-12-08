@@ -60,6 +60,7 @@
 <script>
     import admin_attention from '../../../../items/dashboards/AdminAttentionComponent.vue'
     import { money } from '../../../../../../services/shop/tourPrice.js'
+    import { gear_label, transfer_label, experience_label, confirm_label, reservation_row_marks } from '../../../../../../services/shop/tourTrip.js'
     import tabsComponent  from '../../../../items/data_table/TabsComponent.vue'
     import reservationsDashboard from './ReservationsDashboardComponent.vue'
     import tour_guide_modal from '../../../../items/modal/tab_modals/TourGuideRelationModalComponent.vue'
@@ -95,7 +96,7 @@
             get_reservations: function(){
                 this.data_for_tab = []
 
-                const tabHead = [this.$t('common.id'), this.$t('admin.tour.persons_col'), this.$t('admin.tour_prices.days_col'), this.$t('admin.tour_prices.price_col'), this.$t('admin.tour.check_in_col'), this.$t('common.name'), this.$t('common.email'), this.$t('shop.tour.lang.label'), this.$t('admin.tour_guides.guide_in_charge'), this.$t('admin.tour_fee.fee_col'), this.$t('admin.tour_fee.completed_col'), this.$t('admin.tour.verified_col'), this.$t('admin.tour.verified_at_col'), this.$t('admin.tour.details_col'), this.$t('admin.tour_guides.manage_tour_col'), this.$t('common.delete')];
+                const tabHead = [this.$t('common.id'), this.$t('admin.tour.persons_col'), this.$t('admin.tour_prices.days_col'), this.$t('admin.tour_prices.price_col'), this.$t('admin.tour.check_in_col'), this.$t('common.name'), this.$t('common.email'), this.$t('shop.tour.lang.label'), this.$t('admin.tour_trip.col_experience'), this.$t('admin.tour_trip.col_gear'), this.$t('admin.tour_trip.col_transfer'), this.$t('admin.tour_guides.guide_in_charge'), this.$t('admin.tour_fee.fee_col'), this.$t('admin.tour_fee.completed_col'), this.$t('admin.tour.verified_col'), this.$t('admin.tour_trip.col_confirmation'), this.$t('admin.tour.details_col'), this.$t('admin.tour_guides.manage_tour_col'), this.$t('common.delete')];
                 const tabBody = [
                     ['data', ['id']],
                     ['data', ['persons']],
@@ -105,6 +106,9 @@
                     ['data', ['name']],
                     ['data', ['email']],
                     ['data', ['language_label']],
+                    ['data', ['experience_label']],
+                    ['data', ['gear_label']],
+                    ['data', ['transfer_label']],
                     ['data', ['guide_name']],
                     ['data', ['fee_label']],
                     ['data', ['is_completed'], 'bool'],
@@ -116,6 +120,7 @@
                 ];
                 const tabPerm = [
                     ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'],
+                    ['no'], ['no'], ['no'],
                     ['tour', 'show'],
                     ['tour', 'del'],
                 ];
@@ -126,24 +131,25 @@
                 ]).then(([allResponse, declResponse]) => {
                     const prepare = rows => (rows || []).map(row => ({
                         ...row,
-                        verified_at_label: this.verified_label(row),
+                        // "✓ Confirmed · 12 Nov, 14:05 · by email" / "⏳ Waiting for the guest · mail sent …"
+                        verified_at_label: confirm_label(row, this.$t),
                         // saved price (server calculation); days chosen but no rule → on request
                         price_label: row.price_total !== null && row.price_total !== undefined
                             ? money(row.price_total, row.price_currency)
                             : (row.days ? this.$t('admin.tour_prices.on_request') : ''),
                         language_label: row.tour_language ? this.$t('shop.tour.lang.' + row.tour_language) : '',
+                        // trip answers from the form (docs/FUNCTIONS_DOCS/shop/tour_gear.md)
+                        experience_label: experience_label(row, this.$t),
+                        gear_label: gear_label(row, this.$t, this.$i18n.locale),
+                        transfer_label: transfer_label(row, this.$t),
                         is_completed: !!row.completed_at,
                         // "81 € · unpaid" / "81 € · paid ✓" — only reservations with a helper guide
                         fee_label: this.fee_label(row),
                         fee_unpaid: !!row.commission_percent && !row.commission_paid_at,
                     }));
-                    // yellow = waiting for the reserver's email confirmation, grey = check-in date passed
-                    const row_marks = [
-                        { field: ['verificate'], when: 'false', class: 'table-warning', label: this.$t('admin.tour.row_unverified') },
-                        { field: ['fee_unpaid'], when: 'true', class: 'table-danger', label: this.$t('admin.tour_fee.row_unpaid') },
-                        { field: ['is_completed'], when: 'true', class: 'table-success', label: this.$t('admin.tour_fee.row_completed') },
-                        { when: row => !row.completed_at && !!row.check_in && new Date(String(row.check_in).slice(0, 10) + 'T00:00') < new Date(new Date().toDateString()), class: 'cg-row-muted', label: this.$t('admin.tour.row_past') },
-                    ];
+                    // red = not confirmed, blue = with another (helper) guide, yellow = confirmed,
+                    // green = finished but the fee isn't paid, plain = finished (services/shop/tourTrip.js)
+                    const row_marks = reservation_row_marks(this.$t, { admin: true });
                     this.data_for_tab.push({
                         'id': 1,
                         'table_name': this.$t('admin.tour.all_reservations_table'),
@@ -173,14 +179,6 @@
                 const amount = row.commission_amount !== null && row.commission_amount !== undefined ? money(row.commission_amount, row.price_currency) : (row.commission_percent + '%');
                 return amount + ' · ' + (row.commission_paid_at ? this.$t('admin.tour_fee.paid') + ' ✓' : this.$t('admin.tour_fee.unpaid'));
             },
-            // "12 Nov 2026, 14:05 · email" — when and how it was confirmed
-            verified_label(row){
-                if (!row.verified_at) return '';
-                const d = new Date(String(row.verified_at).replace(' ', 'T'));
-                const when = isNaN(d.getTime()) ? row.verified_at : d.toLocaleString('en-GB', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-                const how = row.verify_method ? this.$t('admin.tour.verify_method_' + row.verify_method) : '';
-                return how ? when + ' · ' + how : when;
-            },
             show_reservation_calendar_modal(){
                 if (this.data_for_tab.length > 0 && 
                     this.data_for_tab[0].tab_data && 
@@ -198,6 +196,8 @@
                     row = rows.find(r => String(r.id) === String(reservation));
                 }
                 if (row) this.$refs.tour_reservation_details_modal.show_modal_func({ ...row });
+                // not in the table (e.g. a calendar trip): the modal loads it by id
+                else if (reservation) this.$refs.tour_reservation_details_modal.open_by_id(reservation);
             },
             openGoogleCalendarSync(){
                 this.$refs.google_calendar_sync_modal.open_google_calendar_sync_modal();

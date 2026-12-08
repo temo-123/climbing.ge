@@ -9,6 +9,36 @@
             <section class="rf__section">
                 <h3 class="rf__title"><span>1</span> {{ $t('admin.gear_rental.renter_title') }}</h3>
 
+                <!-- past renters: personal no. / phone / name → fill the form (+ their last gear) -->
+                <div v-if="!rental_id" class="rf__search">
+                    <label class="form-label" for="rf_renter_search">{{ $t('admin.gear_rental.find_renter_label') }}</label>
+                    <div class="position-relative">
+                        <input id="rf_renter_search" type="search" class="form-control" v-model.trim="renter_query" autocomplete="off"
+                               :placeholder="$t('admin.gear_rental.find_renter_placeholder')" @input="search_renters">
+                        <ul v-if="renter_results.length" class="rf__results list-group">
+                            <li v-for="p in renter_results" :key="p.last_rental_id">
+                                <button type="button" class="list-group-item list-group-item-action" @click="pick_renter(p)">
+                                    <strong>{{ p.name }} {{ p.surname }}</strong>
+                                    <span class="text-muted"> · {{ p.phone }}<template v-if="p.id_number"> · {{ p.id_number }}</template></span>
+                                    <small class="d-block text-muted">
+                                        {{ $t('admin.gear_rental.renter_history', { n: p.rentals }, p.rentals) }}
+                                        <span v-if="p.late" class="text-danger"> · {{ $t('admin.gear_rental.renter_late', { n: p.late }) }}</span>
+                                        <span v-if="p.lost_or_damaged" class="text-danger"> · {{ $t('admin.gear_rental.renter_damaged', { n: p.lost_or_damaged }) }}</span>
+                                    </small>
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+                    <div v-if="picked_renter && picked_renter.last_items.length" class="rf__linked">
+                        <button type="button" class="btn btn-sm btn-outline-primary" @click="copy_last_gear">
+                            <i class="fa fa-repeat" aria-hidden="true"></i> {{ $t('admin.gear_rental.copy_last_gear', { items: picked_renter.last_items.map(i => i.quantity + '× ' + i.gear_name).join(', ') }) }}
+                        </button>
+                    </div>
+                    <div v-if="picked_renter && (picked_renter.late || picked_renter.lost_or_damaged)" class="alert alert-warning py-2 mt-2 mb-0 small">
+                        <i class="fa fa-exclamation-triangle" aria-hidden="true"></i> {{ $t('admin.gear_rental.renter_warning') }}
+                    </div>
+                </div>
+
                 <div class="rf__search">
                     <label class="form-label" for="rf_user_search">{{ $t('admin.gear_rental.find_user_label') }}</label>
                     <div class="position-relative">
@@ -57,6 +87,14 @@
                         <input type="text" class="form-control" :class="{ 'is-invalid': err('id_number') }" v-model.trim="form.id_number" maxlength="60">
                         <div class="invalid-feedback">{{ err('id_number') }}</div>
                     </div>
+                    <div class="col-md-4">
+                        <label class="form-label" for="rf_lang">{{ $t('admin.gear_rental.mail_lang') }}</label>
+                        <select id="rf_lang" class="form-select" v-model="form.lang">
+                            <option value="ka">ქართული</option>
+                            <option value="us">English</option>
+                        </select>
+                        <small class="form-text text-muted">{{ $t('admin.gear_rental.mail_lang_hint') }}</small>
+                    </div>
                     <div class="col-12">
                         <label class="form-label d-block">{{ $t('admin.gear_rental.id_card') }}</label>
                         <div v-if="has_id_card && !replace_id_card" class="rf__idcard">
@@ -85,7 +123,7 @@
                     </div>
                     <div class="col-md-4">
                         <label class="form-label">{{ $t('admin.gear_rental.start_label') }} *</label>
-                        <input type="datetime-local" class="form-control" :class="{ 'is-invalid': err('start_at') }" v-model="form.start_at">
+                        <input type="datetime-local" class="form-control" :class="{ 'is-invalid': err('start_at') }" v-model="form.start_at" @change="quote">
                         <div class="invalid-feedback">{{ err('start_at') }}</div>
                     </div>
                     <div class="col-md-4">
@@ -110,6 +148,12 @@
             <section class="rf__section">
                 <h3 class="rf__title"><span>3</span> {{ $t('admin.gear_rental.gear_title') }}</h3>
                 <div v-if="err('items')" class="alert alert-danger py-2">{{ err('items') }}</div>
+                <!-- barcode scanners type the code + Enter -->
+                <div class="input-group mb-2 rf__scan">
+                    <span class="input-group-text"><i class="fa fa-barcode" aria-hidden="true"></i></span>
+                    <input type="text" class="form-control" v-model.trim="scan" :placeholder="$t('admin.gear_rental.scan_add_placeholder')" :aria-label="$t('admin.gear_rental.scan_add_placeholder')" @keydown.enter.prevent="scan_add">
+                </div>
+                <small v-if="scan_msg" class="d-block mb-2" :class="scan_ok ? 'text-success' : 'text-danger'">{{ scan_msg }}</small>
 
                 <div class="table-responsive">
                     <table class="table align-middle rf__lines">
@@ -255,6 +299,10 @@ export default {
             user_results: [],
             deposit_touched: false,
             presets: PERIOD_PRESETS,
+            renter_query: '',
+            renter_results: [],
+            picked_renter: null,
+            scan: '', scan_msg: '', scan_ok: false,
         }
     },
     computed: {
@@ -282,12 +330,18 @@ export default {
                 user_id: null, name: '', surname: '', email: '', phone: '', id_number: '',
                 rental_warehouse_id: general ? general.id : null,
                 start_at: to_local_input(new Date()),
-                days: 1, discount: '', deposit: '', notes: '', paid: false,
+                days: 1, discount: '', deposit: '', notes: '', paid: false, lang: 'ka',
                 items: [empty_line()],
             }
         },
-        open(id = null) {
+        // prefill: "rent again" — renter + warehouse + period length + gear of an earlier rental
+        open(id = null, prefill = null) {
             this.rental_id = id
+            this.renter_query = ''
+            this.renter_results = []
+            this.picked_renter = null
+            this.scan = ''
+            this.scan_msg = ''
             this.errors = {}
             this.general_error = ''
             this.user_query = ''
@@ -299,6 +353,12 @@ export default {
             this.quote_data = null
             this.form = this.blank()
             this.is_open = true
+            if (prefill) {
+                const { items, ...rest } = prefill
+                Object.assign(this.form, rest)
+                if (!this.warehouses.some(w => w.id === this.form.rental_warehouse_id)) this.form.rental_warehouse_id = this.blank().rental_warehouse_id
+                if (items && items.length) this.form.items = items.map(i => ({ key: ++line_seq, gear_id: i.gear_id, quantity: i.quantity, unit_price: '' }))
+            }
             if (!id) { this.quote(); return }
 
             this.loading = true
@@ -310,7 +370,7 @@ export default {
                     this.form = {
                         user_id: x.user_id, name: x.name, surname: x.surname, email: x.email || '', phone: x.phone, id_number: x.id_number || '',
                         rental_warehouse_id: x.rental_warehouse_id, start_at: to_local_input(x.start_at), days: x.days,
-                        discount: x.discount || '', deposit: x.deposit || '', notes: x.notes || '', paid: !!x.paid_at,
+                        discount: x.discount || '', deposit: x.deposit || '', notes: x.notes || '', paid: !!x.paid_at, lang: x.lang || 'ka',
                         items: (x.items || []).filter(i => i.rental_gear_id).map(i => ({ key: ++line_seq, gear_id: i.rental_gear_id, quantity: i.quantity, unit_price: i.unit_price })),
                     }
                     if (!this.form.items.length) this.form.items.push(empty_line())
@@ -366,6 +426,7 @@ export default {
                 if (!(this.form.days > 0)) return
                 axios.post('/set_gear_rental/quote', {
                     days: this.form.days,
+                    start_at: this.form.start_at ? this.form.start_at.replace('T', ' ') + ':00' : null,
                     rental_warehouse_id: this.form.rental_warehouse_id,
                     rental_id: this.rental_id,
                     items: this.lines_payload(),
@@ -385,6 +446,47 @@ export default {
                     .then(r => { this.user_results = r.data || [] })
                     .catch(() => { this.user_results = [] })
             }, 250)
+        },
+        search_renters() {
+            clearTimeout(this._renter_t)
+            if (this.renter_query.length < 2) { this.renter_results = []; return }
+            this._renter_t = setTimeout(() => {
+                axios.get('/set_gear_rental/search_renters', { params: { q: this.renter_query }, _silent: true })
+                    .then(r => { this.renter_results = r.data || [] })
+                    .catch(() => { this.renter_results = [] })
+            }, 250)
+        },
+        pick_renter(p) {
+            Object.assign(this.form, {
+                name: p.name, surname: p.surname, phone: p.phone, email: p.email || '', id_number: p.id_number || '',
+                lang: p.lang || 'ka', user_id: p.user_id || this.form.user_id,
+            })
+            this.picked_renter = p
+            this.renter_results = []
+            this.renter_query = ''
+        },
+        copy_last_gear() {
+            if (!this.picked_renter) return
+            this.form.items = this.picked_renter.last_items.map(i => ({ key: ++line_seq, gear_id: i.gear_id, quantity: i.quantity, unit_price: '' }))
+            this.quote()
+        },
+        // a scanned / typed gear code adds a piece (a new line, or +1 on its line)
+        scan_add() {
+            const code = this.scan.toLowerCase()
+            this.scan = ''
+            if (!code) return
+            const g = this.gear.find(x => x.code && String(x.code).toLowerCase() === code)
+            if (!g) { this.scan_ok = false; this.scan_msg = this.$t('admin.gear_rental.scan_unknown', { code }); return }
+            const line = this.form.items.find(l => l.gear_id === g.id)
+            if (line) line.quantity = (Number(line.quantity) || 0) + 1
+            else {
+                const empty = this.form.items.find(l => !l.gear_id)
+                if (empty) { empty.gear_id = g.id; empty.quantity = 1 } else this.form.items.push({ key: ++line_seq, gear_id: g.id, quantity: 1, unit_price: '' })
+            }
+            const n = (this.form.items.find(l => l.gear_id === g.id) || {}).quantity
+            this.scan_ok = true
+            this.scan_msg = this.$t('admin.gear_rental.scan_added', { name: g.us_name, n })
+            this.quote()
         },
         pick_user(u) {
             this.form.user_id = u.id
@@ -449,6 +551,7 @@ export default {
 .rf__chips { display: flex; flex-wrap: wrap; gap: .4rem; }
 .rf__due { margin-top: .6rem; font-weight: 700; color: var(--cg-ink-2); }
 .rf__lines { min-width: 640px; }
+.rf__scan { max-width: 26rem; }
 .rf__qty { width: 6.5rem; }
 .rf__price { width: 12rem; }
 .rf__totals { padding: .75rem 1rem; border-radius: var(--cg-r); background: var(--cg-chalk); }
