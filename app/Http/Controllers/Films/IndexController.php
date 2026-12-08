@@ -16,9 +16,8 @@ class IndexController extends Controller
     public function index(Request $request)
     {
         if (view()->exists('films.index')) {
-            $seo = (new SeoService())->forFilms($request);
-            // a missing article / product / … answers 404 (not a soft 404); the SPA shows its 404 page
-            return response()->view('films.index', compact('seo'), $seo['status'] ?? 200);
+            // 301 for moved / misspelt URLs, 404 for missing records and unknown paths (SeoService::respond)
+            return SeoService::respond('films.index', (new SeoService())->forFilms($request));
     	}
     	abort(404);
     }

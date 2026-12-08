@@ -31,6 +31,29 @@ class SeoPageBody
         return $out;
     }
 
+    /**
+     * Links to our own pages written into admin texts: straight to the final URL, so Google
+     * doesn't follow redirect hops — http → https (with FORCE_HTTPS), www dropped, a renamed
+     * slug → its current one (url_redirects). Other links are left as they are.
+     */
+    public static function internal(string $href): string
+    {
+        $domains = implode('|', array_map(fn ($d) => preg_quote($d, '#'), array_unique(['climbing.ge', (string) config('app.site_url')])));
+        if (! preg_match('#^https?://(?:www\.)?((?:[a-z0-9-]+\.)?(?:' . $domains . '))(/[^?\#]*)?(.*)$#i', $href, $m)) {
+            return $href;
+        }
+        $path  = $m[2] ?? '';
+        $parts = array_values(array_filter(explode('/', $path), 'strlen'));
+        $ka    = ($parts[0] ?? '') === 'ka';
+        if ($ka) array_shift($parts);
+        if (count($parts) === 2 && ($new = \App\Services\UrlRedirectService::find($parts[0], rawurldecode($parts[1])))) {
+            $parts[1] = rawurlencode($new);
+        }
+        $scheme = config('app.force_https') ? 'https' : (str_starts_with(strtolower($href), 'https') ? 'https' : 'http');
+        $path   = $parts ? '/' . ($ka ? 'ka/' : '') . implode('/', $parts) : ($ka ? '/ka' : '/');
+        return $scheme . '://' . strtolower($m[1]) . $path . ($m[3] ?? '');
+    }
+
     private static function clean(string $html): string
     {
         if (trim(strip_tags($html)) === '' || trim(strip_tags($html)) === '.') return '';
@@ -51,7 +74,7 @@ class SeoPageBody
                 $el->removeAttribute($el->attributes->item(0)->nodeName);
             }
             if ($href !== '' && preg_match('#^(https?://|/)#i', $href)) {
-                $el->setAttribute('href', $href);
+                $el->setAttribute('href', self::internal($href));
             }
         }
         $root->removeAttribute('id');

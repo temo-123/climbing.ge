@@ -1,7 +1,11 @@
 import { createI18n } from 'vue-i18n';
 
-import en from "../../../lang/i18n/en.json";
-import ka from "../../../lang/i18n/ka.json";
+// ?public: without the admin panel strings (webpack.i18n-loader.js); the user panel
+// merges them in (entries/user.js), so public pages don't download ~550 KB of admin text.
+// English is in the first script (default language + fallback for every missing key);
+// Georgian is its own chunk, loaded by load_locale() before a Georgian page first renders
+// (boot/core.js: before mount and in the router guard).
+import en from "../../../lang/i18n/en.json?public";
 
 // The URL decides the language (/ka/... = Georgian, everything else English; app.js
 // beforeEach keeps localStorage 'lang' in sync). Read it here too, so the first render
@@ -55,9 +59,20 @@ const i18n = createI18n({
     numberFormats,
     messages: {
         en,
-        ka,
     },
 });
+
+const loaded = { en: Promise.resolve() };
+// Loads a language's strings (once). Await it before switching i18n's locale to it.
+export function load_locale(lang) {
+    if (lang !== 'ka') return loaded.en;
+    if (!loaded.ka) {
+        loaded.ka = import(/* webpackChunkName: "i18n-ka" */ "../../../lang/i18n/ka.json?public")
+            .then((m) => i18n.global.mergeLocaleMessage('ka', m.default || m))
+            .catch((e) => { delete loaded.ka; console.error('Failed to load Georgian strings:', e); });
+    }
+    return loaded.ka;
+}
 
 export default i18n;
 

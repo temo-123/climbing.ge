@@ -51,7 +51,7 @@ Link lists are cached for 10 minutes per host + locale (`seo_body:*`). Article t
 
 A crawl of every sitemap URL plus every `/ka/` version (as Googlebot, local copy) found these problems. All are fixed:
 
-- **Soft 404s → real 404s.** Any URL used to answer `200` with the home page's title and `index, follow`: made-up paths, deleted or unpublished articles. Now, when a detail page's record (article, event, local business, post, product, service, tour, film, summit) is missing, `SeoService::notFound()` returns `status 404`, `noindex, follow`, the title "Page not found | <service>", and no schema. The `*/IndexController`s send that status (`response()->view(..., $seo['status'] ?? 200)`). The SPA still loads and shows its own 404 page. Unknown top-level paths are not 404'd: the SPA has routes the server doesn't list.
+- **Soft 404s → real 404s.** Any URL used to answer `200` with the home page's title and `index, follow`: made-up paths, deleted or unpublished articles. Now, when a detail page's record (article, event, local business, post, product, service, tour, film, summit) is missing, `SeoService::notFound()` returns `status 404`, `noindex, follow`, the title "Page not found | <service>", and no schema. The `*/IndexController`s send that status (`response()->view(..., $seo['status'] ?? 200)`). The SPA still loads and shows its own 404 page. Unknown paths are 404'd too since December 2026 (see below).
 - **"Public by URL only" (`published = 2`).** These are real pages (the page APIs accept 1 and 2), so the SEO lookups accept them too, but send `noindex, follow`. They are also left out of the lists and the sitemap.
 - **Slugs with `( ) " &` or non-Latin letters got the home page's meta** (36 pages). `$request->path()` is URL-encoded and the slugs are stored decoded, so `segments()` now `rawurldecode`s.
 - **One URL form everywhere.** `canonicalUrl()` = scheme + host + each decoded path segment `rawurlencode`d. `GenerateSitemap::slug()`, the hreflang links, `og:url`, schema `url` and the client (`services/seo/pageMeta.js` → `canonical_path()`, checked identical to PHP) all use it. The English home is `https://climbing.ge/` and the Georgian home `/ka`; hreflang for the home used to point at `/ka/`.
@@ -100,3 +100,89 @@ Google chooses sitelinks itself, mostly for brand searches ("climbing.ge", "clim
   - `link` is encoded like the canonical.
 - **Local businesses** share their first gallery photo (`suport_local_bisnes_images`). `ContentResolver` uses the real table `suport_local_bisneses`.
 - **`/partners`** has its own title and description (`resources/lang/seo/*.json → list_sections.partners`).
+
+## Canonical requests (December 2026)
+
+A crawl of production (every sitemap URL, as Googlebot) found:
+
+- **Every sitemap URL was `http://`**, so each one 301'd to https and Search Console listed the whole sitemap as "Page with redirect". `og:url`, `og:image`, the schema `url` and the WebSite `url` were http too. TLS ends at Cloudflare, so PHP saw http, and production's `APP_SSH` was `http://`. Cloudflare's "Automatic HTTPS Rewrites" fixed only the `href`s (canonical, hreflang), not `content=` or JSON-LD.
+- `https://www.climbing.ge/` answered **404**.
+- `/outdoor/`, `/ka/`, `/en/…`, `/ru/…`, `/index.php/…`, `//outdoor`, `/OUTDOOR/…` and made-up paths all answered **200** with duplicate content.
+- 12 `/local_bisnes/<slug>` URLs were in the sitemap, but no such Vue page exists (the SPA sent them to /404). Two pages answered 500 (production log).
+
+What answers what now:
+
+| Request | Answer | Where |
+|---|---|---|
+| any request with `FORCE_HTTPS` (default on when `APP_ENV=production`) | treated as https: canonical, `og:*`, schema, redirects, `asset()` (also `URL::forceScheme`) and `config('app.app_ssh')` are https | `CanonicalRequest`, `AppServiceProvider`, `config/app.php` |
+| `www.<any of our hosts>` | 301 → bare host | `CanonicalRequest` (global middleware) |
+| `/x/`, `//x`, `/index.php/x`, `/en/x`, `/us/x`, `/ru/x` | 301 → `/x` (query kept, `_url` from `.htaccess` dropped) | same, public hosts only, not `/api`, `/login`… |
+| `/KA/x` | 301 → `/ka/x` | same |
+| `/outdoor/SLUG` in another letter case (MySQL matches case-insensitively) | 301 → stored slug | `SeoService::exactSlug()` |
+| an article under the wrong category (`/indoor/<outdoor slug>`) | 301 → its real path | `articleMeta()` |
+| `/local_bisnes/<slug>` | 301 → the first published article that shows the business, else 404 | `localBisnesRedirect()` |
+| a path no Vue route matches | **404**, `noindex, follow`, "Page not found" | `App\Services\Seo\SpaRoutes` reads `resources/js/routes/*.js` (cached per file mtime) — add a Vue route and the server knows it |
+| internal search pages, donation-success/cancel, unfollow, e-mail confirm, climber profiles + list, summit `make_ascent` | 200, `noindex, follow` | `SeoService::UTILITY` |
+| terms / privacy / donation terms, summit `summits/list` + `summits/map` + `about_us` | 200 with their own title (they had the home page's) | same |
+
+The controllers call `SeoService::respond($view, $seo)`: redirect → 301; else the status (404 for missing records / unknown paths) and a `Last-Modified` header from the schema's `dateModified`.
+
+Tests: `tests/Feature/Seo/CanonicalUrlTest.php`. (The test client trims a trailing `/`, so `/x/` and `//x` are checked with curl.)
+
+### Production checklist after deploying
+
+1. `.env`: `APP_SSH=https://` (the Vue build reads `MIX_APP_SSH` from it, so also rebuild the frontend on the server) and, if `APP_ENV` isn't `production`, `FORCE_HTTPS=true`.
+2. `php artisan migrate` → `php artisan config:cache` → `php artisan app:generate-sitemap`.
+3. `curl -I https://www.climbing.ge/` → 301; `curl https://climbing.ge/sitemap.xml` → only `https://` locs.
+4. Search Console → Sitemaps: resubmit `https://climbing.ge/sitemap.xml` (or `php artisan app:inspect-search-console --submit-sitemaps` with a Full user). Pages → "Page with redirect" → **Validate fix**.
+
+## Sitemaps (December 2026)
+
+- Detail URL of spot projects is `/spot_project/<slug>` (the list is `/spot_projects`); the sitemap used the list path, which would have 404'd.
+- Local businesses are no longer listed (no page of their own).
+- Summit `summits/list`, `summits/map`, `about_us` and films `about_us` are listed.
+- **Image sitemap entries** (`<image:image>`): article / event / post / summit / film main image, up to 5 product photos (`Product::photo_urls`), service and tour photos — only files that exist in `public/`.
+- The sitemap index's `<lastmod>` is the newest page in each file, not "now" on every run (Google ignores lastmod that always changes).
+
+## robots.txt
+
+One group for every crawler (`*` plus the named search and AI bots). A crawler that finds a group naming it ignores `*`, so the old per-bot `Allow: /` groups never got the `/api/` rules. Private pages are still not disallowed: they carry `noindex`, which a Disallow would hide.
+
+## llms.txt
+
+`/llms.txt` on each public host (`SeoFilesController@llms`, `App\Services\Seo\LlmsTxtService`, cached 1 h): a Markdown map for AI assistants ([llmstxt.org](https://llmstxt.org)) — what the site is, its sections, every published item (title, link, one-line summary; placeholders like `.` skipped), the other services' llms.txt and the sitemap. Built from the same records as the sitemap, so the URL patterns can't drift (the old static `public/llms.txt` listed `/spot_projects/{slug}` and `/local_bisnes/{slug}`). Sent with `X-Robots-Tag: noindex`.
+
+## AI visibility without SSR
+
+What AI crawlers (GPTBot, ClaudeBot, PerplexityBot…, which don't run JS) get:
+- the crawler HTML (title, text, links, breadcrumbs) on every page;
+- **crag pages: every published sector with its description and route table** (route, grade, height, bolts) and multi-pitch routes — `SeoService::sectorsHtml()`, ≤ 60 sectors × 80 routes;
+- JSON-LD (Organization, WebSite, BreadcrumbList, page type);
+- `/llms.txt` per host;
+- `robots.txt` allows them (same rules as search engines).
+
+## Social previews
+
+- `og:image:width` / `height` / `type` for images stored in `public/` (`SeoService::imageMeta()`, cached per file + mtime): Facebook, WhatsApp and Telegram show the image on the very first share.
+- `og:site_name` per service ("Climbing.ge Shop"…), `article:published_time` / `article:modified_time` / `og:updated_time` on article-type pages.
+- `fb:app_id` when `FACEBOOK_CLIENT_ID` is numeric.
+- Verification meta: `YANDEX_VERIFICATION`, `FACEBOOK_DOMAIN_VERIFICATION` (next to the Google / Bing ones in `services.seo`).
+
+## SEO audit command
+
+`php artisan app:seo-audit` crawls the **live** site as Googlebot and lists what Search Console would report. Run it on the server after every deploy (`--host=shop.climbing.ge` for one service, `--limit=50` for a quick check). It exits non-zero when it finds a problem.
+
+- **Configuration:** https URL generation, IndexNow key, Search Console API.
+- **Probes:** http → https, www → bare host, `/x/`, `/en/x`, `/ka/` 301s, made-up paths 404, every service's home page and `llms.txt`, `robots.txt`, the IndexNow key file.
+- **Sitemaps:** the index and every URL in them must be https.
+- **Every sitemap URL:** status 200 (no redirect), canonical = the URL, no `noindex`, `og:url` = canonical, JSON-LD parses, description ≥ 50 characters, hreflang targets answer 200 and link back, no duplicate titles.
+
+## Second audit (December 2026)
+
+- **Links written into admin texts** went to `http://climbing.ge/…`, to old slugs (301) and to 3 deleted slugs (404). The crawler HTML now rewrites links to our own pages to their final URL (`SeoPageBody::internal()`: https, no www, renamed slug resolved). The stored texts are fixed by `docs/BACKEND/sql-imports/2026_12_08_fix_internal_content_links.sql` (safe to run twice; then `php artisan cache:forget url_redirects:map`). It also adds `url_redirects` for the 3 dead slugs.
+- **Crawler links** in the lists are `rawurlencode`d like the canonical (`"` and `&` in slugs).
+- **Untranslated Georgian pages:** a `/ka` page whose title has no Georgian letters gets its Georgian section name ("Handboard — ცოცვის აღჭურვილობა | shop.climbing.ge"). Identical en/ka titles made Google treat the pair as duplicates. The real fix is translating the title (Content quality → "not Georgian").
+- **Event** JSON-LD: `location.geo` from the event's map point.
+- **Film** JSON-LD: `dateCreated` from the release year. There's no video URL stored, so no `VideoObject` yet: that is what Google's video results and the "Video pages" report need.
+- **Descriptions:** the shop, blog and summit home pages, sale / outlet and spot projects had 50–65 characters, or the same text as About us. They now have their own 120–155 characters (`resources/lang/seo/*.json`).
+- **Share images:** events, spot projects, tours, shop, summit and films list / home pages use their section image from `images/meta_img/` instead of the generic one.

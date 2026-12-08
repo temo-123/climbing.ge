@@ -48,7 +48,7 @@
                             {{ $t('admin.seo.tab.' + t) }}
                         </button>
                     </div>
-                    <div v-if="tab !== 'quality'" class="seo-dash__filters">
+                    <div v-if="tab !== 'quality' && tab !== 'indexing'" class="seo-dash__filters">
                         <select v-if="tab !== 'overview' && overview && overview.services" v-model="host" class="form-select form-select-sm" :aria-label="$t('admin.seo.service')">
                             <option value="">{{ $t('admin.seo.all_services') }}</option>
                             <option v-for="s in overview.services" :key="s.host" :value="s.host">{{ s.host }}</option>
@@ -136,6 +136,10 @@
                 <section v-if="tab === 'quality'">
                     <content-quality-list />
                 </section>
+
+                <section v-if="tab === 'indexing'">
+                    <indexing-status />
+                </section>
             </div>
         </div>
     </div>
@@ -146,11 +150,12 @@
     import SeoTrendChart from './assets/SeoTrendChart.vue'
     import SeoPagesTable from './assets/SeoPagesTable.vue'
     import ContentQualityList from './assets/ContentQualityList.vue'
+    import IndexingStatus from './assets/IndexingStatus.vue'
 
-    const TABS = ['overview', 'opportunities', 'pages', 'quality']
+    const TABS = ['overview', 'opportunities', 'pages', 'indexing', 'quality']
 
     export default {
-        components: { breadcrumb, SeoTrendChart, SeoPagesTable, ContentQualityList },
+        components: { breadcrumb, SeoTrendChart, SeoPagesTable, ContentQualityList, IndexingStatus },
         data() {
             const tab = TABS.includes(this.$route.query.tab) ? this.$route.query.tab : 'overview'
             return {

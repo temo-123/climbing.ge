@@ -72,7 +72,7 @@ Feature JSON (`MapGeometryService::feature_json`; `title` in `{lang}`, English f
 | `get_outdoor/get_spots_by_regions/{lang}` regions, `get_region/get_local_regions/{lang}`, `get_region/get_local_region/{lang}/{id}` | region `latitude`, `longitude`, `map_features` |
 | `get_mount/on_page/{lang}/{route_id}` | massif `global_data` + `map_features` |
 | `get_event/get_event_on_site_page/{lang}/{url_title}` | `global_event` + `map_features` |
-| `get_site_data/get_site_locale_data_for_site/{lang}` | the home map (`sites.map`): `global_data.latitude`, `longitude`, `map_features` (with `link` cards). The website's boot calls (`app.js`, `WhatWeDoComponent`) send `?map_features=0` to skip them, because this response loads on every page and the home map reads `/api/map/site` |
+| `get_site_data/get_site_locale_data_for_site/{lang}` | the home map (`sites.map`): `global_data.latitude`, `longitude`, `map_features` (with `link` cards). The website's boot calls (`boot/core.js`, `WhatWeDoComponent`) send `?map_features=0` to skip them, because this response loads on every page and the home map reads `/api/map/site` |
 
 **New** (`Api\Guide\MapController`, public, `Cache-Control: public, max-age=3600`):
 

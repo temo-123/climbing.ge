@@ -21,7 +21,7 @@ Easter uses the **Orthodox** date (`orthodox_easter(year)`: Meeus' Julian algori
 
 ## States & rules (auto mode)
 
-1. `install_seasonal()` runs at boot (`app.js`, before the router).
+1. `install_seasonal()` runs at boot (`boot/core.js`, before the router).
 2. `SeasonalAnimationComponent` is rendered next to the root component. It waits for `when_idle()` (after `load`), and if the tab is hidden, until it's visible.
 3. `season_to_play()` returns nothing when:
    - `MIX_SEASONAL_ANIMATIONS=off` (kill switch, baked in at build time),
@@ -64,7 +64,7 @@ Console: `cgSeason('halloween')`, `cgSeason('2026-12-31')`, `cgSeason(null)` (ex
 | File | Role |
 |---|---|
 | `resources/js/services/fun/seasonal.js` | date windows (`detect_season`), `orthodox_easter`, auto rules (`season_to_play` for the scene, `decor_season` for the lasting decoration), testing mode (`install_seasonal`, `set_season_test`, `replay_season`, `window.cgSeason`) |
-| `resources/js/components/global_components/SeasonalAnimationComponent.vue` | host (rendered by `app.js`) + testing panel |
+| `resources/js/components/global_components/SeasonalAnimationComponent.vue` | host (rendered by `boot/core.js`) + testing panel |
 | `resources/js/components/global_components/SeasonalSceneComponent.vue` | the three one-off scenes (lazy chunk `seasonal-scene`) |
 | `resources/js/components/global_components/SeasonalDecorComponent.vue` | lasting decorations: the New Year garland (same lazy chunk) |
 | `resources/lang/i18n/{en,ka}.json` → `global.seasonal.*` | panel labels / season names |

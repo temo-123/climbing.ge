@@ -34,6 +34,20 @@ class SeoService
         $type = $segments[0];
         $slug = $segments[1] ?? null;
 
+        // local businesses have no page of their own (they open in a modal on the articles
+        // they're linked to): old /local_bisnes/<slug> URLs → 301 to that article, else 404
+        if ($type === 'local_bisnes' && $slug && count($segments) === 2) {
+            return $this->localBisnesRedirect($slug, $locale);
+        }
+
+        if ($miss = $this->unknownRoute('site', $segments, fn () => $this->siteDefaults($locale), $locale)) {
+            return $miss;
+        }
+
+        if ($named = $this->utilityPage('site', $type, $locale)) {
+            return $named;
+        }
+
         if (! $slug) {
             return $this->siteListMeta($type, $locale);
         }
@@ -59,10 +73,6 @@ class SeoService
             return $this->eventMeta($slug, $locale);
         }
 
-        if ($type === 'local_bisnes') {
-            return $this->localBisnesMeta($slug, $locale);
-        }
-
         return $this->siteDefaults($locale);
     }
 
@@ -78,6 +88,14 @@ class SeoService
         $type = $segments[0];
         $slug = $segments[1] ?? null;
 
+        if ($miss = $this->unknownRoute('blog', $segments, fn () => $this->blogDefaults($locale), $locale)) {
+            return $miss;
+        }
+
+        if ($named = $this->utilityPage('blog', $type, $locale)) {
+            return $named;
+        }
+
         if ($slug && $type === 'post') {
             return $this->blogPostMeta($slug, $locale);
         }
@@ -87,6 +105,9 @@ class SeoService
         // article lives at climbing.ge/news/<slug>: point search engines there, one URL each.
         if ($slug && $type === 'news') {
             $meta = $this->articleMeta($slug, 'news', $locale);
+            if (isset($meta['redirect'])) {
+                return $meta;
+            }
             if (($meta['status'] ?? 200) === 404) {
                 return $this->notFound($this->blogDefaults($locale), $locale);
             }
@@ -124,6 +145,14 @@ class SeoService
         $type = $segments[0];
         $slug = $segments[1] ?? null;
 
+        if ($miss = $this->unknownRoute('shop', $segments, fn () => $this->shopDefaults($locale), $locale)) {
+            return $miss;
+        }
+
+        if ($named = $this->utilityPage('shop', $type, $locale)) {
+            return $named;
+        }
+
         // private links from emails (reservation / comment confirmation, unfollow, order review) carry
         // tokens — never index them
         if (in_array($type, ['confirm_reservation', 'confirm_comment_email', 'unfollow', 'order_review', 'my_reservation', 'tour_review'], true)) {
@@ -138,7 +167,7 @@ class SeoService
             $shopSections = [
                 'products' => ['key' => 'products_description', 'img' => 'shop.jpg'],
                 'services' => ['key' => 'services_description', 'img' => 'services.jpg'],
-                'tours'    => ['key' => 'tour_description',     'img' => null],
+                'tours'    => ['key' => 'tour_description',     'img' => 'mount.jpg'],
             ];
             if (isset($shopSections[$type])) {
                 $s           = $shopSections[$type];
@@ -178,6 +207,18 @@ class SeoService
     {
         $segments = $this->segments($request);
         $locale   = $this->locale($segments);
+
+        if (count($segments) === 0) {
+            return $this->summitDefaults($locale);
+        }
+
+        if ($miss = $this->unknownRoute('summit', $segments, fn () => $this->summitDefaults($locale), $locale)) {
+            return $miss;
+        }
+
+        if ($named = $this->utilityPage('summit', implode('/', array_slice($segments, 0, 2)), $locale) ?? $this->utilityPage('summit', $segments[0], $locale)) {
+            return $named;
+        }
 
         if (count($segments) < 2 || $segments[0] !== 'summit') {
             return $this->summitDefaults($locale);
@@ -279,6 +320,14 @@ class SeoService
         $type = $segments[0];
         $slug = $segments[1] ?? null;
 
+        if ($miss = $this->unknownRoute('films', $segments, fn () => $this->filmsDefaults($locale), $locale)) {
+            return $miss;
+        }
+
+        if ($named = $this->utilityPage('films', $type, $locale)) {
+            return $named;
+        }
+
         if ($type === 'film' && $slug) {
             return $this->filmMeta($slug, $locale);
         }
@@ -306,7 +355,15 @@ class SeoService
             ->first();
 
         if (! $article) {
+            // the slug exists under another category (/outdoor/<a mountaineering route>) → its real URL
+            $other = Article::where('url_title', $slug)->whereIn('published', [1, 2])->first(['category', 'url_title']);
+            if ($other && isset(self::ARTICLE_PATHS[$other->category])) {
+                return $this->redirectTo(self::ARTICLE_PATHS[$other->category], $other->url_title, $locale);
+            }
             return $this->notFound($this->siteDefaults($locale), $locale);
+        }
+        if ($redirect = $this->exactSlug($article->url_title, $slug, self::ARTICLE_PATHS[$category] ?? $category, $locale)) {
+            return $redirect;
         }
         $this->unlisted = (int) ($article->published ?? 1) === 2;
 
@@ -370,9 +427,48 @@ class SeoService
             $this->label($locale, 'best_time') => $content?->best_time,
             $this->label($locale, 'what_need') => $content?->what_need,
             $this->label($locale, 'info')      => $content?->info,
+            $this->label($locale, 'sectors')   => $this->sectorsHtml($article, $locale),
         ], [], isset(self::CATEGORY_LIST[$category]) ? [$this->siteSection(self::CATEGORY_LIST[$category], $locale)] : []);
 
         return $this->build($title . ' | climbing.ge', $desc, $image, 'article', $schema, $keywords);
+    }
+
+    /**
+     * A crag's sectors and their routes (name, grade, height, bolts) — the route tables the Vue
+     * page shows, as plain HTML for crawlers and AI assistants ("which routes are in Sveri?",
+     * "how hard is…"). Published sectors only, ≤ 60 sectors × 80 routes.
+     */
+    private function sectorsHtml(Article $article, string $locale): string
+    {
+        $sectors = $article->sectors()->where(fn ($q) => $q->where('published', 1)->orWhereNull('published'))
+            ->orderBy('num')->limit(60)->with(['routes', 'mtps'])->get();
+        if ($sectors->isEmpty()) {
+            return '';
+        }
+        $ka = $locale === 'ka';
+        $th = $ka ? ['მარშრუტი', 'სირთულე', 'სიმაღლე', 'ბოლტები'] : ['Route', 'Grade', 'Height', 'Bolts'];
+        $html = '';
+        foreach ($sectors as $sector) {
+            $html .= '<h3>' . e($sector->name) . '</h3>';
+            $desc = $ka ? ($sector->ka_description ?: $sector->us_description) : $sector->us_description;
+            if ($this->meaningful(strip_tags((string) $desc))) {
+                $html .= '<p>' . e($this->truncate((string) $desc, 400)) . '</p>';
+            }
+            $routes = $sector->routes->take(80);
+            if ($routes->isNotEmpty()) {
+                $html .= '<table><thead><tr><th>' . implode('</th><th>', $th) . '</th></tr></thead><tbody>';
+                foreach ($routes as $r) {
+                    $grade = trim(($r->grade ?? '') . ($r->or_grade ? ' / ' . $r->or_grade : ''));
+                    $html .= '<tr><td>' . e($r->name) . '</td><td>' . e($grade) . '</td><td>'
+                        . e($r->height ? $r->height . ' m' : '') . '</td><td>' . e((string) ($r->bolts ?? '')) . '</td></tr>';
+                }
+                $html .= '</tbody></table>';
+            }
+            if ($sector->mtps->isNotEmpty()) {
+                $html .= '<ul>' . $sector->mtps->take(40)->map(fn ($m) => '<li>' . e($m->name) . ($m->height ? ' (' . e($m->height) . ' m)' : '') . '</li>')->implode('') . '</ul>';
+            }
+        }
+        return $html;
     }
 
     private function eventMeta(string $slug, string $locale): array
@@ -384,6 +480,9 @@ class SeoService
 
         if (! $event) {
             return $this->notFound($this->siteDefaults($locale), $locale);
+        }
+        if ($redirect = $this->exactSlug($event->url_title, $slug, 'event', $locale)) {
+            return $redirect;
         }
         $this->unlisted = (int) ($event->published ?? 1) === 2;
 
@@ -405,11 +504,15 @@ class SeoService
             'eventAttendanceMode' => 'https://schema.org/OfflineEventAttendanceMode',
             'eventStatus'         => 'https://schema.org/EventScheduled',
             'organizer'           => $this->publisherSchema(),
-            'location'            => [
+            'location'            => array_filter([
                 '@type'   => 'Place',
                 'name'    => 'Georgia',
                 'address' => ['@type' => 'PostalAddress', 'addressCountry' => 'GE'],
-            ],
+                // the event form stores the venue's map point; Google's event results use it
+                'geo'     => ($event->latitude && $event->longitude)
+                    ? ['@type' => 'GeoCoordinates', 'latitude' => (float) $event->latitude, 'longitude' => (float) $event->longitude]
+                    : null,
+            ]),
         ];
 
         $phrases  = array_merge([$title], $this->geoPhrases($locale, 'topics.event'));
@@ -426,45 +529,15 @@ class SeoService
         return $this->build($title . ' | climbing.ge', $desc, $image, 'article', $schema, $keywords);
     }
 
-    private function localBisnesMeta(string $slug, string $locale): array
+    /** /local_bisnes/<slug>: no page of its own → 301 to the first published article it's shown on, else 404. */
+    private function localBisnesRedirect(string $slug, string $locale): array
     {
-        $bisnes = Suport_local_bisnes::where('url_title', $slug)->first();
-
-        if (! $bisnes) {
-            return $this->notFound($this->siteDefaults($locale), $locale);
+        $bisnes  = Suport_local_bisnes::where('url_title', $slug)->first();
+        $article = $bisnes?->articles()->where('published', 1)->orderBy('articles.id')->first(['articles.id', 'category', 'url_title']);
+        if ($article && isset(self::ARTICLE_PATHS[$article->category])) {
+            return $this->redirectTo(self::ARTICLE_PATHS[$article->category], $article->url_title, $locale);
         }
-        $this->unlisted = (int) ($bisnes->published ?? 1) === 2;
-
-        $bisnes->load(['us_bisnes', 'ka_bisnes']);
-        $content = $locale === 'ka' ? $bisnes->ka_bisnes : $bisnes->us_bisnes;
-        $title   = $content?->title ?? $bisnes->us_bisnes?->title ?? 'Local Business | climbing.ge';
-        $desc    = $this->truncate(strip_tags($content?->short_description ?? $bisnes->us_bisnes?->short_description ?? ''));
-        // the business's own gallery photo (suport_local_bisnes_images); file names may hold "{…}"
-        $photo   = $bisnes->bisnes_images()->orderBy('id')->value('image');
-        $image   = $photo ? asset('images/suport_local_bisnes_img/' . rawurlencode($photo)) : $this->defaultImage();
-
-        $schema = [
-            '@context'    => 'https://schema.org',
-            '@type'       => 'LocalBusiness',
-            'name'        => $title,
-            'description' => $desc,
-            'url'         => $this->canonicalUrl(),
-            'image'       => $image,
-            'address'     => ['@type' => 'PostalAddress', 'addressCountry' => 'GE'],
-        ];
-
-        $phrases  = array_merge([$title], $this->geoPhrases($locale, 'topics.local_business'));
-        $keywords = $this->keywords(
-            "seo_kw:bisnes:{$bisnes->id}:{$locale}:{$bisnes->updated_at?->timestamp}",
-            $content?->text ?? $desc,
-            $phrases,
-            $locale
-        );
-        $schema['keywords'] = $keywords;
-
-        $this->page($title, [$content?->short_description, $content?->text]);
-
-        return $this->build($title . ' | climbing.ge', $desc, $image, 'website', $schema, $keywords);
+        return $this->notFound($this->siteDefaults($locale), $locale);
     }
 
     private function blogPostMeta(string $slug, string $locale): array
@@ -476,6 +549,9 @@ class SeoService
 
         if (! $post) {
             return $this->notFound($this->blogDefaults($locale), $locale);
+        }
+        if ($redirect = $this->exactSlug($post->url_title, $slug, 'post', $locale)) {
+            return $redirect;
         }
         $this->unlisted = (int) ($post->published ?? 1) === 2;
 
@@ -521,6 +597,9 @@ class SeoService
 
         if (! $product) {
             return $this->notFound($this->shopDefaults($locale), $locale);
+        }
+        if ($redirect = $this->exactSlug($product->url_title, $slug, 'product', $locale)) {
+            return $redirect;
         }
         $this->unlisted = (int) ($product->published ?? 1) === 2;
 
@@ -602,6 +681,9 @@ class SeoService
         if (! $service) {
             return $this->notFound($this->shopDefaults($locale), $locale);
         }
+        if ($redirect = $this->exactSlug($service->url_title, $slug, 'service', $locale)) {
+            return $redirect;
+        }
         $this->unlisted = (int) ($service->published ?? 1) === 2;
 
         $content = $locale === 'ka' ? $service->ka_service : $service->us_service;
@@ -645,6 +727,9 @@ class SeoService
 
         if (! $tour) {
             return $this->notFound($this->shopDefaults($locale), $locale);
+        }
+        if ($redirect = $this->exactSlug($tour->url_title, $slug, 'tour', $locale)) {
+            return $redirect;
         }
         $this->unlisted = (int) ($tour->published ?? 1) === 2;
 
@@ -724,6 +809,9 @@ class SeoService
         if (! $film) {
             return $this->notFound($this->filmsDefaults($locale), $locale);
         }
+        if ($redirect = $this->exactSlug($film->url_title, $slug, 'film', $locale)) {
+            return $redirect;
+        }
         $this->unlisted = (int) ($film->published ?? 1) === 2;
 
         $content = $locale === 'ka' ? $film->ka_film : $film->us_film;
@@ -741,6 +829,9 @@ class SeoService
         ];
         if ($content?->coutry) {
             $schema['countryOfOrigin'] = ['@type' => 'Country', 'name' => $content->coutry];
+        }
+        if (preg_match('/^\d{4}$/', (string) $content?->issue_year)) {
+            $schema['dateCreated'] = (string) $content->issue_year;
         }
 
         $extraLocations = $content?->coutry ? [$content->coutry] : [];
@@ -766,6 +857,9 @@ class SeoService
 
         if (! $summit) {
             return $this->notFound($this->summitDefaults($locale), $locale);
+        }
+        if ($redirect = $this->exactSlug($summit->url_title, $slug, 'summit', $locale)) {
+            return $redirect;
         }
         $this->unlisted = (int) ($summit->published ?? 1) === 2;
 
@@ -826,11 +920,11 @@ class SeoService
             'mountaineering'  => ['key' => 'mount_description',          'img' => 'mount.jpg'],
             'indoor'          => ['key' => 'indoor_description',         'img' => 'indoor.jpg'],
             'ice'             => ['key' => 'ice_description',            'img' => 'ice.jpg'],
-            'events'          => ['key' => 'event_description',          'img' => null],
+            'events'          => ['key' => 'event_description',          'img' => 'competition.jpg'],
             'other'           => ['key' => 'other_activity_description', 'img' => 'other.jpg'],
             'news'            => ['key' => 'news_description',           'img' => null],
             'tech_tip'        => ['key' => 'tech_tips_description',      'img' => null],
-            'spot_projects'   => ['key' => 'guid_short_description',     'img' => null],
+            'spot_projects'   => ['key' => null,                         'img' => 'outdoor.jpg'],   // own text in the SEO template (it shared about_us' → duplicate description)
             'about_us'        => ['key' => 'guid_short_description',     'img' => null],
             'search_articles' => ['key' => 'guide_search_description',   'img' => null],
             // partner board: no site-data text, its description is in the SEO template
@@ -876,6 +970,15 @@ class SeoService
      * Title, description and keyword topic for a subdomain's fallback page
      * all come from resources/lang/seo/{locale}.json#defaults.{key}.
      */
+    /** Share image for a service's home / list pages (public/images/meta_img), else the generic one. */
+    private const SERVICE_IMAGES = ['shop' => 'shop.jpg', 'summit' => 'mount.jpg', 'films' => 'films.jpg'];
+
+    private function serviceImage(string $key): string
+    {
+        $file = self::SERVICE_IMAGES[$key] ?? null;
+        return ($file && file_exists(public_path('images/meta_img/' . $file))) ? asset('images/meta_img/' . $file) : $this->defaultImage();
+    }
+
     private function defaultsFor(string $locale, string $key): array
     {
         $tpl   = $this->keywordTemplate($locale)['defaults'][$key] ?? [];
@@ -889,7 +992,7 @@ class SeoService
         return $this->build(
             $title,
             $desc,
-            $this->defaultImage(),
+            $this->serviceImage($key),
             'website',
             null,
             app(KeywordGeneratorService::class)->generate($desc, $phrases, $locale)
@@ -919,6 +1022,102 @@ class SeoService
     private function summitDefaults(string $locale = 'us'): array
     {
         return $this->defaultsFor($locale, 'summit');
+    }
+
+    // ── Routing: unknown paths, redirects, utility pages ──────────────────
+
+    /**
+     * Paths no Vue route matches → 404 (the SPA's catch-all used to answer 200 and send the
+     * visitor to /404 with JS only — a soft 404 for Google). See App\Services\Seo\SpaRoutes.
+     */
+    private function unknownRoute(string $service, array $segments, \Closure $defaults, string $locale): ?array
+    {
+        if (\App\Services\Seo\SpaRoutes::matches($service, implode('/', $segments))) {
+            return null;
+        }
+        return $this->notFound($defaults(), $locale);
+    }
+
+    /** 301 to /{segment}/{slug} on this host, in the page's language. */
+    private function redirectTo(string $segment, string $slug, string $locale): array
+    {
+        return ['redirect' => $this->link($segment . '/' . rawurlencode($slug), $locale), 'status' => 301];
+    }
+
+    /**
+     * MySQL compares slugs case-insensitively, so /outdoor/CLIMBING_IN_ARSHA found the page and
+     * answered 200 — a duplicate. Any spelling but the stored one → 301 to the stored one.
+     */
+    private function exactSlug(?string $stored, string $requested, string $segment, string $locale): ?array
+    {
+        if ($stored === null || $stored === $requested) {
+            return null;
+        }
+        return $this->redirectTo($segment, $stored, $locale);
+    }
+
+    /**
+     * Pages with no record behind them. "!" = noindex, follow: internal search results (Google
+     * asks sites not to index them), thank-you / e-mail-link / form pages and climber profiles
+     * (people's pages, thin for search). The others (legal texts, summit list / map) get their
+     * own title instead of the home page's.
+     */
+    private const UTILITY = [
+        'site'   => ['terms_of_use' => 'terms', 'privacy_policy' => 'privacy', 'donation_terms' => 'donation_terms',
+                     'search_articles' => '!search', 'donation-success' => '!donation_success', 'donation-cancel' => '!donation_cancel',
+                     'unfollow' => '!unfollow', 'confirm_comment_email' => '!confirm_email', 'climber' => '!climber', 'climbers' => '!climbers'],
+        'shop'   => ['terms_of_use' => 'terms', 'privacy_policy' => 'privacy', 'donation_terms' => 'donation_terms', 'search_products' => '!search'],
+        'blog'   => ['terms_of_use' => 'terms', 'privacy_policy' => 'privacy', 'donation_terms' => 'donation_terms', 'search' => '!search'],
+        'films'  => ['terms_of_use' => 'terms', 'privacy_policy' => 'privacy', 'donation_terms' => 'donation_terms', 'search_films' => '!search'],
+        'summit' => ['terms_of_use' => 'terms', 'privacy_policy' => 'privacy', 'donation_terms' => 'donation_terms', 'search' => '!search',
+                     'about_us' => 'about', 'summits/list' => 'summit_list', 'summits/map' => 'summit_map', 'make_ascent' => '!make_ascent'],
+    ];
+
+    private const SUFFIX = ['site' => 'climbing.ge', 'shop' => 'shop.climbing.ge', 'blog' => 'blog.climbing.ge', 'summit' => 'summit.climbing.ge', 'films' => 'films.climbing.ge'];
+
+    private function utilityPage(string $service, string $type, string $locale): ?array
+    {
+        $key = self::UTILITY[$service][$type] ?? null;
+        if ($key === null) {
+            return null;
+        }
+        $noindex = str_starts_with($key, '!');
+        $key     = ltrim($key, '!');
+
+        // the guidebook's search page keeps its own section title + text
+        if ($service === 'site' && $type === 'search_articles') {
+            $meta = $this->siteListMeta($type, $locale);
+        } else {
+            $title = $this->label($locale, $key);
+            $links = $key === 'summit_list' ? $this->homeLinks('summit', $locale) : [];
+            $this->page($title, [], $links);
+            $meta = $this->build($title . ' | ' . self::SUFFIX[$service], '', $this->serviceImage($service), 'website');
+        }
+        if ($noindex) {
+            $meta['robots'] = 'noindex, follow';
+        }
+        return $meta;
+    }
+
+    /**
+     * The page response for a public subdomain's catch-all: 301 for redirects, the status
+     * (404 for missing records / unknown paths) and Last-Modified from the record's date.
+     */
+    public static function respond(string $view, array $seo)
+    {
+        if (! empty($seo['redirect'])) {
+            return redirect()->away($seo['redirect'], 301);
+        }
+        $response = response()->view($view, compact('seo'), $seo['status'] ?? 200);
+        $modified = $seo['schema']['dateModified'] ?? null;
+        if ($modified && ($seo['status'] ?? 200) === 200) {
+            try {
+                $response->setLastModified(new \DateTime($modified));
+            } catch (\Throwable $e) {
+                // not a date: no header
+            }
+        }
+        return $response;
     }
 
     // ── Crawler page body + breadcrumbs ───────────────────────────────────
@@ -961,8 +1160,16 @@ class SeoService
     private function label(string $locale, string $key): string
     {
         $labels = [
-            'us' => ['route' => 'Route', 'how_get' => 'How to get there', 'best_time' => 'Best time to visit', 'what_need' => 'What you need', 'info' => 'Information', 'material' => 'Material', 'location' => 'Location', 'duration' => 'Duration', 'home' => 'Home'],
-            'ka' => ['route' => 'მარშრუტი', 'how_get' => 'როგორ მივიდეთ', 'best_time' => 'საუკეთესო დრო', 'what_need' => 'რა დაგჭირდებათ', 'info' => 'ინფორმაცია', 'material' => 'მასალა', 'location' => 'ლოკაცია', 'duration' => 'ხანგრძლივობა', 'home' => 'მთავარი'],
+            'us' => ['route' => 'Route', 'how_get' => 'How to get there', 'best_time' => 'Best time to visit', 'what_need' => 'What you need', 'info' => 'Information', 'material' => 'Material', 'location' => 'Location', 'duration' => 'Duration', 'home' => 'Home',
+                'terms' => 'Terms of Use', 'privacy' => 'Privacy Policy', 'donation_terms' => 'Donation Terms', 'search' => 'Search',
+                'donation_success' => 'Thank you for your donation', 'donation_cancel' => 'Donation cancelled', 'unfollow' => 'Unsubscribe',
+                'confirm_email' => 'Confirm your e-mail', 'climber' => 'Climber profile', 'climbers' => 'Climbers', 'about' => 'About Us',
+                'summit_list' => 'Summits of Georgia — list', 'sectors' => 'Sectors and routes', 'summit_map' => 'Summits of Georgia — map', 'make_ascent' => 'Log an ascent'],
+            'ka' => ['route' => 'მარშრუტი', 'how_get' => 'როგორ მივიდეთ', 'best_time' => 'საუკეთესო დრო', 'what_need' => 'რა დაგჭირდებათ', 'info' => 'ინფორმაცია', 'material' => 'მასალა', 'location' => 'ლოკაცია', 'duration' => 'ხანგრძლივობა', 'home' => 'მთავარი',
+                'terms' => 'გამოყენების წესები', 'privacy' => 'კონფიდენციალურობის პოლიტიკა', 'donation_terms' => 'დონაციის წესები', 'search' => 'ძიება',
+                'donation_success' => 'მადლობა დონაციისთვის', 'donation_cancel' => 'დონაცია გაუქმდა', 'unfollow' => 'გამოწერის გაუქმება',
+                'confirm_email' => 'ელფოსტის დადასტურება', 'climber' => 'მცოცავის პროფილი', 'climbers' => 'მცოცავები', 'about' => 'ჩვენს შესახებ',
+                'summit_list' => 'საქართველოს მწვერვალები — სია', 'sectors' => 'სექტორები და მარშრუტები', 'summit_map' => 'საქართველოს მწვერვალები — რუკა', 'make_ascent' => 'ასვლის დამატება'],
         ];
         return $labels[$locale === 'ka' ? 'ka' : 'us'][$key] ?? $key;
     }
@@ -1012,7 +1219,7 @@ class SeoService
         $cacheKey = 'seo_body:' . md5(request()->getHost()) . ":{$key}:{$locale}";
         return Cache::remember($cacheKey, 600, function () use ($query, $prefix, $title, $locale) {
             return $query()->get()
-                ->map(fn ($r) => [$title($r) ?: $r->url_title, $this->link($prefix . '/' . $r->url_title, $locale)])
+                ->map(fn ($r) => [$title($r) ?: $r->url_title, $this->link($prefix . '/' . rawurlencode((string) $r->url_title), $locale)])
                 ->values()->all();
         });
     }
@@ -1108,6 +1315,15 @@ class SeoService
     private function build(string $title, string $description, string $image, string $type, ?array $schema = null, string $keywords = '', ?array $price = null): array
     {
         $title = html_entity_decode(trim($title), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        // Georgian page whose content has no Georgian title yet: "Handboard — პროდუქცია | …". The
+        // same English title on /ka and / made Google treat the pair as duplicates; the section
+        // name is real text of the Georgian page (its breadcrumb), so the titles differ honestly.
+        if ($this->locale([]) === 'ka' && $this->crumbs && ! preg_match('/\p{Georgian}/u', $title)) {
+            $parent = (string) (end($this->crumbs)[0] ?? '');
+            if (preg_match('/\p{Georgian}/u', $parent)) {
+                $title = preg_replace_callback('/^(.*?)(\s*\|\s*[\w.]*climbing\.ge)?$/su', fn ($m) => trim($m[1]) . ' — ' . $parent . ($m[2] ?? ''), $title, 1);
+            }
+        }
         // Google shows ~60 characters: long names lose the " | climbing.ge" suffix first
         if (mb_strlen($title) > 60) {
             $title = $this->stripSuffix($title);
@@ -1130,6 +1346,7 @@ class SeoService
             'title'       => $title,
             'description' => $description,
             'image'       => $image,
+            'image_meta'  => $this->imageMeta($image),
             'type'        => $type,
             'schema'      => $schema,
             'url'         => $this->canonicalUrl(),
@@ -1381,6 +1598,24 @@ class SeoService
             ],
             'sameAs' => Site_social_link::pluck('url')->values()->all(),
         ];
+    }
+
+    /**
+     * [width, height, mime] of a share image stored in public/ (cached per file + mtime).
+     * og:image:width / height let Facebook, WhatsApp and Telegram draw the preview on the very
+     * first share instead of skipping the image until they've fetched it.
+     */
+    private function imageMeta(string $url): ?array
+    {
+        $path = rawurldecode((string) parse_url($url, PHP_URL_PATH));
+        $file = public_path(ltrim($path, '/'));
+        if ($path === '' || str_contains($path, '..') || ! is_file($file)) {
+            return null;
+        }
+        return Cache::rememberForever('seo_img:' . md5($file) . ':' . filemtime($file), function () use ($file) {
+            $size = @getimagesize($file);
+            return $size ? [$size[0], $size[1], $size['mime'] ?? null] : null;
+        });
     }
 
     private function defaultImage(): string

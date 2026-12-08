@@ -58,7 +58,7 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Staff "Today" page: orders to pack, rentals overdue / due / starting, trips today and next 3 days, low stock — per permission | [shop/today_page.md](shop/today_page.md) |
 | Tour trip tools: daily capacity / places left, emergency + health fields, cancelled / no-show / expired states, guest reservation page + requests, trip reminder (.ics) / review / confirm reminder / expiry mails, tour reviews + aggregateRating, trip sheet, transfer seats, guide days off + guide pick, fee statement | [shop/tour_trip_tools.md](shop/tour_trip_tools.md) |
 | **PLANNED (not built):** tour gear ↔ gear rental link — design analysis: linking, period availability, "make rental from reservation", holds, rent price in the form | [shop/PLANNED_tour_rental_link.md](shop/PLANNED_tour_rental_link.md) |
-| SEO dashboard: Search Console data + content quality list | [user/seo_dashboard.md](user/seo_dashboard.md) |
+| SEO dashboard: Search Console data, Indexing (URL Inspection), content quality list | [user/seo_dashboard.md](user/seo_dashboard.md) |
 | Complete your profile: social sign-up photo stored as a file, required-data form (non-closable for social sign-ups), no shop order with an incomplete profile | [user/profile_completion.md](user/profile_completion.md) |
 | Profile photo upload: 1:1 crop, square ≤ 1080 webp (resize mode 3), EXIF orientation, no upscaling, `app:fix-profile-images` for old 1920×1080 avatars | [user/profile_photo.md](user/profile_photo.md) |
 | Blocking users (App Store 1.2): block / unblock / list, blocked climbers' content left out of every public list for the blocker, no follow / reply | [user/user_blocks.md](user/user_blocks.md) |
@@ -68,3 +68,6 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Mail queue / supervisor test (Mail page button, read-only, sends nothing): supervisor, worker, queue, SMTP login, scheduler heartbeat, every automatic notification service with a dry "would send now" count, every email class | [user/mail_queue_test.md](user/mail_queue_test.md) |
 | Seasonal campaigns: content picked for the time of year (ice in winter, shady sectors in summer, win-back), daily job, admin dashboard with year timeline | [user/seasonal_campaigns.md](user/seasonal_campaigns.md) |
 | SEO: URLs, 404s, canonicals, renamed slugs (301) | [global/seo_crawler_html.md](global/seo_crawler_html.md) |
+| SEO: https / www / trailing-slash / locale 301s, unknown paths 404, llms.txt | [global/seo_crawler_html.md](global/seo_crawler_html.md#canonical-requests-december-2026) |
+| IndexNow: instant change pings to Bing, Yandex… | [global/indexnow.md](global/indexnow.md) |
+| SEO audit command: crawl the live site like Googlebot (`app:seo-audit`) | [global/seo_crawler_html.md](global/seo_crawler_html.md#seo-audit-command) |

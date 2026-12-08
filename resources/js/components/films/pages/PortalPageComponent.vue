@@ -202,6 +202,7 @@
 import  filmCard  from "../items/cards/filmsListCardComponent.vue";
 
 import metaData from '../items/MetaDataComponent'
+import { get_auth_user } from '../../../services/authUser.js'
     export default {
         components: {
             metaData,
@@ -281,14 +282,15 @@ import metaData from '../items/MetaDataComponent'
             },
 
             get_user(){
-                axios
-                .get('/api/auth_user')
+                // '/api/auth_user' went to /api/api/auth_user (axios' baseURL is already /api)
+                if (!localStorage.getItem('auth_token')) { this.user = 'Boss'; return; }
+                get_auth_user()
                 .then((response)=>{
                     this.user = response.data['name']
                 })
-                .catch(
+                .catch(() => {
                     this.user = 'Boss'
-                );
+                });
             },
             // get_best_films_for_day(){
             //     axios

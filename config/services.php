@@ -81,6 +81,9 @@ return [
             'films'  => env('BING_SITE_VERIFICATION_FILMS'),
             'blog'   => env('BING_SITE_VERIFICATION_BLOG'),
         ],
+        // Yandex Webmaster (one domain-wide code) and Facebook Business domain verification
+        'yandex_verification'          => env('YANDEX_VERIFICATION'),
+        'facebook_domain_verification' => env('FACEBOOK_DOMAIN_VERIFICATION'),
     ],
 
     // Admin SEO dashboard (App\Services\Seo\SearchConsoleClient): a Google Cloud service
@@ -89,6 +92,15 @@ return [
         'credentials' => env('SEARCH_CONSOLE_CREDENTIALS', storage_path('app/search-console.json')),
         // comma-separated: "sc-domain:climbing.ge" covers every subdomain
         'properties'  => array_filter(array_map('trim', explode(',', env('SEARCH_CONSOLE_PROPERTIES', 'sc-domain:climbing.ge')))),
+        // URL Inspection API: how many sitemap URLs to inspect per night (Google allows 2000/day per property)
+        'inspect_per_day' => (int) env('SEARCH_CONSOLE_INSPECT_PER_DAY', 400),
+    ],
+
+    // IndexNow (Bing, Yandex, Seznam, Naver…): instant "this URL changed" pings. Any 8–128 char
+    // [a-zA-Z0-9-] string; served at https://<host>/<key>.txt. Empty = off. docs/FUNCTIONS_DOCS/global/indexnow.md
+    'indexnow' => [
+        'key'      => env('INDEXNOW_KEY'),
+        'endpoint' => env('INDEXNOW_ENDPOINT', 'https://api.indexnow.org/indexnow'),
     ],
 
     'analytics' => [

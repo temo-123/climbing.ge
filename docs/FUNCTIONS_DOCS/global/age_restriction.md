@@ -19,13 +19,13 @@ A missing birthday (old accounts) is **not** treated as underage — Options kee
 
 ## User page (user.climbing.ge)
 
-The guard in `app.js` reads `is_underage` with the auth user. Underage → every route except `age_restricted`, `delete_account`, `forget_pass`, the legal pages and the error pages redirects to **`/age_restricted`** (`user/pages/AgeRestrictedPage.vue`); this check runs before the e-mail-verification one. Non-underage users opening `/age_restricted` go home.
+The guard in `boot/core.js` reads `is_underage` with the auth user. Underage → every route except `age_restricted`, `delete_account`, `forget_pass`, the legal pages and the error pages redirects to **`/age_restricted`** (`user/pages/AgeRestrictedPage.vue`); this check runs before the e-mail-verification one. Non-underage users opening `/age_restricted` go home.
 
 `HomeComponent` hides the navbar (menus, bell, user card) and the welcome questions on this route, so the page shows **only** the alert: user-times icon, "climbing.ge accounts are for ages 13+", a warning alert explaining that functions open from 13 and that browsing as a guest still works, a "wrong date of birth? contact us" hint, **Log out** and **Delete account**.
 
 ## Public sites
 
-`global_components/AgeRestrictionNoticeComponent.vue` (rendered by the root in `app.js` next to the e-mail notice, on every subdomain):
+`global_components/AgeRestrictionNoticeComponent.vue` (rendered by the root in `boot/core.js` next to the e-mail notice, on every subdomain):
 
 - **Modal** right after login (`logged-in` bus event) when the user is underage, and whenever a request is refused with `age_restricted` (`bootstrap.js` emits `age-restricted`, localizes `data.message` to `global.age_restriction.inline`, and sets `handled_age_restricted` + `handled_email_not_verified` so components skip their own error alert).
 - **Bar** at the bottom (same look as the e-mail bar) while logged in and underage; × hides it for the browser session (`sessionStorage.cg_age_bar_hidden`). Not shown on `/age_restricted`.

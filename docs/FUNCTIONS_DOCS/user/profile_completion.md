@@ -13,7 +13,7 @@ Google and Facebook give climbing.ge only **name, e-mail and photo** (and Google
 | `POST /api/get_options/complete_profile` | body: the missing fields (others may be sent to correct them) → `{ profile_missing: [], is_underage }`; `422` Laravel errors. In the e-mail gate's `ALWAYS_OPEN` (`api/get_options/*`). |
 | shop order | `OrderPlacementService::place_website()` throws `profile_incomplete` (create_order → `400 { code: "profile_incomplete" }`); `quote_website()` adds the issue `{ code: "profile_incomplete", missing: [...] }` → `can_place: false` |
 
-## The form — `ProfileCompleteNoticeComponent.vue` (root of every subdomain, `app.js`)
+## The form — `ProfileCompleteNoticeComponent.vue` (root of every subdomain, `boot/core.js`)
 
 - **Required mode:** `profile_required` = a Google / Facebook account (`social_accounts` row) with something missing. A modal that can't be closed, asking only for the missing fields; "Log out" is the way out. Not shown on the social password step, legal pages, delete-account and verify pages, or for under-13 accounts (the age notice wins).
 - **Checkout mode:** bus event `profile-incomplete` `{ missing }` — any account (also e-mail sign-ups, whose phone / country / city are optional at registration). Can be closed. Checkout step 2 (`orderPaymentPage`) opens it on arrival; step 3 (`orderDeclorationPage`) shows a warning banner with "Complete profile", the summary's block reason, and opens it once on arrival or when create_order answers `profile_incomplete`. On save it emits `profile-completed` → step 3 reloads the quote.

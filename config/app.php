@@ -18,7 +18,12 @@ return [
     'base_url' => env('BASE_URL', 'climbing.ge'),
     'base_url_ssh' => env('BASE_URL_SSH', 'https://climbing.ge'),
 
-    'app_ssh' => env('APP_SSH' , 'https://'),
+    // Production sits behind Cloudflare (TLS ends there), so PHP can see plain http although every
+    // visitor is on https. FORCE_HTTPS makes every generated URL https (canonical, og:url, sitemaps,
+    // mails) and lets App\Http\Middleware\CanonicalRequest treat requests as https. On in production.
+    'force_https' => (bool) env('FORCE_HTTPS', env('APP_ENV') === 'production'),
+
+    'app_ssh' => env('FORCE_HTTPS', env('APP_ENV') === 'production') ? 'https://' : env('APP_SSH' , 'https://'),
 
     'site_url' => env('SITE_URL', 'climbing.ge'),
     'shop_url' => env('SHOP_URL', 'shop.climbing.ge'),

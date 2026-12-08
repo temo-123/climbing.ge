@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\User\Admin\User;
 use App\Http\Controllers\Controller;
 use App\Services\PermissionService;
 use App\Services\Seo\SearchConsoleClient;
+use App\Services\Seo\SearchConsoleInspector;
 use App\Services\Seo\SearchConsoleSync;
 use App\Services\Seo\SeoDashboardService;
 use Illuminate\Http\Request;
@@ -80,5 +81,32 @@ class SeoDashboardController extends Controller
             SearchConsoleSync::recordFailure($e);
             return response()->json(['error' => $e->getMessage()], 502);
         }
+    }
+
+    /** Indexing tab: Google's index status of the sitemap URLs (URL Inspection API). */
+    public function indexing(Request $request)
+    {
+        if ($auth = PermissionService::authorize('seo', 'show')) return $auth;
+        $host = $request->query('host');
+        return response()->json(SearchConsoleInspector::report(is_string($host) && $host !== '' ? $host : null)
+            + ['configured' => SearchConsoleClient::configured()]);
+    }
+
+    /** Re-inspect one URL now (after fixing it), before the nightly run gets to it. */
+    public function inspect(Request $request)
+    {
+        if ($auth = PermissionService::authorize('seo', 'edit')) return $auth;
+        if (! SearchConsoleClient::configured()) {
+            return response()->json(['error' => 'Search Console is not configured'], 422);
+        }
+        $url = (string) $request->input('url');
+        // only our own public pages (they're what the property covers)
+        $host = (string) parse_url($url, PHP_URL_HOST);
+        $base = (string) config('app.site_url');
+        if (! preg_match('#^https?://#', $url) || ($host !== $base && ! str_ends_with($host, '.' . $base))) {
+            return response()->json(['error' => 'Not a climbing.ge URL'], 422);
+        }
+        $ok = app(SearchConsoleInspector::class)->inspectOne($url);
+        return response()->json(['ok' => $ok], $ok ? 200 : 502);
     }
 }

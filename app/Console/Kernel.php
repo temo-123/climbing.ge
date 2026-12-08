@@ -30,6 +30,10 @@ class Kernel extends ConsoleKernel
         $schedule->command('send_event_notificatione:users')->daily();
         $schedule->command('app:generate-sitemap')->daily();
         $schedule->command('app:generate-merchant-feed')->daily();
+        // IndexNow (Bing, Yandex…): pages changed in the last hour; off without INDEXNOW_KEY (docs/FUNCTIONS_DOCS/global/indexnow.md)
+        $schedule->command('app:indexnow --since=65')->hourlyAt(20)->withoutOverlapping();
+        // Search Console URL Inspection: index status of sitemap URLs for the SEO dashboard (docs/FUNCTIONS_DOCS/user/seo_dashboard.md)
+        $schedule->command('app:inspect-search-console')->dailyAt('06:00')->withoutOverlapping();
         $schedule->command('app:send-back-in-stock')->hourly();
         $schedule->command('app:announce-sale-campaigns')->hourly()->withoutOverlapping();   // big sales: "sale is coming" mail
         // gear rental: due-back / overdue mails, ID photo clean-up (docs/FUNCTIONS_DOCS/shop/gear_rental.md#scheduled-jobs)

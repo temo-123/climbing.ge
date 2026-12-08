@@ -24,6 +24,6 @@ The whole `set_site_data/*` group (global data, site texts, dashboard counts) is
 
 ## Display
 
-`global_components/ServiceMapComponent.vue` (`<serviceMap service="shop" />`) reads `$globalSiteData.data[service + '_map']`, which `app.js` loads on every subdomain (`get_site_locale_data_for_site`). It renders nothing when the value has no `<iframe>`. Do not check embeds with a "has text" helper that strips tags: an iframe-only value would look empty. That bug hid every article map once (`ArticleTextBlocksComponent.has_map`).
+`global_components/ServiceMapComponent.vue` (`<serviceMap service="shop" />`) reads `$globalSiteData.data[service + '_map']`, which `boot/core.js` loads on every subdomain (`get_site_locale_data_for_site`). It renders nothing when the value has no `<iframe>`. Do not check embeds with a "has text" helper that strips tags: an iframe-only value would look empty. That bug hid every article map once (`ArticleTextBlocksComponent.has_map`).
 
 The frame is 16:9 (4:3 on phones), with rounded corners and a border, and is hidden when printing. The title is `common.service_map_title`.

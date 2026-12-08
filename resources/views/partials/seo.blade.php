@@ -17,6 +17,13 @@
         $seoSubdomain   = $subdomain ?? 'site';
         $googleVerify   = config("services.seo.google_site_verification.{$seoSubdomain}");
         $bingVerify     = config("services.seo.bing_site_verification.{$seoSubdomain}");
+        $yandexVerify   = config('services.seo.yandex_verification');
+        $fbDomainVerify = config('services.seo.facebook_domain_verification');
+        $fbAppId        = ctype_digit((string) config('services.facebook.client_id')) ? config('services.facebook.client_id') : null;   // numeric app id only
+        $seoImageMeta   = $seo['image_meta'] ?? null;
+        $seoSiteName    = ['site' => 'Climbing.ge', 'shop' => 'Climbing.ge Shop', 'blog' => 'Climbing.ge Blog', 'summit' => 'Climbing.ge Summits', 'films' => 'Climbing.ge Films'][$seoSubdomain] ?? 'Climbing.ge';
+        $seoPublished   = $seo['schema']['datePublished'] ?? null;
+        $seoModified    = $seo['schema']['dateModified'] ?? null;
     @endphp
 
     <title>{{ $seoTitle }}</title>
@@ -33,18 +40,41 @@
     @if($bingVerify)
     <meta name="msvalidate.01" content="{{ $bingVerify }}">
     @endif
+    @if($yandexVerify)
+    <meta name="yandex-verification" content="{{ $yandexVerify }}">
+    @endif
+    @if($fbDomainVerify)
+    <meta name="facebook-domain-verification" content="{{ $fbDomainVerify }}">
+    @endif
 
     {{-- Open Graph --}}
     <meta property="og:title" content="{{ $seoTitle }}" data-seo="server">
     <meta property="og:description" content="{{ $seoDescription }}" data-seo="server">
     <meta property="og:image" content="{{ $seoImage }}" data-seo="server">
     <meta property="og:image:secure_url" content="{{ $seoImage }}">
+    @if($seoImageMeta)
+    <meta property="og:image:width" content="{{ $seoImageMeta[0] }}">
+    <meta property="og:image:height" content="{{ $seoImageMeta[1] }}">
+    @if($seoImageMeta[2])
+    <meta property="og:image:type" content="{{ $seoImageMeta[2] }}">
+    @endif
+    @endif
     <meta property="og:image:alt" content="{{ $seoTitle }}">
     <meta property="og:url" content="{{ $seoUrl }}" data-seo="server">
     <meta property="og:type" content="{{ $seoType }}">
     <meta property="og:locale" content="{{ $seoLocale }}">
     <meta property="og:locale:alternate" content="{{ $seoLocale === 'ka_GE' ? 'en_US' : 'ka_GE' }}">
-    <meta property="og:site_name" content="climbing.ge">
+    <meta property="og:site_name" content="{{ $seoSiteName }}">
+    @if($fbAppId)
+    <meta property="fb:app_id" content="{{ $fbAppId }}">
+    @endif
+    @if($seoType === 'article' && $seoPublished)
+    <meta property="article:published_time" content="{{ $seoPublished }}">
+    @endif
+    @if($seoType === 'article' && $seoModified)
+    <meta property="article:modified_time" content="{{ $seoModified }}">
+    <meta property="og:updated_time" content="{{ $seoModified }}">
+    @endif
 
     {{-- Product price (Facebook/WhatsApp/Telegram product previews + Google) --}}
     @if($seoPrice)

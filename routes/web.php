@@ -11,6 +11,12 @@ if (!function_exists('spaError')) {
     }
 }
 
+    // Generated per host, before the SPA catch-alls (registered first, so they win on every subdomain):
+    // /llms.txt — site map for AI assistants; /<key>.txt — IndexNow key file (404 unless it is the key)
+    Route::get('/llms.txt', [\App\Http\Controllers\SeoFilesController::class, 'llms'])->name('llms_txt');
+    Route::get('/{indexnow_key}.txt', [\App\Http\Controllers\SeoFilesController::class, 'indexnow_key'])
+        ->where('indexnow_key', '[A-Za-z0-9-]{8,128}')->name('indexnow_key');
+
     Route::domain(config('app.site_url'))->group(function () {
         Route::get('/404',    fn() => spaError('site.index', 404));
         Route::get('/403',    fn() => spaError('site.index', 403));

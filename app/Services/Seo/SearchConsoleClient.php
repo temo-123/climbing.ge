@@ -17,7 +17,10 @@ use RuntimeException;
 class SearchConsoleClient
 {
     private const SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly';
+    // submitting a sitemap needs the read-write scope and a Full / Owner user on the property
+    private const SCOPE_WRITE = 'https://www.googleapis.com/auth/webmasters';
     private const API   = 'https://searchconsole.googleapis.com/webmasters/v3';
+    private const INSPECT = 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect';
     private const PAGE  = 25000;   // API maximum per request
 
     private array $key;
@@ -76,15 +79,45 @@ class SearchConsoleClient
         return $rows;
     }
 
-    private function token(): string
+    /**
+     * URL Inspection API: Google's index status of one URL (what Search Console's "Inspect URL"
+     * shows). Quota: 2000 a day and 600 a minute per property. Returns indexStatusResult:
+     * verdict, coverageState, indexingState, pageFetchState, robotsTxtState, googleCanonical,
+     * userCanonical, lastCrawlTime…
+     */
+    public function inspect(string $property, string $url): array
     {
-        return Cache::remember('search_console:token:' . sha1($this->key['client_email']), 50 * 60, function () {
+        $res = Http::withToken($this->token())->acceptJson()->timeout(60)->retry(2, 3000, throw: false)
+            ->post(self::INSPECT, ['inspectionUrl' => $url, 'siteUrl' => $property, 'languageCode' => 'en-US']);
+        $this->fail_unless_ok($res, 'urlInspection.index.inspect');
+        return (array) $res->json('inspectionResult.indexStatusResult', []);
+    }
+
+    /** Sitemaps Google knows for the property: path, lastDownloaded, isPending, errors, warnings, contents. */
+    public function sitemaps(string $property): array
+    {
+        $res = Http::withToken($this->token())->acceptJson()->get(self::API . '/sites/' . rawurlencode($property) . '/sitemaps');
+        $this->fail_unless_ok($res, 'sitemaps.list');
+        return (array) $res->json('sitemap', []);
+    }
+
+    /** Submit (or resubmit) a sitemap. Needs a Full or Owner user — "Restricted" answers 403. */
+    public function submitSitemap(string $property, string $sitemapUrl): void
+    {
+        $res = Http::withToken($this->token(self::SCOPE_WRITE))->acceptJson()
+            ->put(self::API . '/sites/' . rawurlencode($property) . '/sitemaps/' . rawurlencode($sitemapUrl));
+        $this->fail_unless_ok($res, 'sitemaps.submit');
+    }
+
+    private function token(string $scope = self::SCOPE): string
+    {
+        return Cache::remember('search_console:token:' . sha1($this->key['client_email'] . $scope), 50 * 60, function () use ($scope) {
             $now = time();
             $tokenUri = $this->key['token_uri'] ?? 'https://oauth2.googleapis.com/token';
             $b64 = fn ($v) => rtrim(strtr(base64_encode(is_string($v) ? $v : json_encode($v)), '+/', '-_'), '=');
             $unsigned = $b64(['alg' => 'RS256', 'typ' => 'JWT']) . '.' . $b64([
                 'iss'   => $this->key['client_email'],
-                'scope' => self::SCOPE,
+                'scope' => $scope,
                 'aud'   => $tokenUri,
                 'iat'   => $now,
                 'exp'   => $now + 3600,

@@ -98,7 +98,8 @@
             "title": "Spot Projects Georgia",
             "topic": [
                 "climbing spot project"
-            ]
+            ],
+            "description": "Climbing area development projects in Georgia: new crags and sectors being bolted, what each project needs, and how climbers can support them."
         },
         "about_us": {
             "title": "About Us | climbing.ge",
@@ -151,14 +152,14 @@
         },
         "blog": {
             "title": "blog.climbing.ge — Climbing Blog",
-            "description": "News, articles and stories from the Georgian climbing community.",
+            "description": "Stories, interviews, trip reports and news from the Georgian climbing and mountaineering community — crags, summits, people and events.",
             "topic": [
                 "climbing blog"
             ]
         },
         "shop": {
             "title": "shop.climbing.ge — Climbing Gear & Tours",
-            "description": "Climbing gear, equipment, guided tours and services in Georgia.",
+            "description": "Climbing gear, training boards and holds, guided rock and ice climbing tours and climbing wall building in Georgia — with delivery across the country.",
             "topic": [
                 "climbing gear",
                 "climbing shop"
@@ -166,7 +167,7 @@
         },
         "summit": {
             "title": "summit.climbing.ge — Georgian Summits",
-            "description": "Summit log, ascent records and mountain routes in Georgia.",
+            "description": "Summits of Georgia: peaks of the Caucasus with height, coordinates, routes and the climbers' ascent log — Ushba, Shkhara, Tetnuldi, Kazbek and more.",
             "topic": [
                 "summit log",
                 "mountain ascents"
@@ -202,14 +203,14 @@
         },
         "sale_products": {
             "title": "Climbing Gear on Sale",
-            "description": "Discounted climbing gear and equipment from the Climbing.ge shop.",
+            "description": "Discounted climbing gear from the Climbing.ge shop: chalk, chalk bags, ropes, training boards, holds and accessories on sale in Georgia.",
             "topic": [
                 "climbing gear sale"
             ]
         },
         "outlet_products": {
             "title": "Climbing Gear Outlet",
-            "description": "Outlet climbing gear at reduced prices from the Climbing.ge shop.",
+            "description": "Outlet climbing gear at reduced prices from the Climbing.ge shop: last sizes, display items and older models, delivered across Georgia.",
             "topic": [
                 "climbing gear outlet"
             ]

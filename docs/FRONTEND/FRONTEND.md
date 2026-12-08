@@ -314,7 +314,7 @@ Every pasted map embed (`iframe[src*="google.com/maps"]` / `openstreetmap.org`: 
 
 ### Performance rules
 
-Measured production build (gzip, 2026-10-25): `app.css` ≈ 53 KB, `app.js` ≈ 342 KB (1.3 MB minified; mostly Vue, vue-i18n with both locale files, axios, the six subdomain shells). Lazy chunks total ≈ 7.9 MB on disk. Keep it that way:
+Measured production build (gzip): `app.css` ≈ 53 KB; first script per subdomain 213–229 KB on the public sites, 362 KB on the user panel (2026-12-08, see [Bundle & Boot](#bundle--boot); it was one 445 KB `app.js` for every host). Lazy chunks total ≈ 7.9 MB on disk. Keep it that way:
 
 | Rule | Why |
 |---|---|
@@ -330,7 +330,8 @@ Measured production build (gzip, 2026-10-25): `app.css` ≈ 53 KB, `app.js` ≈ 
 | `webpack.mix.js`: `runtimeOnly: true`; the root is mounted with `render: () => h(rootComponent)` in `app.js`. Never use string `template:` options or in-DOM templates | the template compiler (~190 KB) isn't shipped; a string template would render nothing |
 | `webpack.mix.js`: async `splitChunks` groups `asyncVendors` / `asyncShared` (own names, since Mix re-merges `default`/`defaultVendors: false` after `mix.override`) | shared libraries (paper.js, cropper, image compression, moment…) were copied into up to 44 page chunks: 26 MB → 7.9 MB |
 | moment locales are ignored (`IgnorePlugin`) | no `moment.locale()` anywhere; saves ~160 locale files per chunk |
-| Heavy or rarely shown globals are `defineAsyncComponent` in `app.js` (Quill editors, `canvas-json-show`, `mount-summits-map-modal`), and so is the footer QR code | they and their libraries (Quill, Leaflet, qrcode + Buffer) stay out of the main bundle |
+| One entry per subdomain (`entries/*.js` → `boot/core.js`); admin strings and Georgian are kept out of public first scripts (`webpack.i18n-loader.js`, `load_locale()`) | a public page downloads only its own shell and English strings |
+| Heavy or rarely shown globals are `defineAsyncComponent` in `boot/core.js` (Quill editors, `canvas-json-show`, `mount-summits-map-modal`), and so is the footer QR code | they and their libraries (Quill, Leaflet, qrcode + Buffer) stay out of the main bundle |
 | Nothing third-party at boot: Echo/pusher-js, jsencrypt and the reCAPTCHA script load through `when_idle()` (`services/idle.js`), or right away when they're actually needed (login modal opens) | the first paint and the first route's data don't compete with them |
 | No `window._` / full lodash: import single functions if you ever need them | full lodash was 533 KB raw and unused |
 | `<site-img>` (one component for all subdomains, `guide/items/ImageComponent.vue`) is `loading="lazy" decoding="async"` by default; pass `loading="eager"` for an above-the-fold hero | list pages don't download every card image at once |
@@ -372,29 +373,33 @@ Older events still go through `this.$gtag.event` directly: `submit_ascent` (summ
 
 ## Bundle & Boot
 
-**Entry:** `resources/js/app.js`
+**Entries: one per subdomain** (Core Web Vitals, December 2026). Each layout loads only its own app:
 
-On load the boot sequence:
+| Host | Layout script | Entry |
+|---|---|---|
+| climbing.ge | `assets/js/site.js` | `resources/js/entries/site.js` |
+| shop. | `assets/js/shop.js` | `entries/shop.js` |
+| blog. / summit. / films. | `blog.js` / `summit.js` / `films.js` | `entries/<service>.js` |
+| user. (account + admin) | `assets/js/user.js` | `entries/user.js` |
 
-0. Installs the page-wide helpers before Vue: `install_motion()`, `installChalkBurst()`, `installImageFallback()`, `install_watermark()`; `bootstrap.js` sets up axios (+ interceptors) and schedules Echo/pusher for idle time
-1. Creates Vue app — the root renders `[the subdomain's main component, GlobalImageViewer]` with a render function (runtime-only Vue build: never use `template:` strings or in-DOM templates)
-2. Registers global components (modals, nav-badges, etc.; editors / canvas / map modal as async components); `window.$cgT` = `i18n.global.t` for plain-JS services
-3. Installs plugins: Pinia, Vue Router (subdomain-matched), i18n, CASL, `@unhead/vue`
-4. Sets `axios.defaults.baseURL` for the active subdomain
-5. Attaches axios interceptors (401/419 → logout)
-6. Sets `$bus` global event bus
-7. Mounts to `#app`
+Each entry imports only its root component, its global components and its routes, then calls `start({ root, routes, components, userPanel })` from **`resources/js/boot/core.js`**, the shared start-up (everything `app.js` used to do). `resources/js/app.js` is now only a 6 KB fallback that picks the app by hostname and loads it as a lazy chunk; no layout uses it. A new subdomain needs an entry, a line in the `forEach` in `webpack.mix.js`, and its layout's `mix('assets/js/<service>.js')`.
 
-**Hostname matching:**
+**Translations are split by audience** (`webpack.i18n-loader.js`, used through a resource query):
 
-```javascript
-const host = window.location.hostname
+- `en.json?public` (in every first script) is everything except `admin.*`, which is cut to a short whitelist (`PUBLIC_ADMIN`: `articles.canvas_editor`, `editor`, `gallery_manager`).
+- **A public-site component (or anything it imports) that uses another `admin.*` key needs that subtree added to `PUBLIC_ADMIN`, or it shows the raw key.**
+- `en.json?admin` / `ka.json?admin` is only `admin.*`, merged in by `entries/user.js` (`mergeLocaleMessage`).
+- Georgian (`ka.json?public`) is a lazy chunk (`i18n-ka`, ≈ 56 KB gz). `load_locale()` (`services/localization/i18n.js`) loads it. `start()` mounts only after the first page's language has loaded, and the router guard awaits it on every navigation. Await `load_locale(lang)` before setting `i18n.global.locale` anywhere else.
 
-if (host === process.env.MIX_SITE_URL)      { /* mount guide */  }
-else if (host === process.env.MIX_SHOP_URL) { /* mount shop */   }
-else if (host === process.env.MIX_BLOG_URL) { /* mount blog */   }
-// ... etc
-```
+Measured production builds (gzip, 2026-12-08), first script per host (was one 445 KB `app.js` everywhere): site 229 KB, shop 224, blog 215, summit 214, films 213, user 362.
+
+On load `start()`:
+
+0. (module top level of `boot/core.js`) Installs the page-wide helpers before Vue: `install_motion()`, `installChalkBurst()`, `installImageFallback()`, `install_watermark()`; `bootstrap.js` sets up axios (+ interceptors) and schedules Echo/pusher for idle time; creates the Vue app (root renders `[the subdomain's main component, GlobalImageViewer, notices]` with a render function: runtime-only Vue build, never use `template:` strings or in-DOM templates), Pinia, i18n, CASL, `@unhead/vue`, global components, mixins
+1. Registers the entry's own global components (`index-component`, `site-img`, `left-menu`, …)
+2. Sets `axios.defaults.baseURL` to this host's `/api`
+3. Creates the router from the entry's routes + the locale guard; `userPanel: true` adds the auth / permission guard and per-page meta
+4. Mounts to `#app` once the first page's language is loaded
 
 ---
 
@@ -402,7 +407,9 @@ else if (host === process.env.MIX_BLOG_URL) { /* mount blog */   }
 
 ```
 resources/js/
-├── app.js                          # Entry point
+├── entries/<service>.js            # one entry per subdomain (site, shop, blog, summit, films, user, error)
+├── boot/core.js                    # shared start-up: start({ root, routes, components, userPanel })
+├── app.js                          # fallback entry (picks the app by hostname, lazy)
 ├── routes/
 │   ├── SiteRoutes.js               # climbing.ge
 │   ├── ShopRoutes.js               # shop.climbing.ge

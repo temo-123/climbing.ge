@@ -43,6 +43,10 @@ class AppServiceProvider extends ServiceProvider
         \Illuminate\Support\Facades\Event::listen(\Illuminate\Mail\Events\MessageSending::class, [\App\Services\MailGuardService::class, 'handle']);
 
         Schema::defaultStringLength(191);
+        // behind Cloudflare: generated URLs (asset(), url(), console/queue too) are https
+        if (config('app.force_https')) {
+            \Illuminate\Support\Facades\URL::forceScheme('https');
+        }
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
         
         ResetPassword::createUrlUsing(function ($user, string $token) {

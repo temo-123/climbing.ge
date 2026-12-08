@@ -106,6 +106,8 @@ Route::group(['namespace'=>'Api\User\Admin\User', 'middleware'=>['auth:sanctum',
         Route::get('/page_queries/{url_hash}', 'page_queries');
         Route::get('/content_quality', 'content_quality');
         Route::post('/sync', 'sync');
+        Route::get('/indexing', 'indexing');
+        Route::post('/inspect', 'inspect')->middleware('throttle:30,1');
     });
 
     Route::controller(DatabaseController::class)->prefix('set_database')->group(function () {

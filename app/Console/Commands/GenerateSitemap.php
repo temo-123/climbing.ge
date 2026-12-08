@@ -35,6 +35,10 @@ class GenerateSitemap extends Command
     private string $summitUrl;
     private string $filmsUrl;
 
+    /** newest <lastmod> per sitemap file, for the sitemap index */
+    private array $latest = [];
+    private string $current = '';
+
     public function handle(): void
     {
         $this->ssh       = config('app.app_ssh', 'https://');
@@ -60,6 +64,7 @@ class GenerateSitemap extends Command
     {
         $sitemap = Sitemap::create();
         $base    = $this->ssh . $this->siteUrl;
+        $this->current = 'guide-sitemap.xml';
 
         // Home page — en/ka cross-linked via hreflang so Google treats them
         // as translations of one page instead of two separate, competing
@@ -82,15 +87,15 @@ class GenerateSitemap extends Command
             'news'           => 'news',
             'special'        => 'special_article',
             'tech_tip'       => 'tech_tip',
-            'spot_projects'  => 'spot_projects',
+            'spot_projects'  => 'spot_project',   // detail route is spot_project/:url_title (the list is /spot_projects)
             'partners'       => 'partner',
         ];
 
         foreach ($categoryMap as $category => $segment) {
             Article::where('category', $category)
                 ->where('published', true)
-                ->get(['url_title', 'updated_at'])
-                ->each(function (Article $a) use ($sitemap, $base, $segment) {
+                ->get(['url_title', 'updated_at', 'image'])
+                ->each(function (Article $a) use ($sitemap, $base, $segment, $category) {
                     $this->addBilingualUrl(
                         $sitemap,
                         $base . '/' . $segment . '/' . $this->slug($a->url_title),
@@ -98,14 +103,15 @@ class GenerateSitemap extends Command
                         fn (string $url) => Url::create($url)
                             ->setPriority($this->articlePriority($segment))
                             ->setChangeFrequency(Url::CHANGE_FREQUENCY_MONTHLY)
-                            ->setLastModificationDate($a->updated_at ?? Carbon::now())
+                            ->setLastModificationDate($a->updated_at ?? Carbon::now()),
+                        $this->images($base, 'images/' . $category . '_img/', [$a->image])
                     );
                 });
         }
 
         // Events
         Event::where('published', true)
-            ->get(['url_title', 'updated_at'])
+            ->get(['url_title', 'updated_at', 'image'])
             ->each(function (Event $e) use ($sitemap, $base) {
                 $this->addBilingualUrl(
                     $sitemap,
@@ -114,24 +120,13 @@ class GenerateSitemap extends Command
                     fn (string $url) => Url::create($url)
                         ->setPriority(0.8)
                         ->setChangeFrequency(Url::CHANGE_FREQUENCY_WEEKLY)
-                        ->setLastModificationDate($e->updated_at ?? Carbon::now())
+                        ->setLastModificationDate($e->updated_at ?? Carbon::now()),
+                    $this->images($base, 'images/event_img/', [$e->image])
                 );
             });
 
-        // Local businesses
-        Suport_local_bisnes::where('published', true)
-            ->get(['url_title', 'updated_at'])
-            ->each(function (Suport_local_bisnes $b) use ($sitemap, $base) {
-                $this->addBilingualUrl(
-                    $sitemap,
-                    $base . '/local_bisnes/' . $this->slug($b->url_title),
-                    $base . '/ka/local_bisnes/' . $this->slug($b->url_title),
-                    fn (string $url) => Url::create($url)
-                        ->setPriority(0.6)
-                        ->setChangeFrequency(Url::CHANGE_FREQUENCY_MONTHLY)
-                        ->setLastModificationDate($b->updated_at ?? Carbon::now())
-                );
-            });
+        // Local businesses have no page of their own (they open in a modal on their articles);
+        // /local_bisnes/<slug> 301s to that article (SeoService::localBisnesRedirect) — not listed.
 
         $sitemap->writeToFile(public_path('guide-sitemap.xml'));
     }
@@ -142,6 +137,7 @@ class GenerateSitemap extends Command
     {
         $sitemap = Sitemap::create();
         $base    = $this->ssh . $this->shopUrl;
+        $this->current = 'shop-sitemap.xml';
 
         $this->addHome($sitemap, $base);
         $this->addSections($sitemap, $base, [
@@ -149,7 +145,7 @@ class GenerateSitemap extends Command
             'sale_products' => 0.6, 'outlet_products' => 0.5, 'about_us' => 0.5,
         ]);
 
-        Product::where('published', true)->get(['url_title', 'updated_at'])->each(function (Product $p) use ($sitemap, $base) {
+        Product::where('published', true)->get(['id', 'url_title', 'updated_at'])->each(function (Product $p) use ($sitemap, $base) {
             $this->addBilingualUrl(
                 $sitemap,
                 $base . '/product/' . $this->slug($p->url_title),
@@ -157,11 +153,12 @@ class GenerateSitemap extends Command
                 fn (string $url) => Url::create($url)
                     ->setPriority(0.9)
                     ->setChangeFrequency(Url::CHANGE_FREQUENCY_MONTHLY)
-                    ->setLastModificationDate($p->updated_at ?? Carbon::now())
+                    ->setLastModificationDate($p->updated_at ?? Carbon::now()),
+                $p->photo_urls(5)   // already absolute + encoded
             );
         });
 
-        Service::where('published', true)->get(['url_title', 'updated_at'])->each(function (Service $s) use ($sitemap, $base) {
+        Service::where('published', true)->with('service_images')->get(['id', 'url_title', 'updated_at'])->each(function (Service $s) use ($sitemap, $base) {
             $this->addBilingualUrl(
                 $sitemap,
                 $base . '/service/' . $this->slug($s->url_title),
@@ -169,11 +166,12 @@ class GenerateSitemap extends Command
                 fn (string $url) => Url::create($url)
                     ->setPriority(0.7)
                     ->setChangeFrequency(Url::CHANGE_FREQUENCY_MONTHLY)
-                    ->setLastModificationDate($s->updated_at ?? Carbon::now())
+                    ->setLastModificationDate($s->updated_at ?? Carbon::now()),
+                $this->images($base, 'images/service_img/', $s->service_images->pluck('image')->take(5)->all())
             );
         });
 
-        Tour::where('published', true)->get(['url_title', 'updated_at'])->each(function (Tour $t) use ($sitemap, $base) {
+        Tour::where('published', true)->with('tour_images')->get(['id', 'url_title', 'updated_at'])->each(function (Tour $t) use ($sitemap, $base) {
             $this->addBilingualUrl(
                 $sitemap,
                 $base . '/tour/' . $this->slug($t->url_title),
@@ -181,7 +179,8 @@ class GenerateSitemap extends Command
                 fn (string $url) => Url::create($url)
                     ->setPriority(0.8)
                     ->setChangeFrequency(Url::CHANGE_FREQUENCY_MONTHLY)
-                    ->setLastModificationDate($t->updated_at ?? Carbon::now())
+                    ->setLastModificationDate($t->updated_at ?? Carbon::now()),
+                $this->images($base, 'images/tour_img/', $t->tour_images->pluck('image')->take(5)->all())
             );
         });
 
@@ -194,6 +193,7 @@ class GenerateSitemap extends Command
     {
         $sitemap = Sitemap::create();
         $base    = $this->ssh . $this->blogUrl;
+        $this->current = 'blog-sitemap.xml';
 
         $this->addHome($sitemap, $base);
 
@@ -201,7 +201,7 @@ class GenerateSitemap extends Command
         // Guide "news" articles are NOT listed here: the blog also shows them at /news/<slug>,
         // but their canonical is climbing.ge/news/<slug> (SeoService::forBlog), which is in
         // the guide sitemap — a sitemap lists canonical URLs only.
-        Post::where('published', true)->get(['url_title', 'updated_at'])->each(function (Post $p) use ($sitemap, $base) {
+        Post::where('published', true)->get(['url_title', 'updated_at', 'image'])->each(function (Post $p) use ($sitemap, $base) {
             $this->addBilingualUrl(
                 $sitemap,
                 $base . '/post/' . $this->slug($p->url_title),
@@ -209,7 +209,8 @@ class GenerateSitemap extends Command
                 fn (string $url) => Url::create($url)
                     ->setPriority(0.7)
                     ->setChangeFrequency(Url::CHANGE_FREQUENCY_MONTHLY)
-                    ->setLastModificationDate($p->updated_at ?? Carbon::now())
+                    ->setLastModificationDate($p->updated_at ?? Carbon::now()),
+                $this->images($base, 'images/blog_img/', [$p->image])
             );
         });
 
@@ -222,10 +223,12 @@ class GenerateSitemap extends Command
     {
         $sitemap = Sitemap::create();
         $base    = $this->ssh . $this->summitUrl;
+        $this->current = 'summit-sitemap.xml';
 
         $this->addHome($sitemap, $base);
+        $this->addSections($sitemap, $base, ['summits/list' => 0.8, 'summits/map' => 0.6, 'about_us' => 0.4]);
 
-        Summit::where('published', true)->get(['url_title', 'updated_at'])->each(function (Summit $s) use ($sitemap, $base) {
+        Summit::where('published', true)->get(['url_title', 'updated_at', 'image'])->each(function (Summit $s) use ($sitemap, $base) {
             $this->addBilingualUrl(
                 $sitemap,
                 $base . '/summit/' . $this->slug($s->url_title),
@@ -233,7 +236,8 @@ class GenerateSitemap extends Command
                 fn (string $url) => Url::create($url)
                     ->setPriority(0.9)
                     ->setChangeFrequency(Url::CHANGE_FREQUENCY_MONTHLY)
-                    ->setLastModificationDate($s->updated_at ?? Carbon::now())
+                    ->setLastModificationDate($s->updated_at ?? Carbon::now()),
+                $this->images($base, 'images/summit_img/', [$s->image])
             );
         });
 
@@ -246,10 +250,12 @@ class GenerateSitemap extends Command
     {
         $sitemap = Sitemap::create();
         $base    = $this->ssh . $this->filmsUrl;
+        $this->current = 'films-sitemap.xml';
 
         $this->addHome($sitemap, $base);
+        $this->addSections($sitemap, $base, ['about_us' => 0.4]);
 
-        Film::where('published', true)->get(['url_title', 'updated_at'])->each(function (Film $f) use ($sitemap, $base) {
+        Film::where('published', true)->get(['url_title', 'updated_at', 'image'])->each(function (Film $f) use ($sitemap, $base) {
             $this->addBilingualUrl(
                 $sitemap,
                 $base . '/film/' . $this->slug($f->url_title),
@@ -257,7 +263,8 @@ class GenerateSitemap extends Command
                 fn (string $url) => Url::create($url)
                     ->setPriority(0.7)
                     ->setChangeFrequency(Url::CHANGE_FREQUENCY_MONTHLY)
-                    ->setLastModificationDate($f->updated_at ?? Carbon::now())
+                    ->setLastModificationDate($f->updated_at ?? Carbon::now()),
+                $this->images($base, 'images/film_img/', [$f->image])
             );
         });
 
@@ -270,13 +277,23 @@ class GenerateSitemap extends Command
     {
         $base = $this->ssh . $this->siteUrl;
 
-        SitemapIndex::create()
-            ->add($base . '/guide-sitemap.xml')
-            ->add($this->ssh . $this->shopUrl   . '/shop-sitemap.xml')
-            ->add($this->ssh . $this->blogUrl   . '/blog-sitemap.xml')
-            ->add($this->ssh . $this->summitUrl . '/summit-sitemap.xml')
-            ->add($this->ssh . $this->filmsUrl  . '/films-sitemap.xml')
-            ->writeToFile(public_path('sitemap.xml'));
+        // <lastmod> = the newest page in each file (not "now" on every run — Google only trusts
+        // lastmod that changes when the content does)
+        $index = SitemapIndex::create();
+        foreach ([
+            'guide-sitemap.xml'  => $base,
+            'shop-sitemap.xml'   => $this->ssh . $this->shopUrl,
+            'blog-sitemap.xml'   => $this->ssh . $this->blogUrl,
+            'summit-sitemap.xml' => $this->ssh . $this->summitUrl,
+            'films-sitemap.xml'  => $this->ssh . $this->filmsUrl,
+        ] as $file => $host) {
+            $tag = \Spatie\Sitemap\Tags\Sitemap::create($host . '/' . $file);
+            if (isset($this->latest[$file])) {
+                $tag->setLastModificationDate($this->latest[$file]);
+            }
+            $index->add($tag);
+        }
+        $index->writeToFile(public_path('sitemap.xml'));
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────
@@ -291,20 +308,34 @@ class GenerateSitemap extends Command
      *
      * @param  callable(string $url): Url  $make  Builds a fresh Url for the given absolute URL.
      */
-    private function addBilingualUrl(Sitemap $sitemap, string $enUrl, string $kaUrl, callable $make): void
+    private function addBilingualUrl(Sitemap $sitemap, string $enUrl, string $kaUrl, callable $make, array $images = []): void
     {
-        $sitemap->add(
-            $make($enUrl)
+        foreach ([$enUrl, $kaUrl] as $url) {
+            $tag = $make($url)
                 ->addAlternate($enUrl, 'en')
                 ->addAlternate($kaUrl, 'ka')
-                ->addAlternate($enUrl, 'x-default')
-        );
-        $sitemap->add(
-            $make($kaUrl)
-                ->addAlternate($enUrl, 'en')
-                ->addAlternate($kaUrl, 'ka')
-                ->addAlternate($enUrl, 'x-default')
-        );
+                ->addAlternate($enUrl, 'x-default');
+            // image sitemap entries: photos of crags, summits, products → Google Images
+            foreach ($images as $image) {
+                $tag->addImage($image);
+            }
+            if ($tag->lastModificationDate && (! isset($this->latest[$this->current]) || $tag->lastModificationDate->gt($this->latest[$this->current]))) {
+                $this->latest[$this->current] = $tag->lastModificationDate;
+            }
+            $sitemap->add($tag);
+        }
+    }
+
+    /** Absolute URLs of the files that exist in public/$dir (names may hold "{…}", spaces…). */
+    private function images(string $base, string $dir, array $files): array
+    {
+        $out = [];
+        foreach (array_filter($files) as $file) {
+            if (is_file(public_path($dir . $file))) {
+                $out[] = $base . '/' . $dir . rawurlencode($file);
+            }
+        }
+        return $out;
     }
 
     /** A service's home page ("/" and "/ka"), highest priority. */

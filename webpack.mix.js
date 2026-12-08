@@ -2,6 +2,14 @@ const mix = require('laravel-mix');
 const webpack = require('webpack');
 require('dotenv').config({path:'.env'}); 
 
+// One entry per subdomain (Core Web Vitals): each layout loads only its own app —
+// assets/js/site.js on climbing.ge, shop.js on shop.climbing.ge, … — instead of one app.js with
+// all six shells, the admin panel and their routes. Shared start-up: resources/js/boot/core.js.
+// app.js stays as a small fallback that picks the app by hostname (docs/FRONTEND/FRONTEND.md#bundle--boot).
+['site', 'shop', 'blog', 'summit', 'films', 'user'].forEach((service) => {
+    mix.js(`resources/js/entries/${service}.js`, 'public/assets/js');
+});
+
 mix.js('resources/js/app.js', 'public/assets/js').vue({ 
   version: 3,
   // app.js mounts the root with a render function and no component uses
@@ -91,6 +99,17 @@ mix.override((webpackConfig) => {
 });
 
 mix.webpackConfig({
+    module: {
+        rules: [
+            // en.json?public / en.json?admin: translations split by audience (webpack.i18n-loader.js)
+            {
+                test: /lang[\\/]i18n[\\/][a-z]+\.json$/,
+                resourceQuery: /(public|admin)/,
+                type: 'json',
+                use: [require('path').resolve(__dirname, 'webpack.i18n-loader.js')],
+            },
+        ],
+    },
     resolve: {
         extensions: ['.*', '.wasm', '.mjs', '.js', '.jsx', '.json', '.vue'],
         alias: {}

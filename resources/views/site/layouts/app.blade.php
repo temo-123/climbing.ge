@@ -19,6 +19,6 @@
         @yield('content')
     </div>
 
-    <script src="{{ mix('assets/js/app.js') }}"></script>
+    <script src="{{ mix('assets/js/site.js') }}"></script>
 </body>
 </html>

@@ -257,7 +257,7 @@ Production build also runs as part of the normal deploy flow:
 npm run build              # mix --production && sitemap + cache clear
 ```
 
-To confirm Three.js is going into its own lazy chunk (not inlined into `app.js`
+To confirm Three.js is going into its own lazy chunk (not inlined into the shop's first script `shop.js`
 or into this route's own chunk) after any change to the viewer code:
 
 ```bash
@@ -265,7 +265,7 @@ npx mix --production
 ls public/assets/js/ | grep -i three
 # expect: node_modules_three_build_three_module_js.js
 #         node_modules_three_examples_jsm_controls_OrbitControls_js.js
-grep -c "OrbitControls" public/assets/js/app.js   # expect: 0
+grep -c "OrbitControls" public/assets/js/shop.js   # expect: 0
 ```
 
 No database migrations, no backend routes, no `.env` changes are needed for this

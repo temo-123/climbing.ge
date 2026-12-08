@@ -3167,7 +3167,8 @@
                 "overview": "Overview",
                 "opportunities": "Opportunities",
                 "pages": "All pages",
-                "quality": "Content quality"
+                "quality": "Content quality",
+                "indexing": "Indexing"
             },
             "period": "Period",
             "last_days": "Last {n} days",
@@ -3259,6 +3260,44 @@
                 "long_title": "The title is over 60 characters, so Google cuts it. Put the most important words first.",
                 "no_image": "No main image. Pages with a photo get richer results and better previews when shared.",
                 "not_georgian": "The Georgian title and summary contain no Georgian letters — they are probably copied from English."
+            },
+            "indexing": {
+                "intro": "Is each page in your sitemaps in Google, and if not, why? Google's own answer (URL Inspection), checked a few hundred pages a night.",
+                "not_configured": "Connect Search Console first (see the steps above).",
+                "not_run": "No pages inspected yet. The first run is tonight at 06:00, or run php artisan app:inspect-search-console on the server.",
+                "last_run": "Last run {when}: {n} pages inspected",
+                "indexed": "Indexed",
+                "not_indexed": "Not indexed",
+                "canonical_mismatch": "Google chose another URL",
+                "in_sitemaps": "{n} URLs in the sitemaps",
+                "filter_state": "Filter by state",
+                "all_problems": "All problems",
+                "none": "No problems here.",
+                "col_url": "Page",
+                "col_state": "Google says",
+                "col_crawled": "Last crawled",
+                "google_chose": "Google indexes this URL instead:",
+                "never": "never",
+                "request": "Request indexing",
+                "request_hint": "Opens the page in Search Console, where the \"Request indexing\" button is (Google has no API for it)",
+                "reinspect": "Inspect again",
+                "sitemaps": "Sitemaps as Google reads them",
+                "col_sitemap": "Sitemap",
+                "col_read": "Last read",
+                "col_submitted": "URLs",
+                "col_errors": "Errors / warnings",
+                "hint": {
+                    "crawled_not_indexed": "Google read the page and decided it isn't worth indexing yet. Usually thin or duplicate text: write a real description and more text (Content quality tab), link to it from related pages, then request indexing.",
+                    "discovered_not_indexed": "Google knows the URL but hasn't crawled it yet. Link to it from the section page and related articles; it is usually crawled within a few weeks.",
+                    "duplicate": "Google treats this page as a copy of another. Make the text unique, especially the Georgian version (a /ka page with English text is a duplicate of the English page).",
+                    "redirect": "The sitemap lists a URL that redirects. After the fix, the sitemaps list only final https URLs; resubmit the sitemap in Search Console.",
+                    "not_found": "The page answers 404. If the content moved, its old address should redirect (renaming the URL title does this automatically).",
+                    "soft_404": "Google thinks the page is empty or an error page. Check that it shows content without logging in.",
+                    "noindex": "The page asks not to be indexed (unlisted \"public by URL only\" content, search and private pages). Remove it from the sitemap or publish it.",
+                    "unknown": "Google has never seen this URL. Request indexing and link to it from other pages.",
+                    "server_error": "The page failed with a server error when Google fetched it. Open it and check the Laravel log.",
+                    "robots": "robots.txt blocks this URL."
+                }
             }
         },
         "user_info": {

@@ -12,7 +12,7 @@ Donation products are **never** in the shop's product lists: `Product::scopeWith
 
 ## Look — one style everywhere
 
-Shared in `resources/sass/components/_donation.scss`: tokens `--cg-donate` (hold yellow `#ffc233`, the bolter's drill and harness), `--cg-donate-dark` (text / icons, 4.6:1 on the soft band), `--cg-donate-soft`, `--cg-donate-line`; classes `.cg-donate-badge` (yellow pill: bolt sign + "Donation"), `.cg-donate-panel` (soft band with a yellow left edge), `.cg-donate-ink`. The **bolt sign** is `<cg-bolt-icon>` (`global_components/icons/BoltHangerIcon.vue`, registered in `app.js`): a hanger plate with the bolt head and the carabiner hole, line icon in `currentColor`, 1em.
+Shared in `resources/sass/components/_donation.scss`: tokens `--cg-donate` (hold yellow `#ffc233`, the bolter's drill and harness), `--cg-donate-dark` (text / icons, 4.6:1 on the soft band), `--cg-donate-soft`, `--cg-donate-line`; classes `.cg-donate-badge` (yellow pill: bolt sign + "Donation"), `.cg-donate-panel` (soft band with a yellow left edge), `.cg-donate-ink`. The **bolt sign** is `<cg-bolt-icon>` (`global_components/icons/BoltHangerIcon.vue`, registered in `boot/core.js`): a hanger plate with the bolt head and the carabiner hole, line icon in `currentColor`, 1em.
 
 | Where | What |
 |---|---|

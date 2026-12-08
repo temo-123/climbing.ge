@@ -2,7 +2,7 @@
 
 **Location:** `resources/js/components/global_components/modals/StackModal.vue`  
 **Global tag:** `<stack-modal>`  
-**Registered in:** `resources/js/app.js`
+**Registered in:** `resources/js/boot/core.js`
 
 ---
 
