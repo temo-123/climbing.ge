@@ -9,18 +9,20 @@ In the menu it lives in the **Shop dashboard** group, under "Shop dashboard" (it
 - `AllToursReservationsPage.vue` (page)
 - `TourReservationService::dashboard_stats()`
 - `GET set_tour/get_reservation/get_reservation_stats` (`tour_reservation.show`)
-- **Guide version:** `<reservationsDashboard mine>` on the Guide page and "My tours reservations" → `GET set_tour/get_reservation/get_guide_reservation_stats` (`tour_guide.show`) = `dashboard_stats($guide_id)`, only reservations where the guide is in charge; the "per guide" panel is hidden. See [tour_guides.md](tour_guides.md#guide-role--guide-page).
+- **Guide version:** `<reservationsDashboard mine>` on the Guide page (which now also holds the former "My tours reservations" list as tab 2) → `GET set_tour/get_reservation/get_guide_reservation_stats` (`tour_guide.show`) = `dashboard_stats($guide_id)`, only reservations where the guide is in charge; the "per guide" panel is hidden. See [tour_guides.md](tour_guides.md#guide-role--guide-page).
 
 ## Stat cards
 
 On this page a **Tour reservations at a glance** card (`AdminAttentionComponent`, `['tours']`) sits on top: confirmed in 7 days (urgent), waiting, upcoming, new in 7 days, trips ended but not marked completed (urgent), guide fees to settle. It refreshes with the table. Because it repeats Upcoming, Waiting, Unpaid fees and New 7 days, the dashboard here gets the `glance` prop and keeps only **Confirmed** and **Revenue** below. The guide's own page (`mine`) still shows all six cards.
+
+**Revenue card and bookings without a price:** Revenue sums confirmed, not cancelled reservations: price + gear rent (`TourReservationService::amount()`). "Upcoming" covers trips that haven't ended; "this year" covers trips starting this year. A confirmed reservation with **no price** can't be summed. That happens when the tour has no price rule for that duration or group size, so the booking is "on request" (`price_total` NULL). It used to be left out silently. Now `dashboard_stats()['unpriced']` counts these bookings (`upcoming`, `this_year`, `ids`), and the card shows "⚠ N confirmed without a price — not counted". Clicking it opens the first one, where **Edit details → Agreed price** sets the price ([tour_manual_reservations.md](tour_manual_reservations.md)). Adding the missing durations to the tour's Prices tab prevents it for new bookings.
 
 | Card | Number |
 |---|---|
 | Upcoming trips | reservations whose trip ends today or later (check-in + days − 1), plus "N persons" |
 | Waiting for confirmation | email not confirmed yet (`verificate` 0 / NULL) |
 | Confirmed | confirmed, plus "X% of all reservations" |
-| Expected (confirmed) | sum of `price_total` of confirmed upcoming trips, plus "this year: …" (by check-in year). One line per currency (EUR today) |
+| Expected (confirmed) | sum of `price_total + gear_price_total` (tour price + gear rent, `TourReservationService::amount()`) of confirmed upcoming trips, plus "this year: …" (by check-in year). One line per currency (EUR today) |
 | Fees unpaid | unpaid climbing.ge fees (sum), number of reservations, and trips that ended but aren't marked completed — [tour_guides.md](tour_guides.md#fee--completion) |
 | New in 7 days | created in the last 7 days, plus the total count |
 

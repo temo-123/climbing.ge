@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api\User\Admin\Shop;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
-use App\Http\Requests\TourReservationRequest;
 
 use Auth;
 use Notification;
@@ -144,22 +143,7 @@ class TourReservationController extends Controller
         return response()->json(TourGuideService::guide_reservation_details($r, Auth::user()));
     }
 
-    function create_reservation(TourReservationRequest $request){
-        $auth = PermissionService::authorize('tour_reservation', 'add');
-        if ($auth) return $auth;
-
-        $tour = Tour::where('id', $request->tour_id)->first();
-        if (!$tour) {
-            return response()->json(['message' => 'Tour not found.'], 404);
-        }
-
-        $validated = $request->validated();
-
-        // added in the panel → verified right away (verify_method = admin), no confirm mail
-        TourReservationService::create($validated['form_data'], $tour->id, Auth::user(), true);
-
-        return 'The reservation is complete and it is linked to you as a acaunt. You can find it in the user panel!';
-    }
+    // adding a reservation by hand: TourManualReservationController (manual_reservation/add)
 
     // manual verification from the reservation details modal
     function verifiation_reservation(Request $request){

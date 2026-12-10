@@ -42,7 +42,11 @@ app.use(createPinia());
 
 import i18n, { load_locale } from "../services/localization/i18n";
 app.use(i18n);
-window.$cgT = (key) => i18n.global.t(key);   // plain-JS services (watermark menu)
+window.$cgT = (key) => i18n.global.t(key);
+// Georgian pages keep /ka on every link: named routes, string paths, other subdomains
+// (services/localeLinks.js, docs/FUNCTIONS_DOCS/global/locale_links.md)
+import { install_locale_links, localize_router } from "../services/localeLinks.js";
+install_locale_links(i18n);   // plain-JS services (watermark menu)
 
 // Heavy, rarely-shown globals (Quill editors, canvas topo viewer, Leaflet map
 // modal) are loaded on first use, in their own chunks.
@@ -248,6 +252,7 @@ export function start({ root = null, routes = [], components = {}, userPanel = f
         }
     });
     window.router = router;
+    localize_router(router);   // router-links / push / replace keep /ka on Georgian pages
 
     // Installed after the router exists so our manual pageview tracking below
     // can hook into it — without this, gtag only ever sees the initial hard
@@ -318,6 +323,14 @@ export function start({ root = null, routes = [], components = {}, userPanel = f
             locale = 'us';
         }
 
+        // Safety net for in-app navigations that still lost /ka (a guard's redirect such as
+        // next({ name: 'login' }), a route record redirect): a Georgian page stays Georgian.
+        // Not on a page load (the URL decides) and not when the user switched to English
+        // (LocaleChangeComponent saves 'us' before navigating).
+        if (locale === 'us' && saved === 'ka' && from.matched.length && i18n.global.locale.value === 'ka') {
+            return next({ path: '/ka' + to.path, query: to.query, hash: to.hash });
+        }
+
         localStorage.setItem('lang', locale);
 
         const i18nLocale = locale === 'us' ? 'en' : locale;
@@ -365,6 +378,8 @@ export function start({ root = null, routes = [], components = {}, userPanel = f
     // The UserRoutes.js beforeEach guards never execute because app.js extracts
     // only the routes array and creates a new router. All real guard logic lives here.
     if (userPanel) {
+        // a guard's redirect keeps the page language (/ka/orders → /ka/login, not /login)
+        const keep_locale = (to) => ((to.params && to.params.locale === 'ka') || /^\/ka(\/|$)/.test(to.path) ? { locale: 'ka' } : {});
         const userPublicRoutes = [
             'login', 'register', 'forget_pass', 'reset_pass',
             'callback', 'verify', 'create_pass', 'delete_account',
@@ -432,13 +447,13 @@ export function start({ root = null, routes = [], components = {}, userPanel = f
             if (!token) {
                 authVerified = false;
                 if (userPublicRoutes.includes(to.name)) return next();
-                return next({ name: 'login', query: { redirect: to.fullPath } });
+                return next({ name: 'login', params: keep_locale(to), query: { redirect: to.fullPath } });
             }
 
             // Logged in — bounce away from public/auth pages (except routes that
             // must work regardless of auth state, e.g. email verification)
             if (userPublicRoutes.includes(to.name) && !authNeutralRoutes.includes(to.name)) {
-                return next({ name: 'home' });
+                return next({ name: 'home', params: keep_locale(to) });
             }
 
             // First protected navigation: verify token + load CASL rules
@@ -452,13 +467,13 @@ export function start({ root = null, routes = [], components = {}, userPanel = f
                 } catch (e) {
                     if (e.response?.data?.is_banned === true) {
                         sessionStorage.setItem('banned_redirect', '1');
-                        return next({ name: 'banned' });
+                        return next({ name: 'banned', params: keep_locale(to) });
                     }
                     localStorage.removeItem('auth_token');
                     localStorage.removeItem('x_xsrf_token');
                     localStorage.removeItem('user_permissions');
                     authVerified = false;
-                    return next({ name: 'login', query: { redirect: to.fullPath } });
+                    return next({ name: 'login', params: keep_locale(to), query: { redirect: to.fullPath } });
                 }
             }
 
@@ -485,7 +500,7 @@ export function start({ root = null, routes = [], components = {}, userPanel = f
                 const hasPermission = requiredPermissions.some(([action, subject]) =>
                     abilityDefaults.can(action, subject)
                 );
-                if (!hasPermission) return next({ name: 'home' });
+                if (!hasPermission) return next({ name: 'home', params: keep_locale(to) });
             }
 
             next();

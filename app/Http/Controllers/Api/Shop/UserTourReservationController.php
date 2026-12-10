@@ -62,6 +62,8 @@ class UserTourReservationController extends Controller
                 'days' => $reservation->days,
                 'persons' => $reservation->persons,
                 'total' => $reservation->price_total,
+                // gear rent on top (TourGearService::gear_price), null = none
+                'gear_total' => $reservation->gear_price_total,
                 'currency' => $reservation->price_currency,
             ],
             'message' => 'The reservation has been received! Please open the email we sent to ' . $reservation->email . ' and confirm the reservation.',

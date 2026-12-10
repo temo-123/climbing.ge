@@ -14,9 +14,9 @@
 
             <div v-if="loadingMore" class="loading-more">
                 <div class="spinner-border text-primary" role="status">
-                    <span class="visually-hidden">Loading...</span>
+                    <span class="visually-hidden">{{ $t('blog.loading.loading') }}</span>
                 </div>
-                Loading...
+                {{ $t('blog.loading.loading') }}
             </div>
         </div>
 

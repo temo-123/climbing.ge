@@ -18,7 +18,7 @@
         </div>
         <div class="row">
             <div class="col-sm-8 blog-header">
-                <breadcrumb />
+                <breadcrumb :title="article_prop.locale_data.title" />
 
                 <directionsButton :parking="article_prop.global_data.parking" />
 

@@ -4,7 +4,7 @@
             <div class="col-md-12">
 
                 <div class="error-template" v-if="loading">
-                    <img loading="eager" decoding="async" :src="'/images/site_img/loading.gif'" alt="loading">
+                    <img loading="eager" decoding="async" :src="'/images/site_img/loading.gif'" alt="">
                 </div>
 
                 <div class="error-template" v-if="!loading">
@@ -18,7 +18,7 @@
                             {{ $t("unfollow.go_home") }}
                         </router-link>
                     </div>
-                    <h2>By Climbing.ge</h2>
+                    <h2>{{ $t('global.ui.by_climbing_ge') }}</h2>
                 </div>
             </div>
         </div>

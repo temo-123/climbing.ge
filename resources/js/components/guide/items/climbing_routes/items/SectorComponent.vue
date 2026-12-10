@@ -99,7 +99,7 @@
                     <th class="cg-col-grade">{{ $t("guide.route.grade fr") }}</th>
                     <th class="display-none-720px cg-col-grade2" v-if="activ_grade == 'UIAA' || activ_grade == 'uiaa'">{{ $t("guide.route.grade uiaa") }}</th>
                     <th class="display-none-720px cg-col-grade2" v-if="activ_grade == 'YDS' || activ_grade == 'yds'">{{ $t("guide.route.grade yds") }}</th>
-                    <th class="col-info cg-col-info">Info</th>
+                    <th class="col-info cg-col-info">{{ $t('guide.sector_view.info') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -123,8 +123,8 @@
                     </td>
                     <td class="cg-col-height">{{ route.height }}</td>
 
-                    <td class="cg-col-bolts" v-if="route.category == 'tred'">Tred</td>
-                    <td class="cg-col-bolts" v-else-if="route.category == 'top'">Top Rope</td>
+                    <td class="cg-col-bolts" v-if="route.category == 'tred'">{{ $t('guide.sector_view.trad') }}</td>
+                    <td class="cg-col-bolts" v-else-if="route.category == 'top'">{{ $t('guide.sector_view.top_rope') }}</td>
                     <td class="cg-col-bolts" v-else-if="route.category == 'sport climbing'">{{ route.bolts || '?' }}</td>
                     <td class="cg-col-bolts" v-else>?</td>
 
@@ -163,7 +163,7 @@
                     <th class="cg-col-height">{{ $t("common.height") }}</th>
                     <th class="cg-col-grade">{{ $t("guide.route.grade fr") }}</th>
                     <th class="display-none-720px cg-col-grade2">{{ $t("guide.route.grade yds") }}</th>
-                    <th class="col-info cg-col-info">Info</th>
+                    <th class="col-info cg-col-info">{{ $t('guide.sector_view.info') }}</th>
                 </tr>
             </thead>
             <tbody>
@@ -240,7 +240,7 @@
                         @click="show_mtp_madel(mtp.mtp_id)"
                         class="mtp-more-link"
                     >
-                        More information <i class="fa fa-info-circle" aria-hidden="true"></i>
+                        {{ $t('guide.sector_view.more_info') }} <i class="fa fa-info-circle" aria-hidden="true"></i>
                     </a>
                 </div>
             </div>
@@ -268,7 +268,7 @@
                         <td class="cg-col-name">{{ pitch.name }}</td>
                         <td class="cg-col-height">{{ pitch.height }}</td>
 
-                        <td class="cg-col-bolts" v-if="pitch.category == 'tred'">Tred</td>
+                        <td class="cg-col-bolts" v-if="pitch.category == 'tred'">{{ $t('guide.sector_view.trad') }}</td>
                         <td class="cg-col-bolts" v-else-if="pitch.category == 'sport climbing'">{{ pitch.bolts || '?' }}</td>
                         <td class="cg-col-bolts" v-else>?</td>
 

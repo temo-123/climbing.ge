@@ -81,7 +81,7 @@ const routes = [
         ],
     },
     // Root-level catch-all: matches any path the locale-parent couldn't match (e.g. /bad-url)
-    { path: '/:pathMatch(.*)*', component: NotFound, beforeEnter: () => { window.location.replace('/404'); return false; } },
+    { path: '/:pathMatch(.*)*', component: NotFound, beforeEnter: () => { window.location.replace((/^\/ka(\/|$)/.test(window.location.pathname) ? '/ka' : '') + '/404'); return false; } },
 ];
 
 const router = createRouter({

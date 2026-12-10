@@ -1,39 +1,39 @@
 <template>
   <div class="verify text-center mt-5">
     <div v-if="status === 'loading'">
-      <h2>Verifying your email...</h2>
-      <img loading="eager" decoding="async" :src="'/images/site_img/loading.gif'" alt="loading">
+      <h2>{{ $t('auth.form.verifying') }}</h2>
+      <img loading="eager" decoding="async" :src="'/images/site_img/loading.gif'" alt="">
     </div>
 
     <div v-else-if="status === 'success'" class="card mx-auto" style="max-width: 480px;">
       <div class="card-body">
         <i class="fa fa-check-circle text-success" style="font-size: 3em;"></i>
-        <h3 class="mt-3">Your email is verified!</h3>
-        <p class="text-muted">All set — your account is fully active now.</p>
-        <router-link v-if="isLoggedInHere" :to="{ name: 'home' }" class="btn btn-success mt-2">Go to dashboard</router-link>
-        <router-link v-else :to="{ name: 'login' }" class="btn btn-success mt-2">Log in to continue</router-link>
+        <h3 class="mt-3">{{ $t('auth.form.verified') }}</h3>
+        <p class="text-muted">{{ $t('auth.form.verified_text') }}</p>
+        <router-link v-if="isLoggedInHere" :to="{ name: 'home' }" class="btn btn-success mt-2">{{ $t('auth.form.go_dashboard') }}</router-link>
+        <router-link v-else :to="{ name: 'login' }" class="btn btn-success mt-2">{{ $t('auth.form.login_continue') }}</router-link>
       </div>
     </div>
 
     <div v-else-if="status === 'already'" class="card mx-auto" style="max-width: 480px;">
       <div class="card-body">
         <i class="fa fa-info-circle text-info" style="font-size: 3em;"></i>
-        <h3 class="mt-3">Already verified</h3>
-        <p class="text-muted">This email was already confirmed — nothing more to do here.</p>
-        <router-link v-if="isLoggedInHere" :to="{ name: 'home' }" class="btn btn-primary mt-2">Go to dashboard</router-link>
-        <router-link v-else :to="{ name: 'login' }" class="btn btn-primary mt-2">Log in to continue</router-link>
+        <h3 class="mt-3">{{ $t('auth.form.already_verified') }}</h3>
+        <p class="text-muted">{{ $t('auth.form.already_verified_text') }}</p>
+        <router-link v-if="isLoggedInHere" :to="{ name: 'home' }" class="btn btn-primary mt-2">{{ $t('auth.form.go_dashboard') }}</router-link>
+        <router-link v-else :to="{ name: 'login' }" class="btn btn-primary mt-2">{{ $t('auth.form.login_continue') }}</router-link>
       </div>
     </div>
 
     <div v-else-if="status === 'error'" class="card mx-auto" style="max-width: 480px;">
       <div class="card-body">
         <i class="fa fa-times-circle text-danger" style="font-size: 3em;"></i>
-        <h3 class="mt-3">Verification failed</h3>
-        <p class="text-muted">{{ errorMessage }}</p>
+        <h3 class="mt-3">{{ $t('auth.form.verify_failed') }}</h3>
+        <p class="text-muted">{{ errorMessage || $t('auth.form.verify_invalid') }}</p>
         <button class="btn btn-warning mt-2" @click="resend" :disabled="resending">
-          {{ resending ? 'Sending...' : 'Resend verification email' }}
+          {{ resending ? $t('auth.form.sending') : $t('auth.form.resend') }}
         </button>
-        <router-link :to="{ name: 'login' }" class="btn btn-secondary mt-2 ms-2">Back to login</router-link>
+        <router-link :to="{ name: 'login' }" class="btn btn-secondary mt-2 ms-2">{{ $t('auth.form.back_to_login') }}</router-link>
       </div>
     </div>
   </div>
@@ -46,7 +46,7 @@ export default {
   data() {
     return {
       status: 'loading',
-      errorMessage: 'The verification link is invalid or has expired.',
+      errorMessage: '',
       resending: false,
       isLoggedInHere: !!(localStorage.getItem('auth_token') || localStorage.getItem('x_xsrf_token')),
     };
@@ -87,10 +87,10 @@ export default {
       this.resending = true;
       axios.get('email/resend')
         .then(() => {
-          alert('Verification email sent! Please check your inbox.');
+          alert(this.$t('auth.form.resend_done'));
         })
         .catch(() => {
-          alert('Could not send verification email. Please log in and try again.');
+          alert(this.$t('auth.form.resend_failed'));
         })
         .finally(() => {
           this.resending = false;

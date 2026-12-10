@@ -11,7 +11,7 @@
 
             <div class="col-md-12 confirm_page_text" v-else-if="error_status != ''">
                 <h1>{{ error_status }}</h1>
-                <router-link :to="{name: 'userOrders'}" exact  v-if="is_already_confirmed">
+                <router-link :to="{name: 'userPurchases'}" exact  v-if="is_already_confirmed">
                     <button class="btn btn-primary " >{{ $t('user.checkout.my_orders') }}</button>
                 </router-link>
             </div>
@@ -22,7 +22,7 @@
                 </div>
 
                 <div class="confirm_page_text">
-                    <router-link :to="{name: 'userOrders'}" exact>
+                    <router-link :to="{name: 'userPurchases'}" exact>
                         <button class="btn btn-primary " >{{ $t('user.checkout.my_orders') }}</button>
                     </router-link>
                 </div>

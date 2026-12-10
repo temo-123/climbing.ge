@@ -80,7 +80,7 @@ Next to it, the 👁 **"Tour details"** column (`tour › show`) opens the read-
 - **Dashboard:**
   - a **By guide (open trips)** panel with trips, confirmed and persons per guide in charge ("Nobody in charge" in orange)
   - calendar tooltips show 🧭 guide
-- **"My tours reservations"** (`get_user_reservations`): only the reservations in my charge (see [Guide role & Guide page](#guide-role--guide-page)). Row colours: see [Reservation row colours](#reservation-row-colours).
+- **"My tours reservations"** (Guide page → tab 2, `get_user_reservations`): only the reservations in my charge (see [Guide role & Guide page](#guide-role--guide-page)). Row colours: see [Reservation row colours](#reservation-row-colours).
 
 ## Endpoints
 
@@ -124,7 +124,7 @@ Rules:
 - the tour details modal photo fills its 16:9 frame (max 420px high) and the thumbs fill theirs. `<site-img>` wraps the `<img>` in `div#image`, which the modal stretches with `:deep(#image)`.
 - only reservations with a date are listed
 
-"My tours reservations" (`/user_tours_reservations_list`, menu "Tour guide" → "My tours reservations", `GET set_tour/get_reservation/get_user_reservations`) works for any logged-in guide without admin permissions; the guide mails link there.
+"My tours reservations" is now the **Guide page → reservations → tab 2 "All my reservations (full history)"** (`/guide_page?tab=2`, `GET set_tour/get_reservation/get_user_reservations`; tab 1 = 60 days back … ahead from `get_guide_panel`). The old `/user_tours_reservations_list` URL and its menu entry are gone: the URL redirects there, and the guide mails (`TourReservationService::guide_url()`) link there.
 - Rows: **only my reservations** — the ones where I'm the guide in charge (`guide_id` = me), on any tour. Other guides' reservations of the same tour are not listed (admins use "All tours reservations").
 - Guides see **all guest data from the start**, also before the guest confirms: email, phone, where they're from, message, trip answers. The **Confirmation** column (`confirm_label`, `services/shop/tourTrip.js`) says "✓ Confirmed · 12 Nov, 14:05 · by email" or "⏳ Waiting for the guest · mail sent 12 Nov, 10:00 · 2 times". Row colours: [Reservation row colours](#reservation-row-colours).
 - The guide's reservations dashboard (cards + calendar, `mine`) above the table, as on the admin reservations page.
@@ -151,7 +151,7 @@ Migration `2026_11_11_120000_add_language_completion_commission_to_tour_reservat
 
 | Column | Meaning |
 |---|---|
-| `commission_percent` / `commission_amount` | climbing.ge fee snapshot: **15 %** (`TourGuideService::COMMISSION_PERCENT`) of `price_total` when the guide in charge is **not** the tour's general guide. Amount NULL when the price is "on request" |
+| `commission_percent` / `commission_amount` | climbing.ge fee snapshot: **15 %** (`TourGuideService::COMMISSION_PERCENT`) of `price_total + gear_price_total` (tour price + gear rent, `TourReservationService::amount()`) when the guide in charge is **not** the tour's general guide. Amount NULL when the tour price is "on request". The fee statement's `price` is the same amount |
 | `commission_paid_at` | the guide paid the fee |
 | `completed_at` | the tour took place. Used for **every** reservation, the general guide's too, which simply have no fee |
 

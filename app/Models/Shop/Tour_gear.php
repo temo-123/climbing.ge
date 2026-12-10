@@ -12,10 +12,12 @@ class Tour_gear extends Model
 {
     protected $table = 'tour_gears';
 
-    protected $fillable = ['us_name', 'ka_name', 'us_description', 'ka_description', 'rentable'];
+    protected $fillable = ['us_name', 'ka_name', 'us_description', 'ka_description', 'rentable', 'rent_price'];
 
     protected $casts = [
         'rentable' => 'boolean',
+        // per person per day, NULL = free / included (TourGearService::gear_price)
+        'rent_price' => 'float',
     ];
 
     public function tours()

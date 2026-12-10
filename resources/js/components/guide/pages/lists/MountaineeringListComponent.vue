@@ -102,7 +102,7 @@
                             <div class="row width_100" v-if="viewMode === 'grid'" v-for="masiv in mount_routes_by_masiv">
                                 <div class="col-md-12">
                                     <region-list-header
-                                        :title="masiv.mount ? masiv.mount.locale_data.title : 'Other'"
+                                        :title="masiv.mount ? masiv.mount.locale_data.title : $t('guide.sector_view.other_region')"
                                         :description="masiv.mount ? masiv.mount.locale_data.short_description : ''"
                                     >
                                         <template #map-button>
@@ -128,7 +128,7 @@
                             <!-- List View by Mountain -->
                             <div v-if="viewMode === 'list'" v-for="masiv in mount_routes_by_masiv">
                                 <region-list-header
-                                    :title="masiv.mount ? masiv.mount.locale_data.title : 'Other'"
+                                    :title="masiv.mount ? masiv.mount.locale_data.title : $t('guide.sector_view.other_region')"
                                     :description="masiv.mount ? masiv.mount.locale_data.short_description : ''"
                                 >
                                     <template #map-button>

@@ -58,11 +58,11 @@
                             <!-- Selection hint -->
                             <div class="select-hint mb-2" v-if="pitchImageSrc">
                                 <template v-if="selected_pitch_id && selectedPitch">
-                                    <span class="green-tag">&#9679; Pitch {{ selectedPitch.num }}: {{ selectedPitch.name }} highlighted</span>
-                                    <span class="text-muted small ms-2">— click again to deselect</span>
+                                    <span class="green-tag">&#9679; {{ $t('guide.sector_view.pitch_highlighted', { num: selectedPitch.num, name: selectedPitch.name }) }}</span>
+                                    <span class="text-muted small ms-2">{{ $t('guide.sector_view.pitch_deselect') }}</span>
                                 </template>
                                 <template v-else>
-                                    <span class="text-muted small">Click a row to highlight the pitch on the image</span>
+                                    <span class="text-muted small">{{ $t('guide.sector_view.pitch_click_hint') }}</span>
                                 </template>
                             </div>
 
@@ -92,7 +92,7 @@
                                             <td>{{ pitch.name || '—' }}</td>
                                             <td>{{ pitch.height || '—' }}</td>
 
-                                            <td v-if="pitch.category === 'tred'">Trad</td>
+                                            <td v-if="pitch.category === 'tred'">{{ $t('guide.sector_view.trad') }}</td>
                                             <td v-else-if="pitch.category === 'sport climbing'">{{ pitch.bolts || '?' }}</td>
                                             <td v-else>—</td>
 

@@ -82,7 +82,7 @@
                     <!-- stock -->
                     <section v-if="b.stock" class="td__card">
                         <h2><i class="fa fa-battery-quarter" aria-hidden="true"></i> {{ $t('admin.today.stock') }}
-                            <router-link :to="{ name: 'stockAlerts' }" class="btn btn-sm btn-outline-primary ms-auto">{{ $t('admin.today.open') }}</router-link>
+                            <router-link :to="{ name: 'warehousesList', query: { section: 'stock' } }" class="btn btn-sm btn-outline-primary ms-auto">{{ $t('admin.today.open') }}</router-link>
                         </h2>
                         <div class="td__nums">
                             <span :class="{ 'is-hot': b.stock.low_count }"><strong>{{ b.stock.low_count }}</strong>{{ $t('admin.today.low') }}</span>

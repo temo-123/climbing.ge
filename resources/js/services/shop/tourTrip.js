@@ -1,6 +1,7 @@
 // Short labels of a reservation's trip answers for the reservation tables
 // (docs/FUNCTIONS_DOCS/shop/tour_gear.md). `r` = a reservation row with gear_choice,
-// gear_rent [{id, us_name, ka_name, rentable}], transfer, climbing_experience.
+// gear_rent [{id, us_name, ka_name, rentable, price}], gear_price_total, transfer, climbing_experience.
+import { money } from './tourPrice.js';
 
 function gear_item_name(g, t, locale) {
     const name = (locale === 'ka' && g.ka_name) || g.us_name || '';
@@ -12,7 +13,9 @@ export function gear_label(r, t, locale) {
     if (!r || !r.gear_choice) return '';
     if (r.gear_choice === 'own') return '✓ ' + t('admin.tour_trip.has_all');
     const names = (Array.isArray(r.gear_rent) ? r.gear_rent : []).map(g => gear_item_name(g, t, locale)).filter(Boolean);
-    const label = names.length ? t('admin.tour_trip.needs_list', { items: names.join(', ') }) : t('admin.tour_trip.needs_gear');
+    let label = names.length ? t('admin.tour_trip.needs_list', { items: names.join(', ') }) : t('admin.tour_trip.needs_gear');
+    // gear rent saved with the reservation (tour_gear.md#gear-prices)
+    if (Number(r.gear_price_total) > 0) label += ' · ' + t('admin.tour_trip.gear_rent_plus', { price: money(r.gear_price_total, r.price_currency || 'EUR') });
     // "Gear prepared" mark (gear_ready_at) — the "Gear to prepare" alert
     return r.gear_ready_at ? label + ' · ' + t('admin.tour_trip.gear_prepared') : label;
 }
@@ -54,6 +57,8 @@ export function confirm_label(r, t) {
         if (r.verify_sent_at) parts.push(t('admin.tour_trip.mail_sent', { when: fmt_when(r.verify_sent_at) }));
         if (Number(r.verify_sent_count) > 1) parts.push(t('admin.tour_trip.sent_times', { n: r.verify_sent_count }));
     }
+    // added by hand (tour_manual_reservations.md): "via WhatsApp"
+    if (r.source) parts.push(t('admin.tour_manual.via', { source: t('admin.tour_manual.sources.' + r.source) }));
     return parts.join(' · ');
 }
 

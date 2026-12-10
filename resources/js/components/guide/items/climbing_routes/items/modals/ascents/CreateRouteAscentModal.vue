@@ -88,7 +88,7 @@
                 </div>
                 <div v-if="captcha_error" class="alert alert-warning mt-2">
                     <i class="fa fa-exclamation-triangle"></i>
-                    reCAPTCHA failed to load. Please reload the page and try again.
+                    {{ $t('auth.form.captcha_failed') }}
                 </div>
             </form>
 

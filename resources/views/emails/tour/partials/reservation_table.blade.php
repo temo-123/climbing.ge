@@ -39,7 +39,25 @@
 <tr><td colspan="2" style="padding:12px 18px 0;"><span style="color:#87939b;font-size:14px;">💬 Message</span><div style="margin-top:4px;padding:10px 12px;border-radius:8px;background:#ffffff;color:#24343f;font-size:14px;line-height:1.5;">{!! nl2br(e($reservation['text'])) !!}</div></td></tr>
 @endif
 @if(array_key_exists('price', $reservation))
-<tr><td colspan="2" style="padding:14px 18px 16px;"><div style="padding:12px 14px;border-radius:8px;background:#e6f4ee;">@if(!empty($reservation['price']))<span style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#1f7a4d;">Price</span><br><strong style="font-size:22px;color:#15212b;">{{ $reservation['price']['total'] }}</strong><br><span style="font-size:13px;color:#4f6b5d;">{{ $reservation['price']['breakdown'] }}</span>@else<span style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#1f7a4d;">Price</span><br><strong style="font-size:16px;color:#15212b;">On request</strong><br><span style="font-size:13px;color:#4f6b5d;">The guide will tell you the price for your group.</span>@endif</div></td></tr>
+{{-- price card: the big number is what the guest pays — tour + gear rent, same as the Reserve button on the site (tour_gear.md#gear-prices) --}}
+<tr><td colspan="2" style="padding:14px 18px 16px;"><div style="padding:12px 14px;border-radius:8px;background:#e6f4ee;">
+<span style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#1f7a4d;">@if(!empty($reservation['price']['with_gear']))Price with gear rent @else Price @endif</span><br>
+@if(!empty($reservation['price']))
+<strong style="font-size:22px;color:#15212b;">{{ $reservation['price']['with_gear'] ?? $reservation['price']['total'] }}</strong><br>
+@if(!empty($reservation['price']['with_gear']))
+<span style="font-size:13px;color:#4f6b5d;">🧗 Tour {{ $reservation['price']['total'] }} <span style="color:#87939b;">({{ $reservation['price']['breakdown'] }})</span></span><br>
+<span style="font-size:13px;color:#4f6b5d;">🎒 Gear rent {{ $reservation['gear_price']['total'] ?? '' }} <span style="color:#87939b;">({{ $reservation['gear_price']['breakdown'] ?? '' }})</span></span>
+@else
+<span style="font-size:13px;color:#4f6b5d;">{{ $reservation['price']['breakdown'] }}</span>
+@endif
+@else
+<strong style="font-size:16px;color:#15212b;">On request</strong><br>
+<span style="font-size:13px;color:#4f6b5d;">The guide will tell you the price for your group.</span>
+@if(!empty($reservation['gear_price']))
+<br><span style="font-size:13px;color:#4f6b5d;">🎒 + Gear rent {{ $reservation['gear_price']['total'] }} <span style="color:#87939b;">({{ $reservation['gear_price']['breakdown'] }})</span></span>
+@endif
+@endif
+</div></td></tr>
 @else
 <tr><td colspan="2" style="padding:0 0 12px;"></td></tr>
 @endif

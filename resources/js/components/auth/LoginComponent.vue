@@ -4,11 +4,11 @@
     <div class="cg-auth__main">
     <div class="card">
       <div class="card-header">
-        <h1>Login</h1>
+        <h1>{{ $t('auth.form.login_title') }}</h1>
       </div>
       <div class="row justify-content-center" v-show="is_loading">
           <div class="col-md-4">
-              <img loading="eager" decoding="async" :src="'/images/site_img/loading.gif'" alt="loading">
+              <img loading="eager" decoding="async" :src="'/images/site_img/loading.gif'" alt="">
           </div>
       </div>
       <div class="social-btns mt-3 px-3" v-show="!is_loading && (social_available.google || social_available.facebook)">
@@ -20,31 +20,31 @@
             <i class="fa fa-facebook" aria-hidden="true"></i> Facebook
           </button>
         </div>
-        <div class="divider-or"><span>or</span></div>
+        <div class="divider-or"><span>{{ $t('auth.form.or') }}</span></div>
       </div>
       <div class="card-body" v-show="!is_loading">
         <form id="login_form" v-on:submit.prevent="login">
           <div class="form-group">
-            <label for="email">Email address</label>
+            <label for="email">{{ $t('auth.form.email') }}</label>
             <input
               type="email"
               class="form-control"
               id="email"
               v-model="email"
-              placeholder="Enter email"
+              :placeholder="$t('auth.form.email_ph')"
               autocomplete="on"
               required
             />
             <div class="alert alert-danger" role="alert" v-if="error.email">
-              Email is required
+              {{ $t('auth.form.email_required') }}
             </div>
           </div>
 
           <div class="form-group">
-            <label for="password">Password</label>
+            <label for="password">{{ $t('auth.form.password') }}</label>
               (
                 <router-link :to="{name: 'forget_pass'}">
-                  Return password
+                  {{ $t('auth.form.forgot_password') }}
                 </router-link>
               )
             <div style="position: relative;">
@@ -54,7 +54,7 @@
                 style="padding-right: 42px;"
                 id="password"
                 v-model="password"
-                placeholder="Password"
+                :placeholder="$t('auth.form.password_ph')"
                 autocomplete="on"
                 required
               />
@@ -63,33 +63,33 @@
                 class="pwd-toggle-btn"
                 tabindex="-1"
                 @click="togglePassword()"
-                title="Toggle password visibility"
+                :title="$t('auth.form.toggle_password')" :aria-label="$t('auth.form.toggle_password')"
               >
                 <i :class="showPassword ? 'fa fa-eye-slash' : 'fa fa-eye'"></i>
               </button>
             </div>
             <div class="alert alert-danger" role="alert" v-if="error.password">
-              Password is required
+              {{ $t('auth.form.password_required') }}
             </div>
           </div>
           <div class="form-check form-group">
             <input type="checkbox" class="form-check-input" id="remember_me" v-model="remember" name="One time code" value="One time code">
-            <label class="form-check-label" for="remember_me">Remember me</label>
+            <label class="form-check-label" for="remember_me">{{ $t('auth.form.remember') }}</label>
           </div>
           <div class="alert alert-danger" role="alert" v-if="auth_error">
-            Invalid credentials
+            {{ auth_error }}
           </div>
           <div class="alert alert-warning" v-if="captcha_error">
             <i class="fa fa-exclamation-triangle"></i>
-            reCAPTCHA failed to load. Please reload the page and try again.
+            {{ $t('auth.form.captcha_failed') }}
           </div>
           <button type="button" @click.prevent="login" class="btn btn-primary btn-lg w-100" :disabled="captcha_error">
-            <i class="fa fa-sign-in" aria-hidden="true"></i> Login
+            <i class="fa fa-sign-in" aria-hidden="true"></i> {{ $t('auth.form.login_btn') }}
           </button>
         </form>
         <hr>
         <router-link :to="{name: 'register'}" exact class="btn btn-outline-primary w-100">
-          <i class="fa fa-user-plus" aria-hidden="true"></i> Register
+          <i class="fa fa-user-plus" aria-hidden="true"></i> {{ $t('auth.form.register_btn') }}
         </router-link>
       </div>
     </div>
@@ -198,7 +198,7 @@ export default {
           await loadJSEncrypt();
           this.JSEncryptLoaded = true;
       } catch (e) {
-          this.auth_error = 'Encryption library failed to load. Please refresh the page.';
+          this.auth_error = this.$t('auth.form.err_encryption');
       }
     },
     methods: {
@@ -240,10 +240,10 @@ export default {
           if(response.data.url){
             window.location.href = response.data.url
           } else {
-            this.auth_error = 'Could not initiate social login. Please try again.'
+            this.auth_error = this.$t('auth.form.err_social')
           }
         }).catch(() => {
-          this.auth_error = 'Social login failed. Please try again.'
+          this.auth_error = this.$t('auth.form.err_social')
         })
         .finally(() => this.is_loading = false);
       },
@@ -260,7 +260,7 @@ export default {
             this.login_action()
           }).catch(error => {
             console.error('CSRF cookie error:', error);
-            this.auth_error = 'Failed to initialize login. Please try again.'
+            this.auth_error = this.$t('auth.form.err_init')
             this.is_loading = false
           });
       },
@@ -284,7 +284,7 @@ export default {
               const encryptedPassword = encrypt.encrypt(this.password)
 
               if (!encryptedPassword) {
-                this.auth_error = 'Encryption failed'
+                this.auth_error = this.$t('auth.form.err_encryption')
                 this.is_loading = false
                 return
               }
@@ -344,7 +344,7 @@ export default {
                     this.captcha_error = true
                   } else if (error.response && error.response.status === 422) {
                     if (data.message == 'auth.failed') {
-                      this.auth_error = 'Email or password is incorrect'
+                      this.auth_error = this.$t('auth.form.err_invalid')
                     } else {
                       this.error = data.errors || {}
                     }
@@ -352,15 +352,15 @@ export default {
                     this.auth_error = data.message
                   } else if (error.response && error.response.status === 302) {
                     // Handle redirect - try direct API call
-                    this.auth_error = 'Redirect detected - please check credentials'
+                    this.auth_error = this.$t('auth.form.err_invalid')
                   } else {
-                    this.auth_error = 'Login failed. Please try again.'
+                    this.auth_error = this.$t('auth.form.err_login')
                   }
                 })
                 .finally(() => this.is_loading = false);
           } catch (e) {
               console.error('Login encryption error:', e);
-              this.auth_error = 'Encryption error. Please refresh and try again.';
+              this.auth_error = this.$t('auth.form.err_encryption');
               this.is_loading = false;
           }
         },

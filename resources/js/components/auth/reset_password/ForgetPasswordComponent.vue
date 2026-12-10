@@ -4,19 +4,19 @@
       <div class="cg-auth__main">
       <div class="card">
         <div class="card-header">
-          <h1>Reset Password</h1>
+          <h1>{{ $t('auth.form.reset_title') }}</h1>
         </div>
 
         <div class="card-body" v-if="!is_mail_sending && !mail_sent">
           <form id="reset_password" v-on:submit.prevent="on_submit">
             <div class="form-group">
-              <label for="email">Email address</label>
+              <label for="email">{{ $t('auth.form.email') }}</label>
               <input
                 type="email"
                 class="form-control"
                 id="email"
                 v-model="email"
-                placeholder="Enter email"
+                :placeholder="$t('auth.form.email_ph')"
                 autocomplete="on"
                 required
               />
@@ -26,32 +26,32 @@
             </div>
 
             <button type="submit" form="reset_password" class="btn btn-warning">
-              Send password reset email
+              {{ $t('auth.form.reset_send') }}
             </button>
           </form>
           <hr>
           <router-link :to="{name: 'login'}" exact class="btn btn-primary mt-2">
-            Login
+            {{ $t('auth.form.login_btn') }}
           </router-link>
           <router-link :to="{name: 'register'}" exact class="btn btn-success mt-2">
-            Register
+            {{ $t('auth.form.register_btn') }}
           </router-link>
         </div>
 
         <div class="card-body" v-else-if="mail_sent">
           <div class="alert alert-success" role="alert">
-            A password reset link has been sent to <strong>{{ email }}</strong>. Please check your inbox.
+            <i18n-t keypath="auth.form.reset_sent" tag="span"><template #email><strong>{{ email }}</strong></template></i18n-t>
           </div>
           <div class="alert alert-warning" role="alert">
-            ⏱️ <strong>The link is valid for 120 seconds.</strong> Open the email and choose your new password right away — after that you'll need to request a new link.
+            ⏱️ <strong>{{ $t('auth.form.reset_valid') }}</strong> {{ $t('auth.form.reset_valid_hint') }}
           </div>
           <router-link :to="{name: 'login'}" exact class="btn btn-primary mt-2">
-            Back to Login
+            {{ $t('auth.form.back_to_login') }}
           </router-link>
         </div>
 
         <div class="card-body text-center" v-else-if="is_mail_sending">
-          <p>Sending...</p>
+          <p>{{ $t('auth.form.sending') }}</p>
         </div>
 
       </div>
@@ -82,7 +82,7 @@
             this.mail_sent = true
           })
           .catch((error) => {
-            this.error = error.response?.data?.message || 'Something went wrong. Please try again.'
+            this.error = error.response?.data?.message || this.$t('auth.form.err_generic')
           })
           .finally(() => this.is_mail_sending = false)
         },

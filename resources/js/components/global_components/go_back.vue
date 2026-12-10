@@ -19,7 +19,7 @@
         methods: {
             go_back: function(back_action = false) {
                 if(back_action == false){
-                    if(confirm('Are you sure, you want go back?')){
+                    if(confirm(this.$t('global.ui.go_back_confirm'))){
                         this.$router.go(-1)
                     }
                 }

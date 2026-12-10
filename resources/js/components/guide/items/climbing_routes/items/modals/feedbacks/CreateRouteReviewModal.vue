@@ -4,7 +4,7 @@
     :title="$t('guide.route.create_feedback_title')"
     @close="close_route_review_modal"
     :modal-class="{ [modalClass]: true }"
-    :saveButton="(success_message || captcha_error) ? { visible: false } : { visible: true, title: $t('common.save') || 'Save' }"
+    :saveButton="(success_message || captcha_error) ? { visible: false } : { visible: true, title: $t('common.save') }"
     @save="submit_review"
     :cancelButton="{
         title: $t('guide.route.back_to_modal'),
@@ -84,8 +84,8 @@
                 </div>
                 <div v-if="captcha_error" class="alert alert-warning mt-2">
                     <i class="fa fa-exclamation-triangle"></i>
-                    reCAPTCHA failed to load. Please reload the page and try again.
-                    <br><button class="btn btn-sm btn-secondary mt-2" disabled>Save</button>
+                    {{ $t('auth.form.captcha_failed') }}
+                    <br><button class="btn btn-sm btn-secondary mt-2" disabled>{{ $t('common.save') }}</button>
                 </div>
             </form>
 

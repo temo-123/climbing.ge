@@ -199,7 +199,7 @@ class TourController extends Controller
     public function get_tour_open_reservations($tour_id)
     {
         if ($auth = PermissionService::authorize('tour_reservation', 'show')) return $auth;
-        $cols = ['id', 'name', 'check_in', 'days', 'persons', 'tour_language', 'verificate', 'guide_id', 'price_total', 'price_currency', 'completed_at', 'commission_percent', 'commission_amount', 'commission_paid_at'];
+        $cols = ['id', 'name', 'check_in', 'days', 'persons', 'tour_language', 'verificate', 'guide_id', 'price_total', 'gear_price_total', 'price_currency', 'completed_at', 'commission_percent', 'commission_amount', 'commission_paid_at'];
         $today = now()->toDateString();
         $open = \App\Models\Shop\Tour_reservation::where('tour_id', (int) $tour_id)
             ->where(fn ($q) => $q->whereNull('check_in')->orWhere('check_in', '>=', $today))
@@ -415,6 +415,8 @@ class TourController extends Controller
             'us_description' => 'nullable|string|max:500',
             'ka_description' => 'nullable|string|max:500',
             'rentable' => 'nullable|boolean',
+            // rent price per person per day, empty = free / included
+            'rent_price' => 'nullable|numeric|min:0|max:100000',
             'required' => 'nullable|boolean',
         ];
     }

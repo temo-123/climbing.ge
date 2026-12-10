@@ -6,16 +6,16 @@
                     <span>{{ $t('shop.product.out_of_stock') }}</span>
                 </div>
                 <div class="image-nav prev-image" v-if="image_num > 0">
-                    <button @click="previes_product_image()" aria-label="Previous image" class="nav-btn"><</button>
+                    <button @click="previes_product_image()" :aria-label="$t('global.ui.prev_image')" class="nav-btn"><</button>
                 </div>
-                <a class="cursor_pointer" @click="go_to_service('product/'+product_data.global_product.url_title)" aria-label="View product details">
+                <a class="cursor_pointer" @click="go_to_service('product/'+product_data.global_product.url_title)" :aria-label="$t('global.ui.view_product')">
                     <div class="item-img">
                         <site-img v-if="product_data.product_images.length" :src="'/public/images/product_option_img/'+get_product_image()" :alt="product_data.locale_product.title" />
                         <site-img v-else :src="'/public/images/site_img/demo_imgs/shop_demo.jpg'" :alt="product_data.locale_product.title" />
                     </div>
                 </a>
                 <div class="image-nav next-image" v-if="image_num < (this.image_length - 1)">
-                    <button @click="next_product_image()" aria-label="Next image" class="nav-btn">></button>
+                    <button @click="next_product_image()" :aria-label="$t('global.ui.next_image')" class="nav-btn">></button>
                 </div>
                 <div class="badge discount-badge" v-if="hasDiscount">-{{ maxDiscount }}%</div>
                 <span class="cg-donate-badge card-donate-badge" v-if="isDonation"><cg-bolt-icon /> {{ $t('shop.donation.badge') }}</span>
@@ -29,12 +29,12 @@
                     :class="{ active: index === image_num }"
                     @click="goToImage(index)"
                     class="dot"
-                    :aria-label="'Go to image ' + (index + 1)"
+                    :aria-label="$t('global.ui.go_to_image', { n: index + 1 })"
                 ></button>
             </div>
             <div class="product-info">
                 <div class="product-title">
-                    <a class="cursor_pointer" @click="go_to_service('product/'+product_data.global_product.url_title)" aria-label="View product details">
+                    <a class="cursor_pointer" @click="go_to_service('product/'+product_data.global_product.url_title)" :aria-label="$t('global.ui.view_product')">
                         <h2>{{ product_data.locale_product.title }}</h2>
                     </a>
                 </div>
@@ -66,7 +66,7 @@
                     <!-- <button class="quick-view-btn" @click="product_quick_view(product_data.global_product.id)" aria-label="Quick view">
                         <i class="fa fa-eye"></i>
                     </button> -->
-                    <button class="favorite-btn" @click="favorite_product(product_data.global_product.id)" aria-label="Add to favorites">
+                    <button class="favorite-btn" @click="favorite_product(product_data.global_product.id)" :aria-label="$t('global.ui.add_favorites')">
                         <i class="fa fa-heart-o"></i>
                     </button>
                 </div>
@@ -140,13 +140,13 @@
                 axios
                 .post('../api/add_to_favorite/'+ product_id)
                 .then(() => {
-                    alert("Product added to your favorite list!");
+                    alert(this.$t('global.ui.favorite_added'));
                 })
                 .catch(error => {
                     if (error.response && error.response.status === 401) {
                         this.$bus.$emit('open-login-modal', () => this.favorite_product(product_id))
                     } else if (!error.handled_email_not_verified) {
-                        alert("Error adding to favorites");
+                        alert(this.$t('global.ui.favorite_error'));
                     }
                 })
             },

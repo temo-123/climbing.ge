@@ -36,7 +36,7 @@ How the login flow itself works (new vs existing user, create-password step, ban
 | Facebook | `https://user.climbing.ge/login/facebook/callback` | `http://user.climbing.loc/login/facebook/callback` | Vue route → `CallbackComponent.vue` |
 | Strava | `https://user.climbing.ge/api/strava/callback` | `http://user.climbing.loc/api/strava/callback` | API route → `StravaCallbackController` |
 
-Google/Facebook redirect to a **frontend** page (no `/api/`), which then calls the API with the `code`. Strava redirects straight to the **API** route, which redirects on to `/my_ascents`.
+Google/Facebook redirect to a **frontend** page (no `/api/`), which then calls the API with the `code`. Strava redirects straight to the **API** route, which redirects on to `/my_route_ascents?tab=3` (My ascents → Summits).
 
 You'll also need public URLs for the consent screens:
 
@@ -211,7 +211,7 @@ php artisan migrate   # 2026_10_28_120100_create_strava_connections_table
    A provider counts as configured when `client_id`, `client_secret` and the redirect URL are all non-empty (and not the placeholder `...`).
 
 3. **Google / Facebook:** log out → open the login modal → the provider buttons are visible → sign in with an account that has **no** climbing.ge account yet → you're asked to create a password → then log out and sign in again with the same provider → you're logged straight in.
-4. **Strava:** log in → user panel → My Ascents → an ascent → *Import from Strava* → *Connect with Strava* → approve → you're back on `/my_ascents?strava=connected` and the activity picker lists activities within ±3 days of the ascent date. `GET /api/strava/status` now shows `connected: true` with the athlete name.
+4. **Strava:** log in → user panel → My Ascents → an ascent → *Import from Strava* → *Connect with Strava* → approve → you're back on `/my_route_ascents?tab=3&strava=connected` and the activity picker lists activities within ±3 days of the ascent date. `GET /api/strava/status` now shows `connected: true` with the athlete name.
 
 ---
 
@@ -253,7 +253,7 @@ php artisan migrate   # 2026_10_28_120100_create_strava_connections_table
 | POST | `/api/login/social/create_password/{email}` | — | Sets the password after a first social sign-up |
 | GET | `/api/strava/status` | sanctum | `configured`, `connected`, `athlete_name` |
 | GET | `/api/strava/connect_url` | sanctum | Strava consent URL (encrypted `state` = user id + time, valid 30 min) |
-| GET | `/api/strava/callback` | — (`throttle:20,1`) | Strava's return; stores tokens, redirects to `/my_ascents?strava=…` |
+| GET | `/api/strava/callback` | — (`throttle:20,1`) | Strava's return; stores tokens, redirects to `/my_route_ascents?tab=3&strava=…` |
 | GET | `/api/strava/activities?date=` | sanctum | Activities within ±3 days |
 | DELETE | `/api/strava/disconnect` | sanctum | Deauthorizes on Strava and deletes the local connection |
 

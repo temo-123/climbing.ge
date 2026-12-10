@@ -31,7 +31,17 @@
                             {{ $t('admin.tour.reservation_number_prefix') }}{{ reservation.id }}
                             <span v-if="reservation.created_at"> · {{ $t('admin.tour.rd_made') }} {{ fmt_datetime(reservation.created_at) }}</span>
                         </p>
+                        <!-- manual reservation: where it came from, who added it (tour_manual_reservations.md) -->
+                        <p v-if="reservation.source" class="cg-rd__sub cg-rd__source">
+                            <span class="cg-rd__manual"><i class="fa fa-pencil" aria-hidden="true"></i> {{ $t('admin.tour_manual.manual_badge') }}</span>
+                            {{ $t('admin.tour_manual.via', { source: $t('admin.tour_manual.sources.' + reservation.source) }) }}
+                            <span v-if="reservation.source_note"> · {{ reservation.source_note }}</span>
+                            <span v-if="reservation.created_by_name"> · {{ $t('admin.tour_manual.added_by', { name: reservation.created_by_name }) }}</span>
+                        </p>
                     </div>
+                    <button v-if="can_edit_details" type="button" class="btn btn-sm btn-outline-primary" @click="edit_details">
+                        <i class="fa fa-pencil" aria-hidden="true"></i> {{ $t('admin.tour_manual.edit_btn') }}
+                    </button>
                     <div v-if="details_loading" class="spinner-border spinner-border-sm text-secondary" role="status" :title="$t('user.notifications.please_wait')"></div>
                 </header>
 
@@ -62,12 +72,15 @@
                     <div class="cg-rd__fact is-price">
                         <span class="cg-rd__fact-label"><i class="fa fa-tag" aria-hidden="true"></i> {{ $t('admin.tour.rd_price') }}</span>
                         <template v-if="reservation.price_total !== null && reservation.price_total !== undefined">
-                            <strong>{{ money_of(reservation.price_total) }}</strong>
+                            <strong>{{ money_of(has_gear_price ? Number(reservation.price_total) + Number(reservation.gear_price_total) : reservation.price_total) }}</strong>
                             <span class="cg-rd__fact-note">{{ price_breakdown }}</span>
+                            <!-- tour + gear rent (tour_gear.md#gear-prices) -->
+                            <span v-if="has_gear_price" class="cg-rd__fact-note">{{ $t('admin.tour_trip.price_split', { tour: money_of(reservation.price_total), gear: money_of(reservation.gear_price_total) }) }}</span>
                         </template>
                         <template v-else>
                             <strong>{{ reservation.days ? $t('admin.tour_prices.on_request') : '—' }}</strong>
                             <span class="cg-rd__fact-note" v-if="tour && tour.min_price">{{ $t('admin.tour_prices.tour_from', { price: price_label }) }}</span>
+                            <span v-if="has_gear_price" class="cg-rd__fact-note">{{ $t('admin.tour_trip.gear_rent_plus', { price: money_of(reservation.gear_price_total) }) }}</span>
                         </template>
                     </div>
                 </div>
@@ -88,13 +101,13 @@
                                 <strong>{{ $t('admin.tour.rd_step_made') }}</strong>
                                 <span>{{ reservation.created_at ? fmt_datetime(reservation.created_at) : $t('admin.tour.rd_mail_unknown') }}</span>
                             </li>
-                            <li :class="reservation.verify_sent_at || reservation.verify_method === 'email' ? 'is-done' : (reservation.verify_method === 'admin' ? 'is-skip' : 'is-wait')">
+                            <li :class="reservation.verify_sent_at || reservation.verify_method === 'email' ? 'is-done' : (['admin', 'manual'].includes(reservation.verify_method) ? 'is-skip' : 'is-wait')">
                                 <strong>{{ $t('admin.tour.rd_step_mail') }}</strong>
                                 <span v-if="reservation.verify_sent_at">
                                     {{ fmt_datetime(reservation.verify_sent_at) }}
                                     <em v-if="reservation.verify_sent_count > 1">· {{ $t('admin.tour.rd_sent_times', { n: reservation.verify_sent_count }) }}</em>
                                 </span>
-                                <span v-else-if="reservation.verify_method === 'admin'">{{ $t('admin.tour.rd_mail_skipped') }}</span>
+                                <span v-else-if="['admin', 'manual'].includes(reservation.verify_method)">{{ $t('admin.tour.rd_mail_skipped') }}</span>
                                 <span v-else>{{ $t('admin.tour.rd_mail_unknown') }}</span>
                             </li>
                             <li :class="is_verified ? 'is-done' : 'is-wait'">
@@ -161,12 +174,23 @@
                                     {{ $t('shop.tour.trip.gear_' + reservation.gear_choice) }}
                                     <div v-if="missing_gear.length && reservation.gear_choice !== 'own'" class="cg-rd__rent">
                                         <span v-for="g in missing_gear" :key="g.id" class="cg-rd__chip is-warn">
-                                            <i class="fa fa-shopping-bag" aria-hidden="true"></i> {{ gear_name(g) }}<small v-if="g.rentable === false"> · {{ $t('shop.tour.trip.not_for_rent') }}</small>
+                                            <i class="fa fa-shopping-bag" aria-hidden="true"></i> {{ gear_name(g) }}<small v-if="g.rentable === false"> · {{ $t('shop.tour.trip.not_for_rent') }}</small><small v-else-if="Number(g.price) > 0"> · {{ $t('admin.tour_gear.price_per_day', { price: money_of(g.price) }) }}</small>
                                         </span>
                                     </div>
                                 </template>
                                 <span v-else class="cg-rd__muted">{{ reservation.climbing_experience ? $t('admin.tour_trip.not_said') : $t('admin.tour_trip.not_asked') }}</span>
                             </dd>
+                            <!-- rent of the missing gear: Σ item price × persons × days, saved with the reservation -->
+                            <template v-if="needs_gear">
+                                <dt>{{ $t('admin.tour_trip.gear_rent') }}</dt>
+                                <dd>
+                                    <template v-if="has_gear_price">
+                                        <strong>{{ money_of(reservation.gear_price_total) }}</strong>
+                                        <small class="cg-rd__muted d-block">{{ gear_breakdown }}</small>
+                                    </template>
+                                    <span v-else class="cg-rd__muted">{{ $t('admin.tour_trip.gear_no_price') }}</span>
+                                </dd>
+                            </template>
                             <!-- needs gear → "Gear prepared" mark; until then it counts in the "Gear to prepare" alert -->
                             <template v-if="needs_gear">
                                 <dt>{{ $t('admin.tour_trip.gear_ready') }}</dt>
@@ -194,6 +218,7 @@
                                 <li v-for="g in tour_gear" :key="g.id" :class="{ 'is-rent': rents(g) }">
                                     <span>{{ gear_name(g) }}</span>
                                     <small v-if="!g.required" class="cg-rd__muted"> · {{ $t('shop.tour.trip.recommended') }}</small>
+                                    <small v-if="g.rentable && Number(g.rent_price) > 0" class="cg-rd__muted"> · {{ $t('admin.tour_gear.price_per_day', { price: money_of(g.rent_price) }) }}</small>
                                     <template v-if="reservation.gear_choice">
                                         <span v-if="rents(g)" class="cg-rd__chip is-warn">{{ g.rentable ? $t('admin.tour_trip.needs') : $t('admin.tour_trip.missing') }}</span>
                                         <span v-else class="cg-rd__chip is-ok">{{ $t('admin.tour_trip.has') }}</span>
@@ -411,7 +436,7 @@
 </template>
 
 <script>
-    import { money } from '../../../../../services/shop/tourPrice.js'
+    import { money, gear_price } from '../../../../../services/shop/tourPrice.js'
 
     // check_in is saved as "2026-12-01T10:00" (datetime-local) or an older "2026-12-01"
     function to_date(v) {
@@ -424,7 +449,7 @@
     const has_time = v => /\d{2}:\d{2}/.test(String(v || ''));
 
     export default {
-        emits: ['deleted', 'verified', 'show_tour'],
+        emits: ['deleted', 'verified', 'show_tour', 'edit'],
         props: {
             // read-only guide version (no admin permission needed)
             guide: { type: Boolean, default: false },
@@ -455,6 +480,14 @@
             // the items the guest doesn't have (names kept with the reservation)
             needs_gear() { return !!this.reservation && ['rent', 'partial'].includes(this.reservation.gear_choice); },
             missing_gear() { return ((this.reservation && this.reservation.gear_rent) || []).filter(g => this.gear_name(g)); },
+            has_gear_price() { return !!this.reservation && Number(this.reservation.gear_price_total) > 0; },
+            // "20 € × 3 persons × 2 days" — prices saved in the reservation's snapshot
+            gear_breakdown() {
+                const r = this.reservation;
+                if (!r) return '';
+                const g = gear_price(r.gear_rent, r.persons, r.days);
+                return this.money_of(g.per_person_day) + ' × ' + this.$t('admin.tour_trip.n_persons', { n: Math.max(Number(r.persons) || 1, 1) }) + ' × ' + this.days_text(Math.max(Number(r.days) || 1, 1));
+            },
             tour_title() {
                 const t = this.tour;
                 if (!t) {
@@ -516,11 +549,16 @@
             price_breakdown() {
                 const q = this.reservation && this.reservation.price_details;
                 if (!q) return '';
+                // agreed by hand (tour_manual_reservations.md) — older snapshots have only `manual`
+                if (q.manual || q.price_type === 'manual' || this.reservation.price_manual) return this.$t('admin.tour_manual.price_agreed_note', { n: q.persons || this.reservation.persons });
                 if (q.price_type === 'per_group') return this.$t('admin.tour_prices.per_group');
                 return this.money_of(q.unit_price) + ' × ' + q.persons;
             },
             requests() { return (this.reservation && this.reservation.requests) || []; },
             // staff with edit, or the guide in charge (TourTripController::can)
+            // edit the guest / trip / price (TourManualReservationModal): staff any reservation,
+            // a guide the manual ones they added (server flag can_edit)
+            can_edit_details() { return this.guide ? !!(this.details && this.details.can_edit) : this.$can('edit', 'tour_reservation'); },
             can_act() { return this.guide ? !!(this.details && this.details.is_mine) : this.$can('edit', 'tour_reservation'); },
             mail_link() {
                 const subject = encodeURIComponent(this.$t('admin.tour.rd_mail_subject', { tour: this.tour_title }));
@@ -543,6 +581,12 @@
                 this.answers = {};
                 this.show_modal = true;
                 this.load_details();
+            },
+            // the page opens TourManualReservationModal with everything known about the reservation
+            edit_details(){
+                const r = { ...(this.reservation || {}) };
+                this.close_modal();
+                this.$emit('edit', r);
             },
             load_details(){
                 const id = this.reservation ? this.reservation.id : this.pending_id;
@@ -737,6 +781,8 @@
 </script>
 
 <style scoped>
+.cg-rd__source { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+.cg-rd__manual { display: inline-flex; align-items: center; gap: .25rem; padding: .05rem .5rem; border-radius: 999px; background: var(--cg-accent); color: #fff; font-size: .72rem; font-weight: 700; }
 .cg-rd { font-size: .95rem; color: var(--cg-ink-2); }
 
 .cg-rd__head {

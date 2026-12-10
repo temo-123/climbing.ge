@@ -31,7 +31,7 @@
                 </article>
               </div>
               <div v-else>
-                <p>post not found.</p>
+                <p>{{ $t('blog.loading.post_not_found') }}</p>
               </div>
             </div>
           </div>

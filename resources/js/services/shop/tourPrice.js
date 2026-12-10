@@ -45,3 +45,27 @@ export function persons_range(rules) {
     const max = open ? 100 : Math.max(...rules.map(r => Number(r.persons_max) || 1));
     return { min, max };
 }
+
+// Gear rent — same rule as App\Services\TourGearService::gear_price()
+// (docs/FUNCTIONS_DOCS/shop/tour_gear.md#gear-prices): every priced, rentable item the
+// guest needs × persons × days. items: [{ rentable, price | rent_price }]
+// → { per_person_day, total } (total null = nothing priced)
+export function gear_price(items, persons, days) {
+    const sum = (Array.isArray(items) ? items : [])
+        .filter(g => g && g.rentable !== false)
+        .map(g => Number(g.price !== undefined ? g.price : g.rent_price) || 0)
+        .filter(p => p > 0)
+        .reduce((a, b) => a + b, 0);
+    if (sum <= 0) return { per_person_day: 0, total: null };
+    const p = Math.max(parseInt(persons, 10) || 1, 1);
+    const d = Math.max(parseInt(days, 10) || 1, 1);
+    return { per_person_day: Math.round(sum * 100) / 100, total: Math.round(sum * p * d * 100) / 100 };
+}
+
+// What a reservation is worth: tour price + gear rent — same as
+// App\Services\TourReservationService::amount() (fee base, revenue stats).
+// null = tour price on request.
+export function reservation_amount(r) {
+    if (!r || r.price_total === null || r.price_total === undefined || r.price_total === '') return null;
+    return Math.round((Number(r.price_total) + (Number(r.gear_price_total) || 0)) * 100) / 100;
+}

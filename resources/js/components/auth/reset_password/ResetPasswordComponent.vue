@@ -4,31 +4,31 @@
       <div class="cg-auth__main">
       <div class="card">
         <div class="card-header">
-          <h1>Reset Password</h1>
+          <h1>{{ $t('auth.form.reset_title') }}</h1>
         </div>
 
         <div class="card-body" v-if="!is_pass_updeating_loader && !success">
           <form id="reset_password" v-on:submit.prevent="on_submit">
             <div class="form-group">
-              <label for="password">New Password *</label>
+              <label for="password">{{ $t('auth.form.new_password') }}</label>
               <input
                 type="password"
                 class="form-control"
                 id="password"
                 v-model="data.password"
-                placeholder="Password"
+                :placeholder="$t('auth.form.password_ph')"
                 minlength="8"
                 required
               />
             </div>
             <div class="form-group">
-              <label for="password_confirmation">Confirm Password *</label>
+              <label for="password_confirmation">{{ $t('auth.form.confirm_password') }}</label>
               <input
                 type="password"
                 class="form-control"
                 id="password_confirmation"
                 v-model="data.password_confirmation"
-                placeholder="Confirm password"
+                :placeholder="$t('auth.form.confirm_password_ph')"
                 minlength="8"
                 required
               />
@@ -38,22 +38,22 @@
             </div>
 
             <button type="submit" form="reset_password" class="btn btn-warning">
-              Save new Password
+              {{ $t('auth.form.save_new_password') }}
             </button>
           </form>
         </div>
 
         <div class="card-body" v-else-if="success">
           <div class="alert alert-success" role="alert">
-            Your password has been saved successfully.
+            {{ $t('auth.form.password_saved') }}
           </div>
           <router-link :to="{name: 'login'}" exact class="btn btn-primary mt-2">
-            Go to Login
+            {{ $t('auth.form.go_to_login') }}
           </router-link>
         </div>
 
         <div class="card-body text-center" v-else-if="is_pass_updeating_loader">
-          <p>Please wait...</p>
+          <p>{{ $t('auth.form.please_wait') }}</p>
         </div>
 
       </div>
@@ -82,7 +82,7 @@
       beforeRouteLeave(to, from, next) {
         if (this.success) {
           next()
-        } else if (window.confirm('Are you sure you want to go back?')) {
+        } else if (window.confirm(this.$t('auth.form.confirm_leave'))) {
           next()
         } else {
           next(false)
@@ -98,7 +98,7 @@
             this.success = true
           })
           .catch((error) => {
-            this.error = error.response?.data?.message || 'Something went wrong. Please try again.'
+            this.error = error.response?.data?.message || this.$t('auth.form.err_generic')
           })
           .finally(() => this.is_pass_updeating_loader = false)
         },

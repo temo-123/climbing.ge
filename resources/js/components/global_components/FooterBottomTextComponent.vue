@@ -1,6 +1,6 @@
 <template>
     <div class="cg-footer__bottom">
-        <p class="footer_bottom_text">© 2017-{{ active_year }} Climbing In Georgia. Project by Temo Samsonadze <a href="https://github.com/temo-123" target="_blank">(Github -> temo-123)</a></p>
+        <p class="footer_bottom_text">© 2017-{{ active_year }} {{ $t('global.ui.project_by', { name: 'Temo Samsonadze' }) }} <a href="https://github.com/temo-123" target="_blank">(Github -> temo-123)</a></p>
         <p class="footer_bottom_text footer_legal_links">
             <router-link :to="locale_path('/terms_of_use')">{{ $t('global.footer.terms_of_use') }}</router-link>
             <router-link :to="locale_path('/privacy_policy')">{{ $t('global.footer.privacy_policy') }}</router-link>

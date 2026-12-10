@@ -3,7 +3,7 @@
     <auth-aside />
     <div class="cg-auth__main">
     <router-link :to="{name: 'login'}" exact class="btn btn-success" v-if="!is_loading">
-      Login
+      {{ $t('auth.form.login_btn') }}
     </router-link>
 
     <hr v-if="!is_loading">
@@ -11,7 +11,7 @@
     <div class="card">
 
       <div class="card-header">
-        Register
+        {{ $t('auth.form.register_title') }}
       </div>
 
       <div class="card-body" v-if="!is_loading">
@@ -22,33 +22,33 @@
 
         <form id="register_form" v-on:submit.prevent="register">
           <div class="form-group">
-            <label for="name">Name</label>
-            <input type="text" class="form-control" id="name" v-model="name" placeholder="Enter name" required />
+            <label for="name">{{ $t('auth.form.name') }}</label>
+            <input type="text" class="form-control" id="name" v-model="name" :placeholder="$t('auth.form.name_ph')" required />
             <div class="invalid-feedback d-block" v-if="error.name">{{ error.name[0] }}</div>
           </div>
           <div class="form-group">
-            <label for="surname">Surname</label>
-            <input type="text" class="form-control" id="surname" v-model="surname" placeholder="Enter surname" required />
+            <label for="surname">{{ $t('auth.form.surname') }}</label>
+            <input type="text" class="form-control" id="surname" v-model="surname" :placeholder="$t('auth.form.surname_ph')" required />
             <div class="invalid-feedback d-block" v-if="error.surname">{{ error.surname[0] }}</div>
           </div>
           <div class="form-group">
-            <label for="email">Email address</label>
-            <input type="email" class="form-control" id="email" v-model="email" placeholder="Enter email" required />
+            <label for="email">{{ $t('auth.form.email') }}</label>
+            <input type="email" class="form-control" id="email" v-model="email" :placeholder="$t('auth.form.email_ph')" required />
             <div class="invalid-feedback d-block" v-if="error.email">{{ error.email[0] }}</div>
           </div>
           <div class="form-group">
-            <label for="country">Country</label>
-            <input type="text" class="form-control" id="country" v-model="country" placeholder="Enter country" required />
+            <label for="country">{{ $t('auth.form.country') }}</label>
+            <input type="text" class="form-control" id="country" v-model="country" :placeholder="$t('auth.form.country_ph')" required />
             <div class="invalid-feedback d-block" v-if="error.country">{{ error.country[0] }}</div>
           </div>
           <div class="form-group">
-            <label for="city">City</label>
-            <input type="text" class="form-control" id="city" v-model="city" placeholder="Enter city" required />
+            <label for="city">{{ $t('auth.form.city') }}</label>
+            <input type="text" class="form-control" id="city" v-model="city" :placeholder="$t('auth.form.city_ph')" required />
             <div class="invalid-feedback d-block" v-if="error.city">{{ error.city[0] }}</div>
           </div>
           <div class="form-group">
-            <label for="phone_number">Phone number</label>
-            <input type="tel" class="form-control" id="phone_number" v-model="phone_number" placeholder="Enter phone number" required />
+            <label for="phone_number">{{ $t('auth.form.phone') }}</label>
+            <input type="tel" class="form-control" id="phone_number" v-model="phone_number" :placeholder="$t('auth.form.phone_ph')" required />
             <div class="invalid-feedback d-block" v-if="error.phone_number">{{ error.phone_number[0] }}</div>
           </div>
           <div class="form-group">
@@ -57,7 +57,7 @@
             <div class="invalid-feedback d-block" v-if="error.birthday">{{ error.birthday[0] }}</div>
           </div>
           <div class="form-group">
-            <label for="password">Password *</label>
+            <label for="password">{{ $t('auth.form.password_req') }}</label>
             <div style="position: relative;">
               <input
                 :type="showPassword ? 'text' : 'password'"
@@ -65,7 +65,7 @@
                 style="padding-right: 42px;"
                 id="password"
                 v-model="password"
-                placeholder="Password"
+                :placeholder="$t('auth.form.password_ph')"
                 minlength="8"
                 required
               />
@@ -74,7 +74,7 @@
                 class="pwd-toggle-btn"
                 tabindex="-1"
                 @click="showPassword = !showPassword"
-                title="Toggle password visibility"
+                :title="$t('auth.form.toggle_password')" :aria-label="$t('auth.form.toggle_password')"
               >
                 <i :class="showPassword ? 'fa fa-eye-slash' : 'fa fa-eye'"></i>
               </button>
@@ -82,7 +82,7 @@
             <div class="invalid-feedback d-block" v-if="error.password">{{ error.password[0] }}</div>
           </div>
           <div class="form-group">
-            <label for="password_confirmation">Confirm password *</label>
+            <label for="password_confirmation">{{ $t('auth.form.confirm_password') }}</label>
             <div style="position: relative;">
               <input
                 :type="showPasswordConfirmation ? 'text' : 'password'"
@@ -90,7 +90,7 @@
                 style="padding-right: 42px;"
                 id="password_confirmation"
                 v-model="password_confirmation"
-                placeholder="Confirm password"
+                :placeholder="$t('auth.form.confirm_password_ph')"
                 minlength="8"
                 required
               />
@@ -99,7 +99,7 @@
                 class="pwd-toggle-btn"
                 tabindex="-1"
                 @click="showPasswordConfirmation = !showPasswordConfirmation"
-                title="Toggle password visibility"
+                :title="$t('auth.form.toggle_password')" :aria-label="$t('auth.form.toggle_password')"
               >
                 <i :class="showPasswordConfirmation ? 'fa fa-eye-slash' : 'fa fa-eye'"></i>
               </button>
@@ -118,7 +118,7 @@
 
           <div class="alert alert-warning" v-if="captcha_error">
             <i class="fa fa-exclamation-triangle"></i>
-            reCAPTCHA failed to load. Please reload the page and try again.
+            {{ $t('auth.form.captcha_failed') }}
           </div>
 
           <div class="row">
@@ -130,7 +130,7 @@
                   form="register_form"
                   :disabled="!terms_of_use || !privacy_policy || captcha_error"
                 >
-                  Register
+                  {{ $t('auth.form.register_btn') }}
                 </button>
               </div>
             </div>
@@ -140,8 +140,8 @@
 
       <div class="row justify-content-center" v-else-if="is_loading">
         <div class="col-md-4">
-          <img loading="eager" decoding="async" :src="'/images/site_img/loading.gif'" alt="loading">
-          <p class="text-center">Please wait!</p>
+          <img loading="eager" decoding="async" :src="'/images/site_img/loading.gif'" alt="">
+          <p class="text-center">{{ $t('auth.form.please_wait') }}</p>
         </div>
       </div>
 
@@ -294,7 +294,7 @@ export default {
             const xsrf = res.config.headers['X-XSRF-TOKEN'] || document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1];
             localStorage.setItem('x_xsrf_token', xsrf || '1');
 
-            this.success_message = res.data.message || 'Registration successful! Please check your email to verify your account.';
+            this.success_message = this.$t('auth.form.register_done');
             this.$bus.$emit('logged-in');
 
             setTimeout(() => {

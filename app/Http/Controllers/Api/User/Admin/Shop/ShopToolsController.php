@@ -20,7 +20,12 @@ class ShopToolsController extends Controller
     {
         if ($auth = PermissionService::authorize('product', 'show')) return $auth;
         $filter = in_array($request->query('filter'), ['low', 'wanted'], true) ? $request->query('filter') : null;
-        return response()->json(['rows' => ShopStockService::alerts($filter), 'default_min' => (int) config('shop.low_stock_default', 0)]);
+        return response()->json([
+            'rows' => ShopStockService::alerts($filter),
+            'default_min' => (int) config('shop.low_stock_default', 0),
+            // badge of the Warehouses page → Stock alerts tab (same number as the menu badge)
+            'low_count' => ShopStockService::low_count(),
+        ]);
     }
 
     public function set_min(Request $request, $option_id)

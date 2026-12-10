@@ -23,13 +23,15 @@ export default {
                             name: this.$t('user.nav.favorites_interested_events'),
                             route: "/interested_events"
                         },
+                        // the page existed but wasn't in the menu (docs/FRONTEND/ADMIN_PAGES_AUDIT.md)
                         {
-                            name: this.$t('user.nav.my_route_ascents'),
-                            route: "/my_route_ascents"
+                            name: this.$t('user.nav.favorites_favorite_films'),
+                            route: "/favorite_films"
                         },
                         {
-                            name: this.$t('user.nav.my_mtp_ascents'),
-                            route: "/my_mtp_ascents"
+                            // routes / multi-pitch / summits in one page (docs/FRONTEND/ADMIN_PAGES_AUDIT.md)
+                            name: this.$t('user.nav.my_ascents'),
+                            route: "/my_route_ascents"
                         },
                     ],
                 },
@@ -59,16 +61,11 @@ export default {
                             ]
                         },
                         {
-                            name: this.$t('user.nav.guide_route_ascents'),
+                            // sport-route + multi-pitch ascents in one page
+                            name: this.$t('user.nav.guide_ascents'),
                             route: "/route_ascents",
                             permissions: [
                                 ['show', 'route'],
-                            ]
-                        },
-                        {
-                            name: this.$t('user.nav.guide_mtp_ascents'),
-                            route: "/mtp_ascents",
-                            permissions: [
                                 ['show', 'mtp'],
                             ]
                         },
@@ -179,14 +176,14 @@ export default {
                         },
                         {
                             name: this.$t('user.nav.guide_task_panel'),
-                            route: "/guide_task_panel",
+                            route: "/tasks/guide",   // Task panel → Guide section (same page as the shop one)
                             permissions: [
                                 ['show', 'guide_task'],
                             ]
                         },
                         {
                             name: this.$t('user.nav.guide_my_tasks'),
-                            route: "/team_member_tasks_page",
+                            route: "/my_tasks/guide",
                             permissions: [
                                 ['show', 'team'],
                             ]
@@ -214,8 +211,10 @@ export default {
                         {
                             name: this.$t('user.nav.shop_warehouses'),
                             route: "/warehouses",
+                            // + the "Stock alerts" section (low-stock badge lands here)
                             permissions: [
                                 ['show', 'warehouse'],
+                                ['show', 'product'],
                             ]
                         },
                         {
@@ -272,19 +271,12 @@ export default {
                                 ['show', 'order'],
                             ]
                         },
-                        // pick list for open orders (barcode check) + stock alerts (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md)
+                        // pick list for open orders (barcode check) — stock alerts are a section of Warehouses (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md)
                         {
                             name: this.$t('user.nav.pick_list'),
                             route: "/pick_list",
                             permissions: [
                                 ['show', 'order'],
-                            ]
-                        },
-                        {
-                            name: this.$t('user.nav.stock_alerts'),
-                            route: "/stock_alerts",
-                            permissions: [
-                                ['show', 'product'],
                             ]
                         },
                         // tour reservations dashboard (stats + calendar + table)
@@ -305,14 +297,14 @@ export default {
                         },
                         {
                             name: this.$t('user.nav.shop_task_panel'),
-                            route: "/shop_task_panel",
+                            route: "/tasks/shop",
                             permissions: [
                                 ['show', 'shop_task'],
                             ]
                         },
                         {
                             name: this.$t('user.nav.shop_my_tasks'),
-                            route: "/shop_worker_tasks_page",
+                            route: "/my_tasks/shop",
                             permissions: [
                                 ['show', 'shop_task'],
                             ]
@@ -329,13 +321,6 @@ export default {
                         {
                             name: this.$t('user.nav.guide_page'),
                             route: "/guide_page",
-                            permissions: [
-                                ['show', 'tour_guide'],
-                            ],
-                        },
-                        {
-                            name: this.$t('user.nav.guide_tours_reservations'),
-                            route: "/user_tours_reservations_list",
                             permissions: [
                                 ['show', 'tour_guide'],
                             ],
@@ -504,13 +489,6 @@ export default {
                         {
                             name: this.$t('user.nav.site_options_all_comments'),
                             route: "/comments_and_reviews",
-                            permissions: [
-                                ['show', 'comment'],
-                            ]
-                        },
-                        {
-                            name: this.$t('user.nav.site_options_all_routes_reviews'),
-                            route: "/all_routes_reviews",
                             permissions: [
                                 ['show', 'comment'],
                             ]

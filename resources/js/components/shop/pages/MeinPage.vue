@@ -82,7 +82,7 @@
 
         <metaData
             :title="$t('shop.meta.mein page')"
-            :description="'Discover climbing gear, guided tours, and outdoor services at Climbing.ge – Georgia\'s premier marketplace for rock climbing and mountaineering.'"
+            :description="$t('shop.meta.mein_page_description')"
             :image="'/public/images/meta_img/services.jpg'"
         />
     </div>

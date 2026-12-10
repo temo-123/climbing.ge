@@ -35,7 +35,7 @@ const routes = [
         { path: "500",    name: "server-error", component: NotFound, meta: { title: 'Server Error' } },
     ]
 },
-    { path: '/:pathMatch(.*)*', component: NotFound, beforeEnter: () => { window.location.replace('/404'); return false; } },
+    { path: '/:pathMatch(.*)*', component: NotFound, beforeEnter: () => { window.location.replace((/^\/ka(\/|$)/.test(window.location.pathname) ? '/ka' : '') + '/404'); return false; } },
 ];
 
 const router = createRouter({

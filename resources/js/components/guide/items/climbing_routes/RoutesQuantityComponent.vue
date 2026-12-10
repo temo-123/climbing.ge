@@ -214,7 +214,7 @@
             withAnnotations(chartData){
                 const [header, ...rows] = chartData
                 return [
-                    [header[0], this.$t('common.routes'), ...header.slice(2), { role: 'annotation' }],
+                    [this.$t('common.grade'), this.$t('common.routes'), ...header.slice(2), { role: 'annotation' }],
                     ...rows.map(row => [...row, row[1]]),
                 ]
             },

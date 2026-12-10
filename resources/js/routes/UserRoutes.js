@@ -34,16 +34,20 @@ const routes = [
         children: [
             { path: '', name: 'home', component: load('HomePageComponent'), meta: { title: 'Home' } },
 
-            { path: 'shop_task_panel', name: 'shopTaskPanel', component: load('dashboards/shop/ShopTaskPanelComponent'), meta: {title: 'Shop Tasks', permissions: [['show', 'shop_task']]}},
+            // task panel + my tasks: one page each for shop and guide tasks (docs/FRONTEND/ADMIN_PAGES_AUDIT.md)
+            { path: 'tasks/:section(shop|guide)?', name: 'taskPanel', component: load('dashboards/TaskPanelPage'), meta: {title: 'Tasks', permissions: [['show', 'shop_task'], ['show', 'guide_task']]}},
+            { path: 'my_tasks/:section(shop|guide)?', name: 'myTasks', component: load('dashboards/MyTasksPage'), meta: {title: 'My Tasks', permissions: [['show', 'shop_task'], ['show', 'team']]}},
+            { path: 'shop_task_panel', redirect: to => ({ name: 'taskPanel', params: { ...to.params, section: 'shop' } }) },
             { path: 'shop_dashboard_page', name: 'shopDashboardPage', component: load('dashboards/shop/ShopDashboardPageComponent'), meta: {title: 'Shop Dashboard', permissions: [['show', 'shop_task']]}},
-            { path: 'shop_worker_tasks_page', name: 'shopWorkerTasksPage', component: load('dashboards/shop/WorkerTaskPanelPageComponent'), meta: {title: 'My Shop Tasks', permissions: [['show', 'shop_task']]}},
+            { path: 'shop_worker_tasks_page', redirect: to => ({ name: 'myTasks', params: { ...to.params, section: 'shop' } }) },
 
-            { path: 'guide_task_panel', name: 'guideTaskPanel', component: load('dashboards/guide/GuideTaskPanelComponent'), meta: {title: 'Guide Tasks', permissions: [['show', 'guide_task']]}},
+            { path: 'guide_task_panel', redirect: to => ({ name: 'taskPanel', params: { ...to.params, section: 'guide' } }) },
             { path: 'guide_dashboard_page', name: 'guideDashboardPage', component: load('dashboards/guide/GuideDashboardPageComponent'), meta: {title: 'Guide Dashboard', permissions: [['show', 'guide_task']]}},
-            { path: 'team_member_tasks_page', name: 'teamMemberTasksPage', component: load('dashboards/guide/TeamMembersTaskPanelPageComponent'), meta: {title: 'My Guide Tasks', permissions: [['show', 'team']]}},
+            { path: 'team_member_tasks_page', redirect: to => ({ name: 'myTasks', params: { ...to.params, section: 'guide' } }) },
 
             { path: 'purchases', name: 'userPurchases', component: load('orders/PurchasesPage'), meta: {title: 'My Purchases'}},
-            { path: 'order/user_orders', name: 'userOrders', component: load('orders/PurchasesPage'), meta: {title: 'My Orders'}},
+            // same page as /purchases (old mail links)
+            { path: 'order/user_orders', name: 'userOrders', redirect: to => ({ name: 'userPurchases', params: to.params, query: to.query }) },
             { path: 'my_gear_rentals', name: 'myGearRentals', component: load('rentals/MyRentalsPage'), meta: {title: 'My Gear Rentals'}},
             { path: 'order/all_orders', name: 'allOrders', component: load('orders/allOrderPageComponent'), meta: {title: 'All Orders', permissions: [['show', 'order']]}},
             // Minimal sale-creation entry point for warehouse-restricted sellers — the
@@ -69,12 +73,13 @@ const routes = [
             { path: 'options', name: 'options', component: load('optionsPageComponent'), meta: {title: 'Options'}},
             { path: 'users_list', name: 'usersList', component: load('usersListPageComponent'), meta: {title: 'Users', permissions: [['show', 'user'], ['show', 'commenter'], ['show', 'user_notification']]}},
 
+            // comments, product feedback, route + multi-pitch reviews in one page (tabs 1–4)
             { path: 'comments_and_reviews', name: 'commentsAndReviewsList', component: load('comments_&_reviews/all_actions/comments_&_reviews_page'), meta: {title: 'Comments & Reviews', permissions: [['show', 'comment']]}},
             { path: 'content_reports', name: 'contentReports', component: load('content_reports/ContentReportsPage'), meta: {title: 'Content Reports', permissions: [['show', 'content_report']]}},
-            { path: 'all_routes_reviews', name: 'allRoutesReviews', component: load('comments_&_reviews/all_actions/all_routes_reviews_page'), meta: {title: 'All Route Reviews', permissions: [['show', 'comment']]}},
+            { path: 'all_routes_reviews', redirect: to => ({ name: 'commentsAndReviewsList', params: to.params, query: { ...to.query, tab: 3 } }) },
 
             { path: 'my_comments_and_reviews', name: 'myCommentsAndReviewsList', component: load('comments_&_reviews/my_actions/my_comments_&_reviews_page'), meta: {title: 'My Comments & Reviews'}},
-            { path: 'my_routes_review', name: 'myRoutesReview', component: load('comments_&_reviews/my_actions/my_routes_review_page'), meta: {title: 'My Route Reviews'}},
+            { path: 'my_routes_review', name: 'myRoutesReview', redirect: to => ({ name: 'myCommentsAndReviewsList', params: to.params, query: { ...to.query, tab: 3 } }) },
 
             { path: 'favorite_films', name: 'favoriteFilmsPage', component: load('favorites/FavoriteFilmsPageComponent'), meta: {title: 'Favorite Films'}},
             { path: 'my_favorite_outdoor_area', name: 'favoriteOutdoorArea', component: load('favorites/FavoriteOutdoorAreaPageComponent'), meta: {title: 'Favorite Outdoor Areas'}},
@@ -83,11 +88,12 @@ const routes = [
 
             { path: 'site_info', name: 'siteInfo', component: load('siteInfo/siteInfoPageComponent'), meta: {title: 'Site Info', permissions: [['show', 'site_data']]}},
 
-            { path: 'site_info/site_data_edit', name: 'siteDataEdit', component: load('siteInfo/SiteData/SiteInfoEditComponent'), meta: {title: 'Edit Site Data', permissions: [['show', 'site_data']]}},
+            // the component files of these routes no longer exist (page failed to load): send them to the live page that covers it — docs/FRONTEND/ADMIN_PAGES_AUDIT.md
+            { path: 'site_info/site_data_edit', redirect: to => ({ name: 'siteGlobalDataEdit', params: to.params }) },
             { path: 'site_info/site_global_data_edit', name: 'siteGlobalDataEdit', component: load('siteInfo/SiteData/SiteGlobalInfoEditComponent'), meta: {title: 'Edit Global Info', permissions: [['show', 'site_data']]}},
-            { path: 'site_info/site_global_ka_edit', name: 'siteKaDataEdit', component: load('siteInfo/SiteData/SiteKaInfoEditComponent'), meta: {title: 'Edit Georgian Info', permissions: [['show', 'site_data']]}},
-            { path: 'site_info/site_global_ru_edit', name: 'siteRuDataEdit', component: load('siteInfo/SiteData/SiteRuInfoEditComponent'), meta: {title: 'Edit Russian Info', permissions: [['show', 'site_data']]}},
-            { path: 'site_info/site_global_us_edit', name: 'siteUsDataEdit', component: load('siteInfo/SiteData/SiteUsInfoEditComponent'), meta: {title: 'Edit English Info', permissions: [['show', 'site_data']]}},
+            { path: 'site_info/site_global_ka_edit', redirect: to => ({ name: 'siteGlobalDataEdit', params: to.params }) },
+            { path: 'site_info/site_global_ru_edit', redirect: to => ({ name: 'siteGlobalDataEdit', params: to.params }) },
+            { path: 'site_info/site_global_us_edit', redirect: to => ({ name: 'siteGlobalDataEdit', params: to.params }) },
 
             { path: 'site_info/add_general_info', name: 'GlobalInfoAdd', component: load('siteInfo/GeneralInfo/GlobalInfoAddFormComponent'), meta: {title: 'Add General Info', permissions: [['show', 'site_data']]}},
             { path: 'site_info/edit_general_info/:id', name: 'GlobalInfoEdit', component: load('siteInfo/GeneralInfo/GlobalInfoEditFormComponent'), meta: {title: 'Edit General Info', permissions: [['show', 'site_data']]}},
@@ -110,11 +116,12 @@ const routes = [
             { path: 'region/edit/:id', name: 'region_edit', component: load('regions/RegionEditPageComponent'), meta: {title: 'Edit Region', permissions: [['show', 'region']]}},
             { path: 'region/add/', name: 'region_add', component: load('regions/RegionAddPageComponent'), meta: {title: 'Add Region', permissions: [['show', 'region']]}},
 
-            { path: 'ice_route/add', name: 'iceRouteAdd', component: load('ice/routes/add_route'), meta: {title: 'Add Ice Route', permissions: [['show', 'route']]}},
-            { path: 'ice_route/edit/:id', name: 'iceRouteEdit', component: load('ice/routes/edit_route'), meta: {title: 'Edit Ice Route', permissions: [['show', 'route']]}},
+            // ice routes / sectors are managed as Ice & mix articles now (component files are gone)
+            { path: 'ice_route/add', redirect: to => ({ name: 'articlelist', params: { ...to.params, article_category: 'ice' } }) },
+            { path: 'ice_route/edit/:id', redirect: to => ({ name: 'articlelist', params: { locale: to.params.locale, article_category: 'ice' } }) },
 
-            { path: 'ice_sector/add', name: 'iceSectorAdd', component: load('ice/sectors/add_sector'), meta: {title: 'Add Ice Sector', permissions: [['show', 'route']]}},
-            { path: 'ice_sector/edit/:id', name: 'iceSectorEdit', component: load('ice/sectors/edit_sector'), meta: {title: 'Edit Ice Sector', permissions: [['show', 'route']]}},
+            { path: 'ice_sector/add', redirect: to => ({ name: 'articlelist', params: { ...to.params, article_category: 'ice' } }) },
+            { path: 'ice_sector/edit/:id', redirect: to => ({ name: 'articlelist', params: { locale: to.params.locale, article_category: 'ice' } }) },
 
             { path: 'routes_and_sectors', name: 'routeAndSectorList', component: load('routes_and_sectors/routeAndSectorListComponent'), meta: {title: 'Routes & Sectors', permissions: [['show', 'route']]}},
 
@@ -136,7 +143,8 @@ const routes = [
             { path: 'local_bisnes/add', name: 'localBisnesAdd', component: load('local_bisnes/localBisnesAddComponent'), meta: {title: 'Add Local Business', permissions: [['show', 'local_bisnes']]}},
             { path: 'local_bisnes/edit/:id', name: 'localBisnesEdit', component: load('local_bisnes/localBisnesEditComponent'), meta: {title: 'Edit Local Business', permissions: [['show', 'local_bisnes']]}},
 
-            { path: 'warehouses', name: 'warehousesList', component: load('warehouses/WarehousesListComponent'), meta: {title: 'Warehouses', permissions: [['show', 'warehouse']]}},
+            // warehouses + "Stock alerts" section (?section=stock, product › show) — docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md#low-stock
+            { path: 'warehouses', name: 'warehousesList', component: load('warehouses/WarehousesListComponent'), meta: {title: 'Warehouses', permissions: [['show', 'warehouse'], ['show', 'product']]}},
             { path: 'warehouse/options/:id', name: 'warehouseOptions', component: load('warehouses/warehouseOptionsComponent'), meta: {title: 'Warehouse Options', permissions: [['show', 'warehouse']]}},
 
             { path: 'live_cameras', name: 'liveCamerasList', component: load('live_camera/LiveCamerasListComponent'), meta: {title: 'Live Cameras', permissions: [['show', 'live_camera']]}},
@@ -155,21 +163,25 @@ const routes = [
             { path: 'product/edit/:id', name: 'productEdit', component: load('products_and_categories/products/productEditComponent'), meta: {title: 'Edit Product', permissions: [['show', 'product']]}},
             { path: 'product/add', name: 'productAdd', component: load('products_and_categories/products/productAddComponent'), meta: {title: 'Add Product', permissions: [['show', 'product']]}},
 
-            // stock alerts + pick list + staff "Today" (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md, today_page.md)
-            { path: 'stock_alerts', name: 'stockAlerts', component: load('products_and_categories/stock/StockAlertsPage'), meta: {title: 'Stock Alerts', permissions: [['show', 'product']]}},
+            // pick list + staff "Today" (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md, today_page.md)
+            // stock alerts moved into the Warehouses page (old links keep working)
+            { path: 'stock_alerts', redirect: to => ({ name: 'warehousesList', params: to.params, query: { ...to.query, section: 'stock' } }) },
             { path: 'pick_list', name: 'pickList', component: load('orders/PickListPage'), meta: {title: 'Pick List', permissions: [['show', 'order']]}},
             { path: 'today', name: 'todayPage', component: load('today/TodayPage'), meta: {title: 'Today', permissions: [['show', 'order'], ['show', 'gear_rental'], ['show', 'tour_reservation'], ['show', 'tour_guide'], ['show', 'product']]}},
-            { path: 'product_brands', name: 'product_brands', component: load('products_and_categories/brands/product_brands'), meta: {title: 'Product Brands', permissions: [['show', 'product']]}},
+            // brands are a tab of Products & categories (the brands page file is gone)
+            { path: 'product_brands', redirect: to => ({ name: 'productsList', params: to.params }) },
             { path: 'product_option_control/:id', name: 'productOptionsControl', component: load('products_and_categories/product_options/productOptionControlPageComponent'), meta: {title: 'Product Options', permissions: [['show', 'product_option']]}},
 
             { path: 'productCategory/edit/:id', name: 'productCategoryEdit', component: load('products_and_categories/categories/productCategoryEditComponent'), meta: {title: 'Edit Product Category', permissions: [['show', 'product_category']]}},
             { path: 'productCategory/add/', name: 'productCategoryAdd', component: load('products_and_categories/categories/productCategoryAddComponent'), meta: {title: 'Add Product Category', permissions: [['show', 'product_category']]}},
 
             { path: 'guide_page', name: 'guidePage', component: load('tour/guide/GuidePageComponent'), meta: {title: 'Guide Page', permissions: [['show', 'tour_guide']]}},
-            { path: 'user_tours_reservations_list', name: 'userToursReservations', component: load('tour/list/for_user/UserToursReservationsPage'), meta: {title: 'My Tour Reservations'}},
+            // merged into the Guide page (tab 2 = full history); old guide mail links land here
+            { path: 'user_tours_reservations_list', redirect: to => ({ name: 'guidePage', params: to.params, query: { ...to.query, tab: 2 } }) },
             // trip tools: trip sheet, days off, fee statement, guest requests, reviews (docs/FUNCTIONS_DOCS/shop/tour_trip_tools.md)
             { path: 'tour_trip_tools', name: 'tourTripTools', component: load('tour/trip/TourTripToolsPage'), meta: {title: 'Trip Tools', permissions: [['show', 'tour_guide'], ['show', 'tour_reservation']]}},
-            { path: 'user_tours_list', name: 'userToursList', component: load('tour/list/for_user/UserToursListPage'), meta: {title: 'My Tours'}},
+            // orphan "My tours" page (no permission, linked nowhere) → the Guide page lists my tours
+            { path: 'user_tours_list', redirect: to => ({ name: 'guidePage', params: to.params }) },
 
             { path: 'all_tours_list', name: 'allToursList', component: load('tour/list/for_admin/AllToursListPage'), meta: {title: 'All Tours', permissions: [['show', 'tour'], ['show', 'tour_category']]}},
             // gear rental (admin): rentals, gear, rental warehouses — docs/FUNCTIONS_DOCS/shop/gear_rental.md
@@ -179,7 +191,8 @@ const routes = [
             { path: 'tour/edit/:id', name: 'tourEdit', component: load('tour/forms/EditTourPage'), meta: {title: 'Edit Tour', permissions: [['show', 'tour']]}},
             { path: 'tour/add', name: 'tourAdd', component: load('tour/forms/AddTourPage'), meta: {title: 'Add Tour', permissions: [['show', 'tour']]}},
 
-            { path: 'stor_slides_list', name: 'storSlidesList', component: load('gallery/StoreSlidesPage'), meta: {title: 'Store Slides', permissions: [['show', 'head_slider']]}},
+            // the store slider is a tab of Head slider images (StoreSlidesPage no longer exists)
+            { path: 'stor_slides_list', redirect: to => ({ name: 'head_sliders_images', params: to.params }) },
 
             // old pages, now tabs of the Users page (docs/FUNCTIONS_DOCS/user/users_dashboard.md)
             { path: 'non_registered_commenter_list', redirect: to => ({ name: 'usersList', params: to.params, query: { view: 'commenters' } }) },
@@ -217,11 +230,13 @@ const routes = [
             { path: 'summits', name: 'summitList', component: load('summits/SummitListPage'), meta: {title: 'Summits', permissions: [['show', 'summit']]}},
             { path: 'summits/add', name: 'summitAdd', component: load('summits/SummitAddPage'), meta: {title: 'Add Summit', permissions: [['show', 'summit']]}},
             { path: 'summits/edit/:id', name: 'summitEdit', component: load('summits/SummitEditPage'), meta: {title: 'Edit Summit', permissions: [['show', 'summit']]}},
-            { path: 'my_ascents', name: 'myAscents', component: load('myAscents/MyAscentsListPage'), meta: {title: 'My Ascents'}},
-            { path: 'my_mtp_ascents', name: 'myMtpAscents', component: load('myAscents/MyMtpAscentsListPage'), meta: {title: 'My Multi-pitch Ascents'}},
-            { path: 'mtp_ascents', name: 'mtpAscents', component: load('routes_and_sectors/MtpAscentsAdminPage'), meta: {title: 'Multi-pitch Ascents', permissions: [['show', 'mtp']]}},
-            { path: 'my_route_ascents', name: 'myRouteAscents', component: load('myAscents/MyRouteAscentsListPage'), meta: {title: 'My Route Ascents'}},
-            { path: 'route_ascents', name: 'routeAscents', component: load('routes_and_sectors/RouteAscentsAdminPage'), meta: {title: 'Route Ascents', permissions: [['show', 'route']]}},
+            // My ascents: routes (tab 1) / multi-pitch (2) / summits (3); Ascents (admin): routes (1) / multi-pitch (2)
+            { path: 'my_route_ascents', name: 'myRouteAscents', component: load('myAscents/MyAscentsPage'), meta: {title: 'My Ascents'}},
+            { path: 'my_mtp_ascents', name: 'myMtpAscents', redirect: to => ({ name: 'myRouteAscents', params: to.params, query: { ...to.query, tab: 2 } }) },
+            // Strava's callback comes back here with ?strava=
+            { path: 'my_ascents', name: 'myAscents', redirect: to => ({ name: 'myRouteAscents', params: to.params, query: { ...to.query, tab: 3 } }) },
+            { path: 'route_ascents', name: 'routeAscents', component: load('routes_and_sectors/AscentsAdminPage'), meta: {title: 'Ascents', permissions: [['show', 'route'], ['show', 'mtp']]}},
+            { path: 'mtp_ascents', name: 'mtpAscents', redirect: to => ({ name: 'routeAscents', params: to.params, query: { ...to.query, tab: 2 } }) },
             { path: 'my_donations', name: 'myDonations', component: load('donations/MyDonationsPageComponent'), meta: {title: 'My Donations'}},
             { path: 'my_trainings', name: 'myTrainings', component: load('MyTrainingsPageComponent'), meta: {title: 'My Trainings'}},
             { path: 'my_organization', name: 'myOrganization', component: load('MyOrganizationPageComponent'), meta: {title: 'My Organization'}},
@@ -250,7 +265,7 @@ const routes = [
             { path: "500",    name: "server-error", component: NotFound, meta: { title: 'Server Error' } },
         ],
     },
-    { path: '/:pathMatch(.*)*', component: NotFound, beforeEnter: () => { window.location.replace('/404'); return false; } },
+    { path: '/:pathMatch(.*)*', component: NotFound, beforeEnter: () => { window.location.replace((/^\/ka(\/|$)/.test(window.location.pathname) ? '/ka' : '') + '/404'); return false; } },
 ];
 
 const router = createRouter({

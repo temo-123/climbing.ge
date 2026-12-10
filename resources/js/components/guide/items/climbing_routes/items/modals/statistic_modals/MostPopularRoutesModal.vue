@@ -229,7 +229,7 @@
                     // Last resort: try to find by article_id if available
                     // console.warn('Missing required navigation data:', route);
                     if (route.article_id) {
-                        alert('Unable to navigate to this route - missing URL title');
+                        alert(this.$t('global.ui.route_link_missing'));
                     } else {
                         // Fallback to route details if sector/article info not available
                         this.$router.push(`route/${route.route_id}`);

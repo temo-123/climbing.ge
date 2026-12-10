@@ -719,7 +719,7 @@ import { stock_message } from '../../../../services/shop/cartStock.js'
 
             add_to_cart(){
                 if(this.product_modification_for_cart == "All"){
-                    alert('Please select option!')
+                    alert(this.$t('global.ui.select_option'))
                 }
                 else{
                     const qty = Math.min(this.products_quantity, this.select_product_max_quantyty)

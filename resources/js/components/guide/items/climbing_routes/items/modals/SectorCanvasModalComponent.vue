@@ -54,11 +54,11 @@
       <!-- ── Selection hint ── -->
       <div class="select-hint mb-2">
         <template v-if="selected_route_id && selectedRoute">
-          <span class="green-tag">&#9679; #{{ selectedRoute.num }} {{ selectedRoute.name }} highlighted in green</span>
-          <span class="text-muted small ms-2">— click the row again to deselect</span>
+          <span class="green-tag">&#9679; {{ $t('guide.sector_view.route_highlighted', { num: selectedRoute.num, name: selectedRoute.name }) }}</span>
+          <span class="text-muted small ms-2">{{ $t('guide.sector_view.route_deselect') }}</span>
         </template>
         <template v-else>
-          <span class="text-muted small">Click a row to highlight the route on the image</span>
+          <span class="text-muted small">{{ $t('guide.sector_view.route_click_hint') }}</span>
         </template>
       </div>
 
@@ -73,7 +73,7 @@
               <th>{{ $t('guide.route.bolts') }}</th>
               <th>{{ $t('guide.route.grade fr') }}</th>
               <th>{{ $t('guide.route.grade yds') }}</th>
-              <th class="col-info">Info</th>
+              <th class="col-info">{{ $t('guide.sector_view.info') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -89,8 +89,8 @@
               <td>{{ route.name }}</td>
               <td>{{ route.height }}</td>
               <td>
-                <template v-if="route.category === 'tred'">Trad</template>
-                <template v-else-if="route.category === 'top'">Top Rope</template>
+                <template v-if="route.category === 'tred'">{{ $t('guide.sector_view.trad') }}</template>
+                <template v-else-if="route.category === 'top'">{{ $t('guide.sector_view.top_rope') }}</template>
                 <template v-else>{{ route.bolts || '?' }}</template>
               </td>
               <td>{{ route.grade }}<template v-if="route.or_grade"> / {{ route.or_grade }}</template></td>
@@ -108,7 +108,7 @@
 
       <!-- ── Boulder routes table ── -->
       <div v-if="sectorData.boulder_route && sectorData.boulder_route.length > 0" class="table-responsive mb-2">
-        <div class="section-label">Boulder</div>
+        <div class="section-label">{{ $t('guide.sector_view.boulder') }}</div>
         <table class="table table-hover sector-table">
           <thead>
             <tr>
@@ -117,7 +117,7 @@
               <th>{{ $t('common.height') }}</th>
               <th>{{ $t('guide.route.grade fr') }}</th>
               <th>{{ $t('guide.route.grade yds') }}</th>
-              <th class="col-info">Info</th>
+              <th class="col-info">{{ $t('guide.sector_view.info') }}</th>
             </tr>
           </thead>
           <tbody>
@@ -147,7 +147,7 @@
 
       <!-- ── Multi-pitch section ── -->
       <div v-if="sectorData.mtps && sectorData.mtps.length > 0" class="mb-2">
-        <div class="section-label">Multi-pitch</div>
+        <div class="section-label">{{ $t('guide.sector_view.multipitch') }}</div>
         <table class="table table-hover sector-table">
           <tbody>
             <tr

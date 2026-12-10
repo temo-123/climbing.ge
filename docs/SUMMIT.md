@@ -495,7 +495,7 @@ get_user_ascents/get_all_my_ascents (if linked), and the admin Ascents tab
 
 A climber can add the GPS track of one of **their own** ascents, as stronger proof than the on-summit form's phone location (`is_gps_validated`, which stays as it is). The track is **verified** when it passes within `SummitTrackService::VERIFY_RADIUS_M` (150 m) of the summit's `latitude` / `longitude`.
 
-**Where:** user panel → **My Ascents** (`user/pages/myAscents/MyAscentsListPage.vue`): a "GPS track" yes/no column and a track button per row → `user/items/modal/TrackVerifyModal.vue`:
+**Where:** user panel → **My ascents → Summits tab** (`user/pages/myAscents/MyAscentsPage.vue`, tab 3; `/my_ascents` redirects there): a "GPS track" yes/no column and a track button per row → `user/items/modal/TrackVerifyModal.vue`:
 - the current track: verified / not (closest point to the summit), distance, climb, highest point, time, date; GPX tracks on an OpenTopoMap map with the summit marker and the 150 m circle; Remove;
 - **Upload a GPX file** (any watch / app export, ≤ 20 MB);
 - **Import from Strava**: "Connect with Strava" once (OAuth), then pick one of the activities within 3 days of the ascent date.
@@ -505,7 +505,7 @@ Public: the summit page's ascent table and ascent modal show a **GPS track** bad
 **Backend**
 - `App\Services\SummitTrackService`: GPX parsing with `XMLReader` (streaming, `LIBXML_NONET`, entities not substituted — XXE-safe; `trkpt` / `rtept` with `ele` / `time`; max 200,000 points), Strava streams → the same point format, `analyse()` (haversine distance, elevation gain from altitude smoothed over ±3 points with a 4 m threshold, highest point, duration, closest distance to the summit, `verified`), `simplify()` (Ramer–Douglas–Peucker in metres, ≤ 1,500 points stored).
 - `App\Services\StravaService`: OAuth (`read,activity:read_all`; `state` = encrypted user id + time, valid 30 min), token refresh, `activities()` (±3 days), `activity_streams()` (`latlng, altitude, time`), `disconnect()` (deauthorizes on Strava too). Plain `Http` calls, no extra packages. Config `services.strava` ← `STRAVA_CLIENT_ID`, `STRAVA_CLIENT_SECRET`, optional `STRAVA_REDIRECT_URI` (default `<APP_SSH><USER_PAGE_URL>/api/strava/callback`); in the Strava app settings the **Authorization Callback Domain** is the user-panel host. A new Strava app starts with a small athlete limit — apply for more capacity before announcing the feature. Strava app setup: [OAUTH_SETUP.md → Strava](OAUTH_SETUP.md#strava).
-- Controllers: `Api\User\SummitTrackController` (own ascents only: `$request->user()->ascents()`), `Api\User\StravaController`, `Api\StravaCallbackController` (public; redirects to `/my_ascents?strava=connected|denied|scope|error`).
+- Controllers: `Api\User\SummitTrackController` (own ascents only: `$request->user()->ascents()`), `Api\User\StravaController`, `Api\StravaCallbackController` (public; redirects to `/my_route_ascents?tab=3&strava=connected|denied|scope|error`).
 - Ascent lists add `track` (`SummitAscentTrack::summary()` — source, verified, distance, climb, highest point, duration; never `points`): `GET summit/ascents/{url}`, `GET summit/my_ascents`, `GET get_user_ascents/get_all_my_ascents` (+ `track_verified`).
 
 | Method | Path | Auth | |

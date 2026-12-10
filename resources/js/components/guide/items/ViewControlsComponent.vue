@@ -1,7 +1,7 @@
 <template>
     <div class="view_controls_bar cg-toolbar">
         <!-- View mode -->
-        <div class="cg-segmented" role="group" aria-label="View Mode">
+        <div class="cg-segmented" role="group" :aria-label="$t('global.ui.view_mode')">
             <button type="button" :class="{ active: viewMode === 'grid' }" @click="$emit('update:viewMode', 'grid')">
                 <i class="fa fa-th-large" aria-hidden="true"></i> {{ $t('guide.view.grid') || 'Grid' }}
             </button>
@@ -11,7 +11,7 @@
         </div>
 
         <!-- Grouping (only shown when filter is 'All') -->
-        <div v-if="showGroupMode" class="cg-segmented ms-auto" role="group" aria-label="Group Mode">
+        <div v-if="showGroupMode" class="cg-segmented ms-auto" role="group" :aria-label="$t('global.ui.group_mode')">
             <button type="button" :class="{ active: groupMode === 'grouped' }" @click="$emit('update:groupMode', 'grouped')">
                 <i class="fa fa-folder-o" aria-hidden="true"></i> {{ $t('guide.group.by_region') || 'By Region' }}
             </button>

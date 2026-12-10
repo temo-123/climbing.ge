@@ -129,7 +129,13 @@ class TourReservationService
      * Mark as verified and send the "reservation complete" mails.
      * Returns false when it already was verified (nothing is sent twice).
      */
-    public static function verify(Tour_reservation $reservation, string $method = 'email'): bool
+    /**
+     * @param array $mails  which "confirmed" mails go out: client (the guest) / staff (guide + site address).
+     *                      Manual reservations choose (TourManualReservationService).
+     * @param bool  $link_account  link an existing account with the reservation's email. Off for
+     *                      manual reservations: the email was typed by staff, not confirmed by the guest.
+     */
+    public static function verify(Tour_reservation $reservation, string $method = 'email', array $mails = ['client' => true, 'staff' => true], bool $link_account = true): bool
     {
         if (self::is_verified($reservation)) {
             return false;
@@ -148,14 +154,14 @@ class TourReservationService
         $reservation->forceFill(['verificate' => 1, 'verified_at' => $now, 'verify_method' => $method, 'updated_at' => $now])->syncOriginal();
 
         // a guest who already has an account with this email sees it in the panel
-        if (!Tour_reservations_user::where('reservation_id', $reservation->id)->exists() && $reservation->email) {
+        if ($link_account && !Tour_reservations_user::where('reservation_id', $reservation->id)->exists() && $reservation->email) {
             $account = User::where('email', $reservation->email)->first();
             if ($account) {
                 self::link_user($reservation, $account->id);
             }
         }
 
-        self::send_completed_mails($reservation);
+        self::send_completed_mails($reservation, !empty($mails['client']), !empty($mails['staff']));
 
         return true;
     }
@@ -201,6 +207,7 @@ class TourReservationService
             return $c ? $c + ['is_main' => (bool) $rel->is_main] : null;
         })->filter()->values();
         $data['guide_history'] = TourGuideService::history($reservation);
+        $data['created_by_name'] = $reservation->created_by ? TourGuideService::user_name($reservation->created_by) : null;
         $data['tour_gear'] = TourGearService::tour_gear($tour);
         $data['same_email_count'] = $reservation->email
             ? Tour_reservation::where('email', $reservation->email)->where('id', '!=', $reservation->id)->count()
@@ -243,7 +250,7 @@ class TourReservationService
     public static function dashboard_stats(?int $guide_id = null): array
     {
         // cancelled / no-show / expired reservations are left out (TourTripService::state_stats counts them)
-        $rows = Tour_reservation::whereNull('status')->when($guide_id !== null, fn ($q) => $q->where('guide_id', $guide_id))->get(['id', 'tour_id', 'guide_id', 'name', 'check_in', 'days', 'persons', 'tour_language', 'price_total', 'price_currency', 'verificate', 'created_at', 'completed_at', 'commission_percent', 'commission_amount', 'commission_paid_at']);
+        $rows = Tour_reservation::whereNull('status')->when($guide_id !== null, fn ($q) => $q->where('guide_id', $guide_id))->get(['id', 'tour_id', 'guide_id', 'name', 'check_in', 'days', 'persons', 'tour_language', 'price_total', 'gear_price_total', 'price_currency', 'verificate', 'created_at', 'completed_at', 'commission_percent', 'commission_amount', 'commission_paid_at']);
         $fees = ['unpaid_count' => 0, 'unpaid' => [], 'paid' => [], 'to_complete' => 0];
         $guide_names = User::whereIn('id', $rows->pluck('guide_id')->filter()->unique())->get(['id', 'name', 'surname'])
             ->mapWithKeys(fn ($u) => [$u->id => trim($u->name . ' ' . $u->surname)]);
@@ -264,6 +271,10 @@ class TourReservationService
 
         $totals = ['all' => 0, 'waiting' => 0, 'confirmed' => 0, 'upcoming' => 0, 'upcoming_confirmed' => 0, 'past' => 0, 'persons_upcoming' => 0, 'this_month' => 0, 'new_7_days' => 0];
         $money = []; // currency => ['upcoming' => x, 'this_year' => y]
+        // confirmed reservations with no price (the tour has no price for that duration /
+        // group size, "on request"): they can't be summed — the money card says how many
+        // there are, so the price gets set (Edit details → Agreed price)
+        $unpriced = ['upcoming' => 0, 'this_year' => 0, 'ids' => []];
         $by_tour = [];
         $months = [];
         for ($i = -6; $i <= 6; $i++) {
@@ -305,11 +316,18 @@ class TourReservationService
                 $key = $d->format('Y-m');
                 if (isset($months[$key])) $months[$key][$confirmed ? 'confirmed' : 'waiting']++;
 
+                if ($confirmed && $r->price_total === null) {
+                    if ($end->gte($today)) $unpriced['upcoming']++;
+                    if ($d->year === $today->year) $unpriced['this_year']++;
+                    if ($end->gte($today) || $d->year === $today->year) $unpriced['ids'][] = $r->id;
+                }
                 if ($confirmed && $r->price_total !== null) {
                     $cur = $r->price_currency ?: TourPriceService::DEFAULT_CURRENCY;
                     $money[$cur] = $money[$cur] ?? ['upcoming' => 0, 'this_year' => 0];
-                    if ($end->gte($today)) $money[$cur]['upcoming'] += (float) $r->price_total;
-                    if ($d->year === $today->year) $money[$cur]['this_year'] += (float) $r->price_total;
+                    // tour price + gear rent
+                    $amount = self::amount($r->price_total, $r->gear_price_total);
+                    if ($end->gte($today)) $money[$cur]['upcoming'] += $amount;
+                    if ($d->year === $today->year) $money[$cur]['this_year'] += $amount;
                 }
 
                 // calendar: last 3 months … everything ahead
@@ -343,6 +361,7 @@ class TourReservationService
             'totals' => $totals,
             'confirm_rate' => $totals['all'] ? round($totals['confirmed'] / $totals['all'] * 100) : 0,
             'money' => $money,
+            'unpriced' => $unpriced,
             'months' => array_values($months),
             'top_tours' => array_slice($by_tour, 0, 5),
             'by_guide' => $by_guide,
@@ -373,6 +392,7 @@ class TourReservationService
             'climbing_experience' => $reservation->climbing_experience,
             'gear_choice' => $reservation->gear_choice,
             'gear_rent' => $reservation->gear_rent,
+            'gear_price_total' => $reservation->gear_price_total,
             'transfer' => $reservation->transfer,
             'price_total' => $reservation->price_total,
             'price_currency' => $reservation->price_currency,
@@ -400,7 +420,7 @@ class TourReservationService
     // for guides: their own page (works without admin permissions)
     public static function guide_url(): string
     {
-        return rtrim(config('app.app_ssh') . config('app.user_page_url'), '/') . '/user_tours_reservations_list';
+        return rtrim(config('app.app_ssh') . config('app.user_page_url'), '/') . '/guide_page?tab=2';   // Guide page → all my reservations
     }
 
     /** Mail data for the templates: the row + the tour name. */
@@ -419,6 +439,7 @@ class TourReservationService
         $data['tour'] = $tour ? (optional($tour->us_tour)->title ?: $tour->url_title) : null;
         $data['verified'] = self::is_verified($reservation);
         $data['price'] = self::price_lines($reservation);
+        $data['gear_price'] = self::gear_price_line($reservation);
 
         // full tour info (the "reservation confirmed" mails)
         $data['tour_info'] = $tour ? [
@@ -483,14 +504,55 @@ class TourReservationService
         $days_text = $days . ' ' . ($days === 1 ? 'day' : 'days');
         $persons_text = $persons . ' ' . ($persons === 1 ? 'person' : 'persons');
 
-        $breakdown = ($q['price_type'] ?? '') === 'per_group'
-            ? 'group price for ' . $persons_text . ', ' . $days_text
-            : TourPriceService::format($q['unit_price'] ?? 0, $cur) . ' × ' . $persons_text . ', ' . $days_text;
+        $manual = !empty($q['manual']) || $reservation->price_manual;
+        $per_person = $q['per_person'] ?? ($persons ? round((float) $reservation->price_total / $persons, 2) : null);
+        $breakdown = $manual
+            // added by hand with an agreed price (tour_manual_reservations.md)
+            ? 'agreed price for ' . $persons_text . ', ' . $days_text
+            : (($q['price_type'] ?? '') === 'per_group'
+                ? 'group price for ' . $persons_text . ', ' . $days_text
+                : TourPriceService::format($q['unit_price'] ?? 0, $cur) . ' × ' . $persons_text . ', ' . $days_text);
 
+        $gear = self::gear_price_line($reservation);
         return [
             'total' => TourPriceService::format($reservation->price_total, $cur),
             'breakdown' => $breakdown,
-            'per_person' => TourPriceService::format($q['per_person'] ?? null, $cur),
+            'per_person' => TourPriceService::format($per_person, $cur),
+            // gear rent on top of the tour price (tour_gear.md#gear-prices)
+            'gear' => $gear,
+            'with_gear' => $gear ? TourPriceService::format((float) $reservation->price_total + (float) $reservation->gear_price_total, $cur) : null,
+        ];
+    }
+
+    /**
+     * What the reservation is worth: tour price + gear rent (tour_gear.md#gear-prices).
+     * Base of the climbing.ge fee, the revenue stats and the fee statement.
+     * null = tour price on request (the final price isn't known yet).
+     * Takes raw values so DB::table rows can use it too.
+     */
+    public static function amount($price_total, $gear_price_total): ?float
+    {
+        if ($price_total === null) return null;
+        return round((float) $price_total + (float) $gear_price_total, 2);
+    }
+
+    /**
+     * Rent of the gear the guest needs, for the mails:
+     * ['total' => '60 €', 'breakdown' => 'Ice axe 10 €, Boots 10 € × 3 persons × 1 day'] or null.
+     */
+    public static function gear_price_line(Tour_reservation $reservation): ?array
+    {
+        if ($reservation->gear_price_total === null || (float) $reservation->gear_price_total <= 0) return null;
+        $cur = $reservation->price_currency;
+        $items = collect($reservation->gear_rent ?: [])
+            ->filter(fn ($g) => !empty($g['rentable']) && isset($g['price']) && (float) $g['price'] > 0)
+            ->map(fn ($g) => ($g['us_name'] ?? '') . ' ' . TourPriceService::format($g['price'], $cur) . '/day')
+            ->implode(', ');
+        $persons = max((int) $reservation->persons, 1);
+        $days = max((int) $reservation->days, 1);
+        return [
+            'total' => TourPriceService::format($reservation->gear_price_total, $cur),
+            'breakdown' => $items . ' × ' . $persons . ' ' . ($persons === 1 ? 'person' : 'persons') . ' × ' . $days . ' ' . ($days === 1 ? 'day' : 'days'),
         ];
     }
 
@@ -502,7 +564,7 @@ class TourReservationService
 
     // ── mails ── a failing mail never breaks the reservation itself
 
-    private static function send_verify_mail(Tour_reservation $reservation): void
+    public static function send_verify_mail(Tour_reservation $reservation): void
     {
         if (!$reservation->email) return;
         $sent = self::safe_send(function () use ($reservation) {
@@ -540,15 +602,17 @@ class TourReservationService
      *                to the site address (info@climbing.ge) and to the GUIDE IN CHARGE
      *                (tour_reservations.guide_id; every guide of the tour only when nobody is in charge)
      */
-    private static function send_completed_mails(Tour_reservation $reservation): void
+    private static function send_completed_mails(Tour_reservation $reservation, bool $client = true, bool $staff = true): void
     {
         $data = self::mail_data($reservation);
 
-        if ($reservation->email) {
+        if ($client && $reservation->email) {
             self::safe_send(function () use ($reservation, $data) {
                 Notification::route('mail', $reservation->email)->notify(new ReservationSacsesfulNotification($data));
             }, 'client', $reservation);
         }
+
+        if (!$staff) return;
 
         // email => link: info@ opens the admin dashboard, guides their own reservations page
         $site = Site::first();

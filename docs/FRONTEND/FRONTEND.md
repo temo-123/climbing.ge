@@ -398,7 +398,7 @@ On load `start()`:
 0. (module top level of `boot/core.js`) Installs the page-wide helpers before Vue: `install_motion()`, `installChalkBurst()`, `installImageFallback()`, `install_watermark()`; `bootstrap.js` sets up axios (+ interceptors) and schedules Echo/pusher for idle time; creates the Vue app (root renders `[the subdomain's main component, GlobalImageViewer, notices]` with a render function: runtime-only Vue build, never use `template:` strings or in-DOM templates), Pinia, i18n, CASL, `@unhead/vue`, global components, mixins
 1. Registers the entry's own global components (`index-component`, `site-img`, `left-menu`, …)
 2. Sets `axios.defaults.baseURL` to this host's `/api`
-3. Creates the router from the entry's routes + the locale guard; `userPanel: true` adds the auth / permission guard and per-page meta
+3. Creates the router from the entry's routes + the locale guard, and wraps it so Georgian pages keep `/ka` on every link (`services/localeLinks.js`, [locale_links.md](../FUNCTIONS_DOCS/global/locale_links.md)); `userPanel: true` adds the auth / permission guard and per-page meta
 4. Mounts to `#app` once the first page's language is loaded
 
 ---
@@ -652,6 +652,10 @@ Route meta fields:
 ```javascript
 { path: '/summit/:url_title', meta: { title: 'Summit Detail' } }
 ```
+
+### User panel: merged pages and redirects
+
+Several user-panel pages were merged into one page with tabs. Their old URLs redirect with `?tab=N` (opened by `services/tabFromQuery.js` → `preselect_tab()`). Before adding a new admin page, check [ADMIN_PAGES_AUDIT.md](ADMIN_PAGES_AUDIT.md): a new table often belongs as a tab of an existing page. Every `load('…')` must point to an existing file (check command in the audit).
 
 ---
 

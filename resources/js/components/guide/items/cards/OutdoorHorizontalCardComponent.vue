@@ -5,7 +5,7 @@
                 <div class="horizontal-card-image-wrapper">
                     <favoriteHeart :article_id="article.area.global_data.id" :category="article.area.global_data.category" />
                     <div class="product-image" v-if="article.area.global_data.new_flag">
-                        <div class="discount-percent-badge discount-badge-fourty">NEW</div>
+                        <div class="discount-percent-badge discount-badge-fourty">{{ $t('global.ui.new_badge') }}</div>
                     </div>
                     <site-img 
                         v-if="article.area.global_data.image" 

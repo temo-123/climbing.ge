@@ -32,11 +32,12 @@ An option counts when **all** of these hold:
 
 "Wanted" options have buyers waiting for a back-in-stock mail (`stock_notifications.notified_at` NULL), whatever their stock.
 
-- **Stock alerts page** `/stock_alerts` (`product › show`; menu Shop Dashboard → Stock alerts). Filters: All / Low stock / Buyers waiting. Rows show the product + variant, barcode, stock, minimum, waiting buyers, a suggested quantity to order and a link to the product's stock page.
+- **Stock alerts** = a section of the **Warehouses** page: `/warehouses?section=stock` (`product › show`; menu Shop → Warehouses → tab "Stock alerts"). Code `user/pages/warehouses/stock/StockAlertsComponent.vue` inside `WarehousesListComponent.vue`. The old `/stock_alerts` URL redirects there (`?filter=` kept). The Warehouses route and menu entry open with `warehouse › show` **or** `product › show`; each tab only shows with its own permission. Filters (`?filter=low|wanted`): All / Low stock / Buyers waiting. Rows show the product + variant, barcode, stock, minimum, waiting buyers, a suggested quantity to order and a link to the product's stock page.
   - Out of stock rows are red, low ones yellow.
   - The minimum is edited inline (`product_option › edit`, `POST shop_tools/set_min/{option_id}`, empty = shop default).
   - Suggested quantity = `2 × minimum − stock + waiting` for low rows, `waiting` otherwise.
-- **Overview tile** `low_stock` (urgent, `product › show`). The `back_in_stock_waiting` tile now opens Stock alerts → Buyers waiting.
+- **Badges:** the tab carries the low-stock count (`low_count` in `GET shop_tools/stock_alerts`). The left menu shows the same number as an orange (urgent) badge on **Warehouses**, because the `low_stock` tile links to `warehousesList?section=stock` (`services/adminAttention.js` → `services/menuBadges.js`). Saving a minimum refreshes the list and the menu badges.
+- **Overview tile** `low_stock` (urgent, `product › show`) opens Warehouses → Stock alerts. The `back_in_stock_waiting` tile opens the same tab on Buyers waiting.
 - Combinations have no minimum of their own: their stock is their scarcest component's, so the component options carry the alert.
 
 ## Pick list

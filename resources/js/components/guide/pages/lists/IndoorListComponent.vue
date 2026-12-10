@@ -44,7 +44,7 @@
 
             <!-- Grouping toggle (only while all regions are shown), same as on the outdoor page -->
             <div class="row indoor_group_bar" v-if="filter_region === 'All' && indoor_regions.length > 0">
-                <div class="btn-group float-end" role="group" aria-label="Group Mode">
+                <div class="btn-group float-end" role="group" :aria-label="$t('global.ui.group_mode')">
                     <button type="button" class="btn btn-sm" :class="group_mode === 'grouped' ? 'btn-success' : 'btn-secondary'" @click="set_group_mode('grouped')">
                         <i class="fa fa-folder"></i> {{ $t('guide.group.by_region') }}
                     </button>

@@ -29,6 +29,10 @@
                     <span class="cg-rdb__label"><i class="fa fa-eur" aria-hidden="true"></i> {{ $t('admin.tour_dashboard.revenue') }}</span>
                     <strong>{{ money_line('upcoming') }}</strong>
                     <span class="cg-rdb__sub">{{ $t('admin.tour_dashboard.this_year', { sum: money_line('this_year') }) }}</span>
+                    <!-- confirmed bookings without a price aren't in the sums: open the first one to set it -->
+                    <button v-if="unpriced_count" type="button" class="cg-rdb__unpriced" :title="$t('admin.tour_dashboard.unpriced_hint')" @click="$emit('open', stats.unpriced.ids[0])">
+                        <i class="fa fa-exclamation-triangle" aria-hidden="true"></i> {{ $t('admin.tour_dashboard.unpriced', { n: unpriced_count }) }}
+                    </button>
                 </div>
                 <div v-if="!glance" class="cg-rdb__card" :class="{ 'is-danger': stats.fees && stats.fees.unpaid_count }">
                     <span class="cg-rdb__label"><i class="fa fa-percent" aria-hidden="true"></i> {{ $t('admin.tour_fee.unpaid_card') }}</span>
@@ -171,6 +175,8 @@
             return { loading: true, stats: null, view: new Date(t.getFullYear(), t.getMonth(), 1) };
         },
         computed: {
+            // confirmed bookings with no price (price on request) — not in the money sums
+            unpriced_count() { const u = this.stats && this.stats.unpriced; return u ? (u.ids || []).length : 0; },
             locale() { return this.$i18n.locale === 'ka' ? 'ka-GE' : 'en-GB'; },
             month_title() { return this.view.toLocaleDateString(this.locale, { month: 'long', year: 'numeric' }); },
             weekday_heads() { return [1, 2, 3, 4, 5, 6, 0].map(d => new Date(2024, 0, 7 + d).toLocaleDateString(this.locale, { weekday: 'short' })); },
@@ -258,6 +264,8 @@
 </script>
 
 <style scoped>
+.cg-rdb__unpriced { display: inline-flex; align-items: center; gap: .3rem; margin-top: .35rem; padding: 0; border: 0; background: none; color: var(--bs-warning-text-emphasis, #997404); font-size: .78rem; font-weight: 700; text-align: left; cursor: pointer; }
+.cg-rdb__unpriced:hover { text-decoration: underline; }
 .cg-rdb { margin-bottom: 1.5rem; }
 .cg-rdb__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
 .cg-rdb__card {

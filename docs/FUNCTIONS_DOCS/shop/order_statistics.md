@@ -53,7 +53,7 @@ Below the order charts, `items/dashboards/PaidOverviewComponent.vue` shows **eve
 | Source | Counted (paid) | Pending | Amount / date | Permission |
 |---|---|---|---|---|
 | Shop orders | confirmed, not failed / cancelled (the chart's rule — the numbers match) | waiting for confirmation / payment | order total, GEL · `created_at` | `order:show` |
-| Tour bookings | confirmed by the guide (`verificate = 1`) | not confirmed yet | `price_total` in the tour's currency (EUR default), commission beside it · `created_at` | `tour_reservation:show` |
+| Tour bookings | confirmed by the guide (`verificate = 1`) | not confirmed yet | `price_total + gear_price_total` (tour price + gear rent) in the tour's currency (EUR default), commission beside it · `created_at` | `tour_reservation:show` |
 | Donations | `status = paid` | `pending` / `processing` | `amount` · `created_at` | `donation:show` |
 | Training subscriptions | `status = paid` with an amount (free trials, 0-amount grants and refunded / canceled rows are not money) | `pending` | `amount` · `paid_at` (else `created_at`) | `training_payment:show` |
 | Gear rentals | `paid_at` set, not cancelled | active and not paid | `total` (deposit excluded) · `paid_at` | `gear_rental:show` |

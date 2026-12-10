@@ -2,10 +2,10 @@
     <div class="wall-viewer-3d" ref="container">
         <canvas ref="canvas"></canvas>
         <div v-if="loading" class="viewer-loading">
-            <i class="fa fa-spinner fa-spin"></i> Loading 3D preview...
+            <i class="fa fa-spinner fa-spin"></i> {{ $t('shop.wall.loading_3d') }}
         </div>
         <div v-if="!loading && (width <= 0 || height <= 0)" class="viewer-empty">
-            Enter wall dimensions to see the 3D preview
+            {{ $t('shop.wall.enter_dimensions_3d') }}
         </div>
     </div>
 </template>

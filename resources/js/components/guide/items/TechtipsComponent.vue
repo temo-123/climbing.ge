@@ -26,7 +26,7 @@
             <card-slider :key="'tips-' + (active_category || 'all')" :items="filtered_techtips" item-key="global_data.id" :desktop="3" :mobile="1" :autoplay="5000" slide-class="tip-item">
                 <template #default="{ item: tip }">
                     <div class="product-image" v-if="tip.global_data.new_flag">
-                        <div class="discount-percent-badge discount_percent_badge_for_techtip discount-badge-fourty">NEW</div>
+                        <div class="discount-percent-badge discount_percent_badge_for_techtip discount-badge-fourty">{{ $t('global.ui.new_badge') }}</div>
                     </div>
                     <div class="thumbnail">
                         <router-link :to="'tech_tip/'+tip.global_data.url_title" class="info">

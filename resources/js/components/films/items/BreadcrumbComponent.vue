@@ -1,5 +1,5 @@
 <template>
-    <nav aria-label="breadcrumb">
+    <nav :aria-label="$t('global.ui.breadcrumb')">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><router-link :to="{name: 'studia'}"><i class="fa fa-home" aria-hidden="true"></i> {{ $t('guide.breadcrumb home') }}</router-link></li>
             <li class="breadcrumb-item"><router-link :to="{name: path_url}">{{ pretty(path) }}</router-link></li>

@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
  * What counts as paid (counted) and what is still open (pending), per source:
  *   shop      orders: confirmed, not failed / cancelled — exactly the order charts' rule;
  *             amount = order total (products − discount + shipping), GEL; date = created_at
- *   tours     reservations confirmed by the guide (verificate = 1); amount = price_total
+ *   tours     reservations confirmed by the guide (verificate = 1); amount = price_total + gear_price_total
  *             in the tour's currency (EUR by default), commission reported beside it;
  *             date = created_at (when it was booked). Pending = not confirmed yet
  *   donations status paid; date = created_at. Pending = pending / processing
@@ -132,11 +132,11 @@ class PaidRevenueService
 
             case 'tours':
                 $q = DB::table('tour_reservations')->whereBetween('created_at', [$from, $to])
-                    ->get(['created_at', 'price_total', 'price_currency', 'verificate', 'commission_amount']);
+                    ->get(['created_at', 'price_total', 'gear_price_total', 'price_currency', 'verificate', 'commission_amount']);
                 foreach ($q as $r) {
                     $rows[] = [
                         'date' => Carbon::parse($r->created_at), 'currency' => $r->price_currency ?: TourPriceService::DEFAULT_CURRENCY,
-                        'amount' => (float) $r->price_total, 'state' => (int) $r->verificate === 1 ? 'counted' : 'pending',
+                        'amount' => (float) TourReservationService::amount($r->price_total, $r->gear_price_total), 'state' => (int) $r->verificate === 1 ? 'counted' : 'pending',
                         'extra' => ['commission' => (float) $r->commission_amount],
                     ];
                 }

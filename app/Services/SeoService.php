@@ -1032,6 +1032,11 @@ class SeoService
      */
     private function unknownRoute(string $service, array $segments, \Closure $defaults, string $locale): ?array
     {
+        // /ka/404 (where the SPA's catch-all sends Georgian visitors) is a Vue route, but
+        // must answer 404 like /404 does (routes/web.php), not a soft-404 200
+        if ($segments === ['404']) {
+            return $this->notFound($defaults(), $locale);
+        }
         if (\App\Services\Seo\SpaRoutes::matches($service, implode('/', $segments))) {
             return null;
         }

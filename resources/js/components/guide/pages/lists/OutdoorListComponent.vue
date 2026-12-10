@@ -103,7 +103,7 @@
                                         <div class="row width_100" v-if="viewMode === 'grid'" v-for="region in (regions_and_spots || [])">
                                             <div class="col-md-12">
                                                 <region-list-header
-                                                    :title="region.region?.['name'] != 'other' ? region.region?.name : 'Other'"
+                                                    :title="region.region?.['name'] != 'other' ? region.region?.name : $t('guide.sector_view.other_region')"
                                                     :description="region.region?.text"
                                                     :region="region.region"
                                                 />
@@ -121,7 +121,7 @@
                                         <!-- List View by Region -->
                                         <div v-if="viewMode === 'list'" v-for="region in (regions_and_spots || [])">
                                             <region-list-header
-                                                :title="region.region?.['name'] != 'other' ? region.region?.name : 'Other'"
+                                                :title="region.region?.['name'] != 'other' ? region.region?.name : $t('guide.sector_view.other_region')"
                                                 :description="region.region?.text"
                                                 :region="region.region"
                                             />

@@ -54,7 +54,7 @@
         </span>
         <div class="mt-2 mt-sm-0">
           <button type="button" class="btn btn-primary btn-sm" @click="openLogin">
-            <i class="fa fa-sign-in-alt"></i> Login
+            <i class="fa fa-sign-in-alt"></i> {{ $t('auth.form.login_btn') }}
           </button>
         </div>
       </div>
@@ -73,7 +73,7 @@
           <i class="fa fa-check-circle fa-lg me-2"></i>
           <div>
             <strong>{{ $t('summit.ascent_page.location_verified') }}</strong>
-            <div v-if="gpsDistance > 0" class="small">{{ formatDistance(gpsDistance) }} from summit</div>
+            <div v-if="gpsDistance > 0" class="small">{{ $t('summit.ascent_page.from_summit', { distance: formatDistance(gpsDistance) }) }}</div>
           </div>
         </div>
 
@@ -84,8 +84,7 @@
             <div>
               <strong>{{ $t('summit.ascent_page.gps_not_verified') }}</strong>
               <div class="small mt-1">
-                You are <strong>{{ formatDistance(gpsDistance) }}</strong> from the summit — must be within 20 m for GPS validation.
-                Your ascent will still be recorded but without GPS verification.
+                {{ $t('summit.ascent_page.too_far', { distance: formatDistance(gpsDistance) }) }}
               </div>
             </div>
           </div>
@@ -101,7 +100,7 @@
 
         <!-- Summit has no coordinates — GPS irrelevant -->
         <div v-else-if="skipGps" class="alert alert-secondary mb-0">
-          <i class="fa fa-map-marker-slash me-1"></i> GPS coordinates not set for this summit.
+          <i class="fa fa-map-marker-slash me-1"></i> {{ $t('summit.ascent_page.no_coords') }}
         </div>
 
       </div>
@@ -148,16 +147,16 @@
           <template v-else>
             <div class="row g-2">
               <div class="form-group col-md-6">
-                <label>First Name <span class="text-danger">*</span></label>
-                <input type="text" v-model="form.name" class="form-control" required placeholder="Your first name" />
+                <label>{{ $t('summit.ascent_page.first_name') }} <span class="text-danger">*</span></label>
+                <input type="text" v-model="form.name" class="form-control" required :placeholder="$t('summit.ascent_page.first_name_ph')" />
               </div>
               <div class="form-group col-md-6">
                 <label>{{ $t('summit.ascent_page.last_name') }} <span class="text-danger">*</span></label>
-                <input type="text" v-model="form.surname" class="form-control" required placeholder="Your last name" />
+                <input type="text" v-model="form.surname" class="form-control" required :placeholder="$t('summit.ascent_page.last_name_ph')" />
               </div>
             </div>
             <div class="form-group">
-              <label>Email <span class="text-muted small">(optional — links to your account if found)</span></label>
+              <label>{{ $t('summit.ascent_page.email_label') }} <span class="text-muted small">{{ $t('summit.ascent_page.email_hint') }}</span></label>
               <input type="email" v-model="form.email" class="form-control" placeholder="your@email.com" />
             </div>
           </template>
@@ -165,41 +164,41 @@
           <div class="form-group">
             <label>{{ $t('summit.ascent_page.route_label') }}</label>
             <select v-model="selectedRoute" class="form-control" @change="onRouteChange">
-              <option :value="null">-- Select route (optional) --</option>
+              <option :value="null">{{ $t('summit.ascent_page.select_route') }}</option>
               <option v-for="route in routes" :key="route.id" :value="route.id">
                 {{ route.name }}<span v-if="route.grade"> ({{ formatMountGradeSlash(route.grade) }})</span>
               </option>
-              <option value="other">Other route...</option>
+              <option value="other">{{ $t('summit.ascent_page.other_route') }}</option>
             </select>
           </div>
 
           <div v-if="showOtherRoute" class="form-group">
-            <label>Route Name <span class="text-danger">*</span></label>
-            <input type="text" v-model="form.other_route" class="form-control" placeholder="Enter route name" />
+            <label>{{ $t('summit.ascent_page.route_name') }} <span class="text-danger">*</span></label>
+            <input type="text" v-model="form.other_route" class="form-control" :placeholder="$t('summit.ascent_page.route_name_ph')" />
           </div>
 
           <div class="form-group">
             <label>{{ $t('summit.ascent_page.comment_label') }}</label>
             <textarea v-model="form.comment" class="form-control" rows="3"
-                      placeholder="Notes about your ascent..."></textarea>
+                      :placeholder="$t('summit.ascent_page.comment_ph')"></textarea>
           </div>
 
           <div class="form-group">
-            <label>Photo <span class="text-muted small">(optional)</span></label>
+            <label>{{ $t('summit.ascent_page.photo') }} <span class="text-muted small">({{ $t('summit.ascent_page.optional') }})</span></label>
             <input type="file" class="form-control-file" accept="image/*" capture="environment"
                    @change="handlePhoto" />
-            <small class="form-text text-muted">You can use your camera to take a photo directly.</small>
+            <small class="form-text text-muted">{{ $t('summit.ascent_page.photo_hint') }}</small>
             <div v-if="compressingPhoto" class="text-muted small mt-2">
               <span class="spinner-border spinner-border-sm me-1"></span> {{ $t('common.processing_image') }}
             </div>
             <div v-if="photoPreview" class="mt-2">
-              <img loading="lazy" decoding="async" :src="photoPreview" alt="Photo preview" style="max-height: 150px;" class="img-thumbnail" />
+              <img loading="lazy" decoding="async" :src="photoPreview" :alt="$t('global.ui.photo_preview')" style="max-height: 150px;" class="img-thumbnail" />
             </div>
           </div>
 
           <div v-if="captcha_error" class="alert alert-warning mb-2">
             <i class="fa fa-exclamation-triangle"></i>
-            reCAPTCHA failed to load. Please reload the page and try again.
+            {{ $t('auth.form.captcha_failed') }}
           </div>
           <button type="submit" class="btn btn-success w-100 main-btn" :disabled="submitting || captcha_error || compressingPhoto">
             <span v-if="submitting">
@@ -391,12 +390,12 @@ export default {
     },
     checkLocation() {
       if (!window.isSecureContext) {
-        this.gpsError = 'GPS verification requires a secure (HTTPS) connection.'
+        this.gpsError = this.$t('summit.ascent_page.gps_https')
         this.checkingLocation = false
         return
       }
       if (!navigator.geolocation) {
-        this.gpsError = 'Geolocation is not supported by your browser.'
+        this.gpsError = this.$t('summit.ascent_page.gps_unsupported')
         this.checkingLocation = false
         return
       }
@@ -425,16 +424,16 @@ export default {
           this.checkingLocation = false
           switch (error.code) {
             case error.PERMISSION_DENIED:
-              this.gpsError = 'Location access was denied. You can continue without GPS verification.'
+              this.gpsError = this.$t('summit.ascent_page.gps_denied')
               break
             case error.POSITION_UNAVAILABLE:
-              this.gpsError = 'Location information is unavailable.'
+              this.gpsError = this.$t('summit.ascent_page.gps_unavailable')
               break
             case error.TIMEOUT:
-              this.gpsError = 'Location request timed out.'
+              this.gpsError = this.$t('summit.ascent_page.gps_timeout')
               break
             default:
-              this.gpsError = 'An unknown error occurred while getting your location.'
+              this.gpsError = this.$t('summit.ascent_page.gps_unknown')
           }
         },
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
@@ -526,7 +525,7 @@ export default {
           } else if (error.response?.data?.errors) {
             this.formErrors = error.response.data.errors
           } else if (!error.handled_email_not_verified) {
-            alert('Failed to record ascent. Please try again.')
+            alert(this.$t('summit.ascent_page.submit_failed'))
           }
         })
         .finally(() => { this.submitting = false })

@@ -90,6 +90,11 @@
                             <span v-else>{{ $t('shop.tour.calc.on_request') }}</span>
                         </dd>
                     </template>
+                    <!-- gear rent on top of the tour price (tour_gear.md#gear-prices) -->
+                    <template v-if="Number(info.gear_price_total) > 0">
+                        <dt>{{ $t('shop.tour.trip.rent_cost') }}</dt>
+                        <dd>{{ money(info.gear_price_total, info.price_currency) }}</dd>
+                    </template>
                     <template v-if="info.name">
                         <dt>{{ $t('shop.tour.message.name') }}</dt>
                         <dd>{{ info.name }}</dd>

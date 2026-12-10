@@ -11,7 +11,7 @@
         >
             <div class="d-flex justify-content-center p-4" v-if="is_loader">
                 <div class="spinner-border" role="status">
-                    <span class="visually-hidden">Loading...</span>
+                    <span class="visually-hidden">{{ $t('blog.loading.loading') }}</span>
                 </div>
             </div>
 
@@ -29,7 +29,7 @@
                     <input type="text" name="name" v-model="form_data.number" class="form-control mb-3">
 
                     <p>{{ $t('shop.product.message.form_text_area') }}</p>
-                    <textarea v-model="form_data.text" class="form-control mb-3" rows="10" minlength="50" placeholder="Write Your Requirements" required></textarea>
+                    <textarea v-model="form_data.text" class="form-control mb-3" rows="10" minlength="50" :placeholder="$t('shop.production.requirements_ph')" required></textarea>
 
                     <button type="submit" class="btn btn-primary">
                         {{ $t('common.send_email') }}

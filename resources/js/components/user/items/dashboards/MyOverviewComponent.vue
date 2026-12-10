@@ -116,9 +116,9 @@
                 ],
                 stats: [
                     { key: 'route_ascents', icon: 'fa-check-square-o', to: { name: 'myRouteAscents' } },
-                    { key: 'mtp_ascents', icon: 'fa-sort-amount-asc', to: { name: 'myMtpAscents' } },
-                    { key: 'summit_ascents', icon: 'fa-flag', to: { name: 'myAscents' } },
-                    { key: 'reviews', icon: 'fa-star', to: { name: 'myRoutesReview' } },
+                    { key: 'mtp_ascents', icon: 'fa-sort-amount-asc', to: { name: 'myRouteAscents', query: { tab: 2 } } },
+                    { key: 'summit_ascents', icon: 'fa-flag', to: { name: 'myRouteAscents', query: { tab: 3 } } },
+                    { key: 'reviews', icon: 'fa-star', to: { name: 'myCommentsAndReviewsList', query: { tab: 3 } } },
                     { key: 'favorites', icon: 'fa-heart', to: { name: 'favoriteOutdoorArea' } },
                     { key: 'orders', icon: 'fa-shopping-bag', to: { name: 'userPurchases' } },
                 ],

@@ -1,7 +1,7 @@
 <template>
     <article class="analog-card" :class="{ 'is-out-of-stock': product.out_of_stock }" role="article">
         <div class="analog-img-wrap">
-            <router-link :to="'../product/' + product.global_product.url_title" aria-label="View product">
+            <router-link :to="'../product/' + product.global_product.url_title" :aria-label="$t('global.ui.view_product')">
                 <div
                     class="analog-img"
                     :style="product.product_images && product.product_images[0]
@@ -42,7 +42,7 @@
             </div>
 
             <div class="analog-actions">
-                <button class="analog-btn eye-btn" @click="product_quick_view(product.global_product.id)" title="Quick view">
+                <button class="analog-btn eye-btn" @click="product_quick_view(product.global_product.id)" :title="$t('global.ui.quick_view')">
                     <i class="fa fa-eye"></i>
                 </button>
                 <favoriteProductButton :product_id="product.global_product.id" />

@@ -222,7 +222,7 @@
                         <div class="cs-head">
                             <span class="cs-num cs-sub"><i class="fa fa-shield"></i></span>
                             <h3 class="cs-title">{{ $t('shop.wall.mat_section_title') }}</h3>
-                            <span class="auto-badge">Auto-calculated</span>
+                            <span class="auto-badge">{{ $t('shop.wall.auto_calculated') }}</span>
                         </div>
 
                         <div class="dim-row dim-row-sm">
@@ -282,7 +282,7 @@
                             <div class="option-icon"><i class="fa fa-circle-o"></i></div>
                             <div>
                                 <div class="option-label">{{ $t('shop.wall.add_holds') }}</div>
-                                <div class="option-sub">${{ coepicients.hold_midle_price.coepicient }} per hold</div>
+                                <div class="option-sub">{{ $t('shop.wall.per_hold', { price: coepicients.hold_midle_price.coepicient }) }}</div>
                             </div>
                         </div>
                         <label class="toggle">
@@ -307,7 +307,7 @@
                                           :class="{active: n <= holds_quantyty_for_meter}"></span>
                                 </div>
                                 <div class="holds-stat">
-                                    ~{{ holds_total_quantity }} holds total &middot; <strong>${{ holds_total_price }}</strong>
+                                    {{ $t('shop.wall.holds_total', { n: holds_total_quantity }) }} &middot; <strong>${{ holds_total_price }}</strong>
                                 </div>
                                 <div class="holds-cap-hint" v-if="maxHolesAvailable > 0">
                                     {{ $t('shop.wall.holds_capacity_hint', { available: maxHolesAvailable }) }}
@@ -329,7 +329,7 @@
                             <div class="option-icon"><i class="fa fa-tag"></i></div>
                             <div>
                                 <div class="option-label">{{ $t('shop.wall.include_vat', { vat: coepicients.vat.coepicient }) }}</div>
-                                <div class="option-sub">{{ coepicients.vat.coepicient }}% added to subtotal</div>
+                                <div class="option-sub">{{ $t('shop.wall.vat_added', { vat: coepicients.vat.coepicient }) }}</div>
                             </div>
                         </div>
                         <label class="toggle">
@@ -416,8 +416,8 @@
                                 </svg>
                             </template>
                             <div class="viz-legend" v-if="!wall_height_for_mat && mat_price_sum > 0">
-                                <span class="legend-dot wall-dot"></span> Wall
-                                <span class="legend-dot mat-dot"></span> Safety mat
+                                <span class="legend-dot wall-dot"></span> {{ $t('shop.wall.legend_wall') }}
+                                <span class="legend-dot mat-dot"></span> {{ $t('shop.wall.legend_mat') }}
                             </div>
                         </div>
                     </transition>
@@ -425,7 +425,7 @@
                     <!-- Empty state -->
                     <div v-if="total_price_sum === 0 && !wallViz" class="price-empty">
                         <div class="pe-icon"><i class="fa fa-calculator"></i></div>
-                        <p>Fill in the form to see your price estimate</p>
+                        <p>{{ $t('shop.wall.fill_form') }}</p>
                     </div>
 
                     <!-- Price Summary -->

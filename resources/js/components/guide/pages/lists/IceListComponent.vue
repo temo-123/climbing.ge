@@ -67,7 +67,7 @@
             <!-- View Controls -->
             <div class="row view_controls_bar">
                 <div class="col-md-6 text-start float-start">
-                    <div class="btn-group" role="group" aria-label="View Mode">
+                    <div class="btn-group" role="group" :aria-label="$t('global.ui.view_mode')">
                         <button 
                             type="button" 
                             class="btn" 
@@ -87,7 +87,7 @@
                     </div>
                 </div>
                 <div class="col-md-6 text-end float-end" v-if="filter_region === 'All' && ice_regions.length > 0">
-                    <div class="btn-group float-end" role="group" aria-label="Group Mode">
+                    <div class="btn-group float-end" role="group" :aria-label="$t('global.ui.group_mode')">
                         <button 
                             type="button" 
                             class="btn" 

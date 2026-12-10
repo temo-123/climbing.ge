@@ -31,7 +31,7 @@
 
         <metaData 
             :title = " $t('shop.meta.services') "
-            :description = "'Service climbing & mountaineering.'"
+            :description = "$t('shop.meta.services_description')"
             :image = "'/public/images/meta_img/services.jpg'"
         />
     </div>

@@ -198,6 +198,7 @@ class TourTripService
             'climbing_experience' => $r->climbing_experience,
             'gear_choice' => $r->gear_choice,
             'gear_rent' => $r->gear_rent,
+            'gear_price_total' => $r->gear_price_total,
             'transfer' => $r->transfer,
             'verified' => $verified,
             'confirm_url' => $verified ? null : TourReservationService::confirm_url($r),
@@ -467,7 +468,8 @@ class TourTripService
             'id' => $r->id, 'tour' => $r->tour_title, 'name' => $r->name, 'persons' => (int) $r->persons,
             'check_in' => $r->check_in ? Carbon::parse($r->check_in)->toDateString() : null,
             'completed_at' => optional($r->completed_at)->toDateString(),
-            'price' => $r->price_total, 'percent' => $r->commission_percent, 'amount' => (float) $r->commission_amount,
+            // the fee base: tour price + gear rent
+            'price' => TourReservationService::amount($r->price_total, $r->gear_price_total), 'percent' => $r->commission_percent, 'amount' => (float) $r->commission_amount,
             'currency' => $r->price_currency, 'paid' => (bool) $r->commission_paid_at, 'paid_at' => optional($r->commission_paid_at)->toDateString(),
         ];
         $unpaid_all = Tour_reservation::where('guide_id', $guide_id)->whereNotNull('completed_at')->where('commission_percent', '>', 0)->whereNull('commission_paid_at');

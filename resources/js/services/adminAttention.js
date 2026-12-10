@@ -19,17 +19,19 @@ export function attention_defs(data) {
         ['shop', 'open_orders', 'fa-truck', [orders, shop], true],
         // pick list + stock alerts (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md)
         ['shop', 'orders_to_pack', 'fa-archive', [{ name: 'pickList' }, orders], true],
-        ['shop', 'low_stock', 'fa-battery-quarter', [{ name: 'stockAlerts' }, shop], true],
+        // stock alerts = Warehouses → Stock alerts section: the menu badge shows on "Warehouses"
+        ['shop', 'low_stock', 'fa-battery-quarter', [{ name: 'warehousesList', query: { section: 'stock' } }, shop], true],
         ['guide', 'hazard_reports', 'fa-exclamation-triangle', [guide], true],
         ['moderation', 'new_comments', 'fa-comments-o', [{ name: 'commentsAndReviewsList' }], false],
-        ['moderation', 'new_reviews', 'fa-star-half-o', [{ name: 'allRoutesReviews' }], false],
+        // route reviews = Comments & reviews → tab 3 (docs/FRONTEND/ADMIN_PAGES_AUDIT.md)
+        ['moderation', 'new_reviews', 'fa-star-half-o', [{ name: 'commentsAndReviewsList', query: { tab: 3 } }], false],
         ['guide', 'draft_articles', 'fa-pencil-square-o', [guide, drafts], false],
         ['guide', 'condition_reports', 'fa-thermometer-half', [guide], false],
         ['guide', 'partner_posts', 'fa-handshake-o', [guide], false],
         ['shop', 'orders_week', 'fa-shopping-cart', [shop, orders], false],
         ['shop', 'revenue_week', 'fa-money', [shop, orders], false],
         ['shop', 'awaiting_confirmation', 'fa-envelope-o', [orders, shop], false],
-        ['shop', 'back_in_stock_waiting', 'fa-bell-o', [{ name: 'stockAlerts', query: { filter: 'wanted' } }, shop, { name: 'productsList' }], false],
+        ['shop', 'back_in_stock_waiting', 'fa-bell-o', [{ name: 'warehousesList', query: { section: 'stock', filter: 'wanted' } }, shop, { name: 'productsList' }], false],
         ['tours', 'tour_new_confirmed', 'fa-calendar-check-o', [{ name: 'allToursReservations' }], true],
         // guests who need gear rented and nobody marked "Gear prepared" (docs/FUNCTIONS_DOCS/shop/tour_gear.md)
         ['tours', 'tour_gear_to_prepare', 'fa-shopping-bag', [{ name: 'allToursReservations' }], true],

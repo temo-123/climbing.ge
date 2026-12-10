@@ -247,7 +247,7 @@ tours (global)
 ├── tour_prices (days, persons_min/max, price, per_person|per_group) — calculator rules
 ├── tour_seasons (from/to month+day, yearly) + tours.all_year / duration_* / start_weekdays / booking_lead_days — [schedule](FUNCTIONS_DOCS/shop/tour_schedule.md)
 ├── user_tours (guides, is_main = general guide) — [guides](FUNCTIONS_DOCS/shop/tour_guides.md)
-├── tour_reservations (check_in, persons, days, tour_language, price_total/currency/details, guide_id = guide in charge, completed_at, commission_percent/amount/paid_at, contact, verificate / verified_at / verify_method, tour_title / tour_title_ka = snapshot — a deleted tour leaves its reservations with tour_id NULL, see [data deletion](BACKEND/DATA_DELETION.md))
+├── tour_reservations (check_in, persons, days, tour_language, price_total/currency/details, guide_id = guide in charge, completed_at, commission_percent/amount/paid_at, contact, verificate / verified_at / verify_method, source / source_note / created_by / price_manual = [added by hand](FUNCTIONS_DOCS/shop/tour_manual_reservations.md) (phone / WhatsApp bookings; source NULL = website form), tour_title / tour_title_ka = snapshot — a deleted tour leaves its reservations with tour_id NULL, see [data deletion](BACKEND/DATA_DELETION.md))
 │   └── tour_reservation_guide_changes (switch history)
 │   └── tour_reservation_users (pivot → users)
 └── user_tours (pivot → users, for booked tours)
@@ -441,7 +441,7 @@ Shop content managed at `user.climbing.ge` under the **Shop** section.
 | **Big sales** | Products & categories → Big sales tab: date-ranged sale campaigns with discount groups, shop banner, "sale is coming" mail ([details](FUNCTIONS_DOCS/shop/sale_campaigns.md)) |
 | **Shipping Regions** | Shipping zone prices |
 | **Today** | Shop dashboard menu: orders to pack, rentals overdue / due / starting, trips today, low stock — per permission ([details](FUNCTIONS_DOCS/shop/today_page.md)) |
-| **Pick list / Stock alerts** | Shop dashboard menu: open orders to pack with barcode check + Packed; variants at / below their minimum stock and variants buyers wait for ([details](FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md)) |
+| **Pick list / Stock alerts** | Pick list (Shop dashboard menu): open orders to pack with barcode check + Packed. Stock alerts (Warehouses page → "Stock alerts" tab, low-stock badge on the Warehouses menu entry): variants at / below their minimum stock and variants buyers wait for ([details](FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md)) |
 | **Trip tools** | Tour guide menu: trip sheet, guest requests, guide days off, fee statement, tour reviews ([details](FUNCTIONS_DOCS/shop/tour_trip_tools.md)) |
 
 Delivery periods (min/max business days) and the climbing wall calculator's prices are not in the Shop section. They're under **Site Options → Coefficients**, see [COEFFICIENTS.md](COEFFICIENTS.md).

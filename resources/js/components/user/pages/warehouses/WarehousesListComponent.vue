@@ -9,7 +9,21 @@
                     <breadcrumb />
                 </div>
             </div>
-            <div class="row">
+            <!-- sections: warehouses / stock alerts (low stock + buyers waiting, product › show).
+                 ?section=stock opens the alerts; the tab badge = the menu badge (low-stock options).
+                 docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md#low-stock -->
+            <ul v-if="sections.length > 1" class="nav nav-tabs mb-3 wh-sections" role="tablist">
+                <li v-for="s in sections" :key="s.key" class="nav-item" role="presentation">
+                    <button type="button" class="nav-link" :class="{ active: section === s.key }" role="tab" :aria-selected="section === s.key" @click="go(s.key)">
+                        <i class="fa" :class="s.icon" aria-hidden="true"></i> {{ $t('admin.warehouses.section_' + s.key) }}
+                        <span v-if="s.key === 'stock' && low_count > 0" class="badge rounded-pill text-bg-warning wh-sections__badge">{{ low_count }}</span>
+                    </button>
+                </li>
+            </ul>
+
+            <stock-alerts v-if="section === 'stock'" @count="n => low_count = n" />
+
+            <div v-else class="row">
                 <div class="col-sm-12">
                     <tabsComponent 
                         :table_data="this.data_for_tab"
@@ -41,10 +55,13 @@
 
     import warehouse_add_medal from '../../items/modal/tab_modals/add/AddWarehouseModalComponent.vue'
     import warehouse_edit_medal from '../../items/modal/tab_modals/edit/EditWarehouseModalComponent.vue'
+    import stockAlerts from './stock/StockAlertsComponent.vue'
+    import { menu_badge } from '../../../../services/menuBadges.js'
     export default {
         components: {
             tabsComponent ,
             breadcrumb,
+            stockAlerts,
 
             warehouse_add_medal,
             warehouse_edit_medal,
@@ -53,14 +70,48 @@
         data() {
             return {
                 data_for_tab:[],
+                section: 'warehouses',
+                // low-stock options: from the alerts list once loaded, the menu badge until then
+                low_count: 0,
             }
         },
 
+        computed: {
+            // each section only with its permission (route: warehouse › show OR product › show)
+            sections() {
+                return [
+                    { key: 'warehouses', icon: 'fa-building-o', can: this.$can('show', 'warehouse') },
+                    { key: 'stock', icon: 'fa-battery-quarter', can: this.$can('show', 'product') },
+                ].filter(s => s.can);
+            },
+        },
+
+        watch: {
+            // menu badge / dashboard tile link to ?section=stock while the page is open
+            '$route.query.section'() { this.pick_section(); },
+        },
+
         mounted() {
-            this.get_warehouses_data();
+            const b = menu_badge('/warehouses');
+            this.low_count = (b && b.urgent) || 0;
+            this.pick_section();
         },
          
         methods: {
+            pick_section() {
+                const keys = this.sections.map(s => s.key);
+                const want = this.$route.query.section === 'stock' ? 'stock' : 'warehouses';
+                this.section = keys.includes(want) ? want : (keys[0] || 'warehouses');
+                if (this.section === 'warehouses' && !this.data_for_tab.length) this.get_warehouses_data();
+            },
+
+            go(section) {
+                if (this.section === section) return;
+                const query = { ...this.$route.query };
+                if (section === 'stock') query.section = 'stock'; else { delete query.section; delete query.filter; }
+                this.$router.replace({ query }).catch(() => {});
+            },
+
             get_warehouses_data: function(){
                 this.data_for_tab = []
                 axios
@@ -147,3 +198,9 @@
         }
     }
 </script>
+
+<style scoped>
+    .wh-sections .nav-link { display: inline-flex; align-items: center; gap: .4rem; }
+    .wh-sections .nav-link.active { border-bottom-color: var(--cg-accent); }
+    .wh-sections__badge { font-size: .7rem; }
+</style>

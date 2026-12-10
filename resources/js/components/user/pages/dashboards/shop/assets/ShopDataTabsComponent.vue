@@ -63,6 +63,7 @@
 </template>
 
 <script>
+    import { reservation_amount } from '../../../../../../services/shop/tourPrice.js'
     import orders_list from './OrdersListComponent.vue'
     import tabsComponent from '../../../../items/data_table/TabsComponent.vue'
     import { can_open_route } from '../../../../../../services/ability/canOpen.js'
@@ -200,7 +201,7 @@
                         data: rows.map(r => ({
                             ...r,
                             tour_label: r.tour_title || '—',
-                            price_label: r.price_total ? this.money(r.price_total, r.price_currency || 'EUR') : '—',
+                            price_label: reservation_amount(r) ? this.money(reservation_amount(r), r.price_currency || 'EUR') : '—',
                             is_completed: !!r.completed_at,
                             created_label: (r.created_at || '').substring(0, 10),
                         })),

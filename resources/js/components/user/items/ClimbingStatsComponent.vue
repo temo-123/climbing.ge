@@ -44,7 +44,7 @@
 </template>
 
 <script>
-    // French sport grades low → high (same list as MyRouteAscentsListPage)
+    // French sport grades low → high (same list as myAscents/MyAscentsPage)
     const SPORT_GRADES = [
         '4', '5a', '5a+', '5b', '5b+', '5c', '5c+',
         '6a', '6a+', '6b', '6b+', '6c', '6c+',

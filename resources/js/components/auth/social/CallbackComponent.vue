@@ -5,21 +5,21 @@
       <div class="card">
 
         <div class="card-header" v-if="!error">
-          <h1>Please wait...</h1>
+          <h1>{{ $t('auth.form.please_wait') }}</h1>
         </div>
 
         <div class="card-body" v-if="!error">
-            <p>Signing you in with {{ $route.params.provaider }}...</p>
+            <p>{{ $t('auth.form.social_signing', { provider: $route.params.provaider }) }}</p>
         </div>
 
         <div class="card-header" v-if="error">
-          <h1>Login Failed</h1>
+          <h1>{{ $t('auth.form.social_failed') }}</h1>
         </div>
 
         <div class="card-body" v-if="error">
             <div class="alert alert-danger" role="alert">
-                Something went wrong. Redirecting to login in {{ countdown }}s...
-                (<span class="cursor_pointer" @click="go_to_login_page()">Go now</span>)
+                {{ $t('auth.form.social_redirect', { n: countdown }) }}
+                (<span class="cursor_pointer" @click="go_to_login_page()">{{ $t('auth.form.go_now') }}</span>)
             </div>
         </div>
 

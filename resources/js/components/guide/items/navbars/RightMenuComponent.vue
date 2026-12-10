@@ -75,10 +75,10 @@
                             </template>
                         </ul>
                         <div v-else-if="sectors && sectors.length === 0 && sectorsLoaded" class="text-muted" style="padding-left: 20px;">
-                            <small>No sectors found</small>
+                            <small>{{ $t('guide.sector_view.no_sectors') }}</small>
                         </div>
                         <div v-else-if="!sectorsLoaded" class="text-muted" style="padding-left: 20px;">
-                            <small>Loading sectors...</small>
+                            <small>{{ $t('guide.sector_view.loading_sectors') }}</small>
                         </div>
                     </template>
 

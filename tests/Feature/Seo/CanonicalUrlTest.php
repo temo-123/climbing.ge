@@ -49,6 +49,7 @@ class CanonicalUrlTest extends TestCase
         $this->get($this->site('/no-such-page-xyz'))->assertStatus(404)->assertSee('noindex, follow', false);
         $this->get($this->site('/ka/outdoor/a/b'))->assertStatus(404);
         $this->get('http://' . config('app.shop_url') . '/no-such-page')->assertStatus(404);
+        $this->get($this->site('/ka/404'))->assertStatus(404);   // the SPA catch-all's Georgian 404 page: no soft 404
     }
 
     public function test_search_and_utility_pages_are_noindex_but_legal_pages_are_indexable(): void

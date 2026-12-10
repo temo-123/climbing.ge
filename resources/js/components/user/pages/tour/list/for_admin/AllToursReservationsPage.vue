@@ -16,6 +16,14 @@
                     <reservationsDashboard ref="dashboard" glance @open="show_reservation_details" />
                 </div>
             </div>
+            <!-- a guest who booked by phone / WhatsApp… → add it by hand (tour_manual_reservations.md) -->
+            <div class="row" v-if="$can('add', 'tour_reservation')">
+                <div class="col-sm-12 d-flex justify-content-end mb-2">
+                    <button type="button" class="btn btn-primary" @click="$refs.manual_modal.show_add()">
+                        <i class="fa fa-plus" aria-hidden="true"></i> {{ $t('admin.tour_manual.open_btn') }}
+                    </button>
+                </div>
+            </div>
             <div class="row">
                 <div class="col-sm-12">
                     <tabsComponent 
@@ -49,7 +57,11 @@
                 ref="tour_reservation_details_modal"
                 @deleted="onReservationDeleted"
                 @verified="refresh_all"
+                @edit="r => $refs.manual_modal.show_edit(r)"
             />
+
+            <!-- add / edit a reservation by hand -->
+            <tourManualReservationModal ref="manual_modal" @saved="on_manual_saved" />
 
             <!-- "Manage tour & guides" for the reservation's tour -->
             <tour_guide_modal ref="tour_guide_modal" @updated="refresh_all" />
@@ -59,7 +71,7 @@
 
 <script>
     import admin_attention from '../../../../items/dashboards/AdminAttentionComponent.vue'
-    import { money } from '../../../../../../services/shop/tourPrice.js'
+    import { money, reservation_amount } from '../../../../../../services/shop/tourPrice.js'
     import { gear_label, transfer_label, experience_label, confirm_label, reservation_row_marks } from '../../../../../../services/shop/tourTrip.js'
     import tabsComponent  from '../../../../items/data_table/TabsComponent.vue'
     import reservationsDashboard from './ReservationsDashboardComponent.vue'
@@ -69,6 +81,7 @@
     import toureReservationCalendarModal from '../../modal/ToureReservationCalendarModal.vue'
     import googleCalendarSyncModal from '../../modal/GoogleCalendarSyncModal.vue'
     import tourReservationDetailsModal from '../../modal/TourReservationDetailsModal.vue'
+    import tourManualReservationModal from '../../modal/TourManualReservationModal.vue'
 
     export default {
         components: { admin_attention,
@@ -79,7 +92,8 @@
 
             toureReservationCalendarModal,
             googleCalendarSyncModal,
-            tourReservationDetailsModal
+            tourReservationDetailsModal,
+            tourManualReservationModal
         },
     
         data() {
@@ -133,9 +147,9 @@
                         ...row,
                         // "✓ Confirmed · 12 Nov, 14:05 · by email" / "⏳ Waiting for the guest · mail sent …"
                         verified_at_label: confirm_label(row, this.$t),
-                        // saved price (server calculation); days chosen but no rule → on request
-                        price_label: row.price_total !== null && row.price_total !== undefined
-                            ? money(row.price_total, row.price_currency)
+                        // saved price + gear rent (server calculation); days chosen but no rule → on request
+                        price_label: reservation_amount(row) !== null
+                            ? money(reservation_amount(row), row.price_currency)
                             : (row.days ? this.$t('admin.tour_prices.on_request') : ''),
                         language_label: row.tour_language ? this.$t('shop.tour.lang.' + row.tour_language) : '',
                         // trip answers from the form (docs/FUNCTIONS_DOCS/shop/tour_gear.md)
@@ -225,6 +239,11 @@
                 this.get_reservations();
                 if (this.$refs.dashboard) this.$refs.dashboard.load();
                 if (this.$refs.glance) this.$refs.glance.load();
+            },
+            // added / edited by hand → refresh and show it
+            on_manual_saved(id){
+                this.refresh_all();
+                if (id) this.$refs.tour_reservation_details_modal.open_by_id(id);
             },
             onReservationDeleted(deletedId){
                 // Refresh the reservations list + dashboard after deletion

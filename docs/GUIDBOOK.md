@@ -327,7 +327,7 @@ Authenticated climbers can leave a star rating + text review on a sport/boulderi
 
 **Public listings** (shown on the route/MTP page itself, no login required): `GET get_route_review/get_all_route_reviews/{route_id}` and `GET get_mtp_review/get_all_mtp_reviews/{mtp_id}`. Both are rendered by `RouteAllReviewsModal.vue` / `MtpAllReviewsModal.vue`, which link the reviewer's name to their [Climber Profile](CLIMBER_PROFILE.md) (`review.user.id`).
 
-**Admin moderation** (all reviews site-wide, across every route — used to review/hide reviews and handle complaints): the frontend's `all_routes_reviews_page.vue` calls `get_route_review/get_all_review` for route reviews (backed by `Api\Guide\RoutesReitingController::get_all_review`) and `set_mtp_review/get_all_mtp_reviews_admin` for MTP reviews (the properly admin-namespaced `Api\User\Admin\Guide\MtpReitingController`). Both require the `comment › show` permission (reviews share the same moderation permission subject as comments).
+**Admin moderation** (all reviews site-wide, across every route — used to review/hide reviews and handle complaints): the admin **Comments & reviews** page (`comments_&_reviews_page.vue`, tabs 3–4; the old `/all_routes_reviews` page redirects to tab 3) calls `get_route_review/get_all_review` for route reviews (backed by `Api\Guide\RoutesReitingController::get_all_review`) and `set_mtp_review/get_all_mtp_reviews_admin` for MTP reviews (the properly admin-namespaced `Api\User\Admin\Guide\MtpReitingController`). Both require the `comment › show` permission (reviews share the same moderation permission subject as comments).
 
 **Published/hidden filtering**: only reviews with `published=1, admin_hidden=0` count toward a climber's public `route_reviews_count`/`mtp_reviews_count` and the weighted [points total](CLIMBER_PROFILE.md#the-points-system) shown on their profile — same filter the public listing endpoints apply. Hidden reviews earn no points, so a climber whose only activity is hidden drops off the `/climbers` list.
 
@@ -359,7 +359,7 @@ mtp_ascents
 
 **Points:** every MTP ascent earns `points_mtp_ascent` (default 8) [climber points](CLIMBER_PROFILE.md#the-points-system) and shows on the climber's profile ("Recent MTP ascents", `mtp_ascents_count`). Deleting an ascent removes its points.
 
-**Frontend:** the MTP modal (`MTPModalComponent.vue`) shows "Record ascent" and "Ascents (N)" (`ascents_count` from `get_mtp_for_modal`); both open modals in `climbing_routes/items/modals/ascents/` wired through `SectorComponent.vue`, the same way the review modals are. User page `/my_mtp_ascents` (`MyMtpAscentsListPage.vue`, left menu → Favorites) and admin page `/mtp_ascents` (`MtpAscentsAdminPage.vue`, left menu → Guide). MTP ascents don't count toward [climber points](CLIMBER_PROFILE.md#the-points-system) yet.
+**Frontend:** the MTP modal (`MTPModalComponent.vue`) shows "Record ascent" and "Ascents (N)" (`ascents_count` from `get_mtp_for_modal`); both open modals in `climbing_routes/items/modals/ascents/` wired through `SectorComponent.vue`, the same way the review modals are. User page **My ascents** → tab "Multi-pitch" (`/my_route_ascents?tab=2`, `myAscents/MyAscentsPage.vue`, left menu → Favorites; old `/my_mtp_ascents` redirects) and admin page **Ascents** → tab 2 (`/route_ascents?tab=2`, `routes_and_sectors/AscentsAdminPage.vue`, left menu → Guide; old `/mtp_ascents` redirects). MTP ascents don't count toward [climber points](CLIMBER_PROFILE.md#the-points-system) yet.
 
 ### Route Ascents (logbook)
 
@@ -387,7 +387,7 @@ route_ascents
 
 **Points:** every route ascent earns `points_route_ascent` (default 3) [climber points](CLIMBER_PROFILE.md#the-points-system), any style including toprope, and shows on the climber's profile ("Recent route ascents", `route_ascents_count`). An ascent logged from the review form counts too: it's a normal `route_ascents` row.
 
-**Frontend:** the route Info modal (`RouteModalComponent.vue`) shows "Log ascent" and "Ascents (N)" (`ascents_count` from `get_route_for_modal`), opening `CreateRouteAscentModal.vue` / `RouteAscentsListModal.vue` (in `climbing_routes/items/modals/ascents/`) through `SectorComponent.vue`. The create modal hides Onsight for boulders and offers grade opinions in the route's own scale (French for sport, V-scale for boulders). The list modal shows per-style counts and the most-suggested grade. User page `/my_route_ascents` (`MyRouteAscentsListPage.vue`, left menu → Favorites) is the climber's logbook with total / hardest send / hardest boulder (toprope excluded); admin page `/route_ascents` (`RouteAscentsAdminPage.vue`, left menu → Guide). Route ascents don't count toward [climber points](CLIMBER_PROFILE.md#the-points-system) yet.
+**Frontend:** the route Info modal (`RouteModalComponent.vue`) shows "Log ascent" and "Ascents (N)" (`ascents_count` from `get_route_for_modal`), opening `CreateRouteAscentModal.vue` / `RouteAscentsListModal.vue` (in `climbing_routes/items/modals/ascents/`) through `SectorComponent.vue`. The create modal hides Onsight for boulders and offers grade opinions in the route's own scale (French for sport, V-scale for boulders). The list modal shows per-style counts and the most-suggested grade. User page `/my_route_ascents` (**My ascents**, `myAscents/MyAscentsPage.vue`, tab 1; tabs 2–3 are multi-pitch and summit ascents, left menu → Favorites) is the climber's logbook with total / hardest send / hardest boulder (toprope excluded); admin page **Ascents** `/route_ascents` (`AscentsAdminPage.vue`, tab 1, left menu → Guide). Route ascents don't count toward [climber points](CLIMBER_PROFILE.md#the-points-system) yet.
 
 **Logbook stats** (`user/items/ClimbingStatsComponent.vue` on `/my_route_ascents`, computed from the same ascents list): grade pyramid of distinct routes sent clean (onsight / flash / redpoint), ticks per month for the last 12 months, and nine milestone badges (first tick, 10 / 50 routes, 6a / 7a / 8a club, 5 onsights, 5 sectors, 6 active months). After logging a non-toprope ascent, the create modal offers **Share your send** (`services/fun/shareCard.js`) and buzzes the phone briefly.
 
@@ -455,8 +455,7 @@ Guide content is managed at `user.climbing.ge` under the **Guide** section.
 | **Sectors** | Add sectors to outdoor spots |
 | **Routes** | Add climbing routes to sectors |
 | **Multi-pitch** | Add MTP routes and pitches |
-| **Route ascents** | All logged sport/boulder ascents (`/route_ascents`, `route › show`; delete needs `route › del`) |
-| **Multi-pitch ascents** | All recorded MTP ascents (`/mtp_ascents`, `mtp › show`; delete needs `mtp › del`) |
+| **Ascents** | One page, two tabs: all logged sport/boulder ascents (`/route_ascents`, `route › show`; delete needs `route › del`) and all MTP ascents (tab 2, `mtp › show`; delete needs `mtp › del`). `/mtp_ascents` redirects to tab 2 |
 | **Regions** | Outdoor climbing regions |
 | **Mount Massifs** | Mountain group definitions |
 | **Events** | Competitions and events |

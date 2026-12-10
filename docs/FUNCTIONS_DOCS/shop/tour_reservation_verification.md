@@ -20,7 +20,7 @@ reserver opens  shop /confirm_reservation/{id}/{token}
 
 - **Logged-in reserver:** the reservation is linked to the account at once (`tour_reservations_users`), but the email still has to be confirmed — same rule for everybody.
 - **Guest whose email has an account:** linked on confirmation, not before. (The old code linked and auto-verified any reservation whose email matched an account, so anybody could book in someone else's name.)
-- **Admin-created** (calendar modal, `set_tour/set_reservation/create_reservation`): verified at once, `verify_method = 'admin'`, no confirmation mail; the admin notice is still sent.
+- **Added by hand** (phone / WhatsApp… bookings, [tour_manual_reservations.md](tour_manual_reservations.md)): "Confirmed with the guest" means verified at once (`verify_method = 'manual'`). The guide in charge and the site address are mailed; the guest only when "Send the guest an email" is on. Never linked to an account by email. Unconfirmed bookings wait for Verify, or the confirm-link mail if the guest gets an email.
 - **Admin "Verify" button** (details modal): `verify_method = 'admin'`, sends the guide + reserver mails.
 - **"Resend confirmation email"** (details modal, only while not confirmed): `set_tour/set_reservation/resend_verification/{id}`.
 - Confirming twice does nothing the second time (`already_verified`), so no mails are sent twice. `verify()` sets the flag with **one atomic UPDATE** (`WHERE verificate != 1`), so two clicks at the same moment (double click, two tabs) can't both send the mails.

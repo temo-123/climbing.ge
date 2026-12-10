@@ -21,6 +21,7 @@
 </template>
 
 <script>
+    import { load_locale } from "../../services/localization/i18n";
     export default {
         data: function () {
             return {
@@ -45,8 +46,9 @@
             }
         },
         methods: {
-            localization(locale){
+            async localization(locale){
                 if(this.$i18n.locale !== locale){
+                    await load_locale(locale);   // Georgian strings are a lazy chunk
                     this.$i18n.locale = locale;
                     localStorage.setItem('lang', locale === 'ka' ? 'ka' : 'us');
 

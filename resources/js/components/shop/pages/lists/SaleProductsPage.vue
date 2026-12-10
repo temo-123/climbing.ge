@@ -73,7 +73,7 @@
         
         <metaData 
             :title = " $t('shop.meta.products') "
-            :description = "'Climbing products. All products made in Georgia.'"
+            :description = "$t('shop.meta.products_description')"
             :image = "'/public/images/meta_img/shop.jpg'"
         />
     </div>

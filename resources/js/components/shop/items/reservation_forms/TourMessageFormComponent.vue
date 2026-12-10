@@ -29,6 +29,7 @@
                         <p v-if="sent_price" class="cg-res-sent__price">
                             {{ days_text(sent_price.days) }} · {{ persons_text(sent_price.persons) }} ·
                             <strong>{{ sent_price.total !== null ? money_in(sent_price.total, sent_price.currency) : $t('shop.tour.calc.on_request') }}</strong>
+                            <template v-if="sent_price.gear_total"> · {{ $t('shop.tour.trip.rent_cost_short', { price: money_in(sent_price.gear_total, sent_price.currency) }) }}</template>
                         </p>
                         <ol class="cg-res-sent__steps">
                             <li>{{ $t('shop.tour.message.sent_step_open') }}</li>
@@ -135,7 +136,8 @@
                             <aside class="cg-calc__result" aria-live="polite">
                                 <span class="cg-calc__result-label">{{ $t('shop.tour.calc.total') }}</span>
                                 <template v-if="current_quote">
-                                    <strong class="cg-calc__total">{{ money(current_quote.total) }}</strong>
+                                    <!-- tour + gear rent: the same total as the footer and the Reserve button -->
+                                    <strong class="cg-calc__total">{{ money(current_quote.total + (gear_quote.total || 0)) }}</strong>
                                     <span class="cg-calc__breakdown" v-if="current_quote.price_type === 'per_group'">
                                         {{ $t('shop.tour.calc.group_price', { persons: persons_text(current_quote.persons), days: days_text(current_quote.days) }) }}
                                     </span>
@@ -143,10 +145,18 @@
                                         {{ money(current_quote.unit_price) }} × {{ persons_text(current_quote.persons) }} · {{ days_text(current_quote.days) }}
                                     </span>
                                     <span v-if="current_quote.persons > 1" class="cg-calc__per">{{ $t('shop.tour.calc.per_person', { price: money(current_quote.per_person) }) }}</span>
+                                    <span v-if="gear_quote.total" class="cg-calc__breakdown cg-calc__gear">
+                                        <i class="fa fa-suitcase" aria-hidden="true"></i>
+                                        {{ $t('shop.tour.calc.with_gear', { tour: money(current_quote.total), gear: money(gear_quote.total) }) }}
+                                    </span>
                                 </template>
                                 <template v-else-if="has_prices && form_data.days && persons_num">
                                     <strong class="cg-calc__total is-request">{{ $t('shop.tour.calc.on_request') }}</strong>
                                     <span class="cg-calc__breakdown">{{ $t('shop.tour.calc.on_request_text') }}</span>
+                                    <span v-if="gear_quote.total" class="cg-calc__breakdown cg-calc__gear">
+                                        <i class="fa fa-suitcase" aria-hidden="true"></i>
+                                        + {{ $t('shop.tour.trip.rent_cost_short', { price: money(gear_quote.total) }) }}
+                                    </span>
                                 </template>
                                 <template v-else-if="has_prices">
                                     <strong class="cg-calc__total is-request">{{ from_price ? $t('shop.tour.calc.from', { price: money(from_price) }) : '—' }}</strong>
@@ -241,6 +251,7 @@
                                                 <span class="cg-trip__gear-name">{{ gear_name(g) }}</span>
                                                 <span v-if="!g.required" class="cg-trip__tag">{{ $t('shop.tour.trip.recommended') }}</span>
                                                 <span v-if="!g.rentable" class="cg-trip__tag is-own">{{ $t('shop.tour.trip.not_for_rent') }}</span>
+                                                <span v-else-if="Number(g.rent_price) > 0" class="cg-trip__tag is-price">{{ $t('shop.tour.trip.price_per_day', { price: money(g.rent_price) }) }}</span>
                                                 <small v-if="gear_desc(g)" class="d-block">{{ gear_desc(g) }}</small>
                                             </div>
                                             <div class="cg-trip__yn" role="radiogroup" :aria-label="gear_name(g)">
@@ -254,6 +265,12 @@
                                         </div>
                                     </div>
                                     <div class="form-text">{{ $t('shop.tour.trip.answered', { n: answered_count, total: gear_list.length }) }}</div>
+                                    <!-- rent of the items they need: price × persons × days (tour_gear.md#gear-prices) -->
+                                    <div v-if="gear_quote.total" class="cg-trip__gear-cost" aria-live="polite">
+                                        <i class="fa fa-shopping-bag" aria-hidden="true"></i>
+                                        {{ $t('shop.tour.trip.rent_cost') }}: <strong>{{ money(gear_quote.total) }}</strong>
+                                        <small>({{ money(gear_quote.per_person_day) }} × {{ persons_text(persons_num || 1) }} × {{ days_text(form_data.days || 1) }})</small>
+                                    </div>
                                     <div v-if="errors.gear" class="invalid-feedback d-block">{{ errors.gear }}</div>
                                 </template>
                                 <template v-else>
@@ -385,6 +402,7 @@
                                     {{ days_text(form_data.days) }} · {{ persons_text(persons_num) }}
                                     <strong v-if="current_quote"> · {{ money(current_quote.total) }}</strong>
                                     <span v-else> · {{ $t('shop.tour.calc.on_request') }}</span>
+                                    <span v-if="gear_quote.total"> + {{ $t('shop.tour.trip.rent_cost_short', { price: money(gear_quote.total) }) }}</span>
                                 </span>
                                 <p class="cg-res-form__verify">
                                     <i class="fa fa-envelope-o" aria-hidden="true"></i>
@@ -394,7 +412,7 @@
                             <button type="submit" class="btn btn-success btn-lg cg-res-form__submit" :disabled="is_submitting || captcha_error">
                                 <span v-if="is_submitting" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
                                 <i v-else class="fa fa-calendar-check-o me-2" aria-hidden="true"></i>
-                                {{ current_quote ? $t('shop.tour.reserve.btn_price', { price: money(current_quote.total) }) : $t('shop.tour.reserve.btn') }}
+                                {{ current_quote ? $t('shop.tour.reserve.btn_price', { price: money(current_quote.total + (gear_quote.total || 0)) }) : $t('shop.tour.reserve.btn') }}
                             </button>
                         </div>
                     </form>
@@ -406,7 +424,7 @@
 
 <script>
     import { get_auth_user } from '../../../../services/authUser.js'
-    import { quote_price, money, persons_range } from '../../../../services/shop/tourPrice.js'
+    import { quote_price, money, persons_range, gear_price } from '../../../../services/shop/tourPrice.js'
     import { start_problem, places_left, parse_ymd } from '../../../../services/shop/tourSchedule.js'
     import TourDatePicker from './TourDatePickerComponent.vue'
 
@@ -474,6 +492,11 @@
             },
             max_persons() { return this.tour_max || 100; },
             gear_list() { return this.prices.gear || []; },
+            // rent of the items answered "I need to rent it" (the server recalculates on save)
+            gear_quote() {
+                const need = this.gear_list.filter(g => g.rentable && this.form_data.gear[g.id] === 'need');
+                return gear_price(need, this.persons_num || 1, this.form_data.days || 1);
+            },
             answered_count() { return this.gear_list.filter(g => this.form_data.gear[g.id]).length; },
             gear_done() { return this.gear_list.length ? this.answered_count === this.gear_list.length : !!this.form_data.gear_choice; },
             step2_done() { return !!this.form_data.transfer && this.gear_done; },
@@ -668,6 +691,7 @@
 </script>
 
 <style scoped>
+.cg-calc__gear { display: flex; align-items: center; gap: .35rem; margin-top: .25rem; font-weight: 600; color: var(--cg-accent-dark, var(--cg-accent)); }
 .cg-res-loading { padding: 2rem 0; text-align: center; color: var(--cg-stone); }
 
 .cg-res-form {
@@ -689,6 +713,9 @@
 .cg-trip__gear-name { font-weight: 600; }
 .cg-trip__tag { margin-left: .35rem; padding: 0 .45rem; border-radius: 999px; background: var(--cg-accent-soft); color: var(--cg-accent-dark); font-size: .72rem; font-weight: 700; }
 .cg-trip__tag.is-own { background: #fff3cd; color: #8a6100; }
+.cg-trip__tag.is-price { background: var(--cg-chalk); color: var(--cg-ink); }
+.cg-trip__gear-cost { margin-top: .4rem; padding: .45rem .7rem; border-radius: var(--cg-r-sm, .5rem); background: var(--cg-accent-soft); color: var(--cg-ink); font-size: .9rem; }
+.cg-trip__gear-cost small { color: var(--cg-muted); }
 .cg-trip__gear.is-invalid { border-color: #d64545; }
 .cg-trip__gear-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem; }
 .cg-trip__all .btn { padding: 0 .4rem; font-size: .82rem; }

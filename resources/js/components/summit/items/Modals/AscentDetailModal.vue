@@ -15,7 +15,7 @@
           :src="'/public/images/summit_ascents_img/' + ascent.photo"
           class="img-fluid rounded"
           style="max-height: 260px; object-fit: cover; width: 100%;"
-          alt="Ascent photo"
+          :alt="$t('global.ui.ascent_photo')"
         />
       </div>
 
@@ -95,7 +95,7 @@ export default {
     formatMountGradeSlash,
     formatDate(d) {
       if (!d) return '—'
-      return new Date(d).toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' })
+      return new Date(d).toLocaleDateString(this.$i18n.locale === 'ka' ? 'ka-GE' : 'en-GB', { year: 'numeric', month: 'short', day: 'numeric' })
     },
     guideRouteUrl(articlePath) {
       const base = process.env.MIX_APP_SSH

@@ -5,7 +5,7 @@
         </span>
 
         <template v-else-if="event.global_event">
-            <breadcrumb />
+            <breadcrumb :title="event && event.locale_event ? event.locale_event.title : ''" />
 
             <!-- hero: photo, type, status, title, interested + share -->
             <header class="cg-ev-hero" :class="'is-' + status.key">

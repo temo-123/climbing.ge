@@ -15,7 +15,7 @@
             <!-- View Controls -->
             <div class="row view_controls_bar">
                 <div class="col-md-12 text-start float-start">
-                    <div class="btn-group" role="group" aria-label="View Mode">
+                    <div class="btn-group" role="group" :aria-label="$t('global.ui.view_mode')">
                         <button 
                             type="button" 
                             class="btn" 

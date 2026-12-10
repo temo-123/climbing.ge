@@ -57,7 +57,7 @@
                            :href="mapsUrl" target="_blank" rel="noopener"
                            class="label label-success summit-badge"
                            style="cursor:pointer; text-decoration:none">
-                            <i class="fa fa-map"></i> Google Maps
+                            <i class="fa fa-map"></i> {{ $t('summit.summit_page.google_maps') }}
                         </a>
                     </div>
 
@@ -105,14 +105,14 @@
                             <div class="summit-stat-card">
                                 <i class="fa fa-users summit-stat-icon"></i>
                                 <div class="summit-stat-number">{{ uniqueClimbersCount }}</div>
-                                <div class="summit-stat-label">Climbers</div>
+                                <div class="summit-stat-label">{{ $t('summit.summit_page.climbers') }}</div>
                             </div>
                         </div>
                         <div class="col-6 col-md-3">
                             <div class="summit-stat-card">
                                 <i class="fa fa-calendar summit-stat-icon"></i>
                                 <div class="summit-stat-number" style="font-size:1rem">{{ peakMonth }}</div>
-                                <div class="summit-stat-label">Peak month</div>
+                                <div class="summit-stat-label">{{ $t('summit.summit_page.peak_month') }}</div>
                             </div>
                         </div>
                     </div>
@@ -123,7 +123,7 @@
             <div class="h-recent-work" v-if="routes.length > 0">
                 <div class="container">
                     <h2 class="index_h2" style="font-size:180%">
-                        <i class="fa fa-road"></i> Climbing Routes
+                        <i class="fa fa-road"></i> {{ $t('summit.summit_page.routes_title') }}
                     </h2>
                     <div class="row" style="margin-top:20px">
                         <div v-for="r in routes" :key="r.id" class="col-md-4 col-sm-6" style="margin-bottom:16px">
@@ -143,7 +143,7 @@
             <div class="h-recent-work" v-if="monthlyChartData.length > 0">
                 <div class="container">
                     <h2 class="index_h2" style="font-size:180%">
-                        <i class="fa fa-bar-chart"></i> Ascent Activity
+                        <i class="fa fa-bar-chart"></i> {{ $t('summit.summit_page.activity_title') }}
                     </h2>
                     <div class="summit-chart" style="margin-top:20px">
                         <div v-for="bar in monthlyChartData" :key="bar.label" class="summit-chart-bar-wrap">
@@ -179,7 +179,7 @@
                                 <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:16px; align-items:center;">
                                     <div>
                                         <select class="form-control" style="min-width:110px" v-model="filterYear" @change="onYearChange">
-                                            <option :value="null">All time</option>
+                                            <option :value="null">{{ $t('summit.summit_page.all_time') }}</option>
                                             <option v-for="y in availableYears" :key="y" :value="y">{{ y }}</option>
                                         </select>
                                     </div>
@@ -188,7 +188,7 @@
                                             <option v-for="m in availableMonths" :key="m.value" :value="m.value">{{ m.label }}</option>
                                         </select>
                                     </div>
-                                    <span class="text-muted small">{{ filteredAscents.length }} ascent(s)</span>
+                                    <span class="text-muted small">{{ $t('summit.summit_page.ascents_count', { n: filteredAscents.length }) }}</span>
                                 </div>
 
                                 <div v-if="filteredAscents.length === 0" class="text-center py-4 text-muted">
@@ -273,7 +273,7 @@
                             <!-- Top climbers -->
                             <div v-if="topClimbers.length > 0" style="margin-top:20px; padding:16px; background:#f9f9f9; border-radius:8px">
                                 <h5 style="margin-top:0; margin-bottom:12px; font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:#666">
-                                    <i class="fa fa-trophy" style="color:#f0a500"></i> Top Climbers
+                                    <i class="fa fa-trophy" style="color:#f0a500"></i> {{ $t('summit.summit_page.top_climbers') }}
                                 </h5>
                                 <div v-for="(c, i) in topClimbers" :key="i" class="summit-top-climber">
                                     <span class="summit-top-climber-rank">{{ i + 1 }}</span>
@@ -329,8 +329,8 @@
 
         <metaData
             v-if="summit"
-            :title="summit.title + ' – Summit Climbing Georgia'"
-            :description="summit.description || 'Explore summit details and record your ascent in Georgia.'"
+            :title="$t('summit.summit_page.meta_title', { title: summit.title })"
+            :description="summit.description || $t('summit.summit_page.meta_description')"
             :image="summit.image ? '/public/images/summit_img/' + summit.image : '/public/images/meta_img/mountain.jpg'"
         />
 
@@ -407,7 +407,8 @@ import MakeAscentModal from '../../items/Modals/MakeAscentModal.vue'
 import AscentDetailModal from '../../items/Modals/AscentDetailModal.vue'
 import { formatMountGrade } from '../../../../mixins/grade_chart_mixin.js'
 
-const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+// short month name (0-11) in the page language
+const month_name = (i, lang) => new Date(2000, i, 1).toLocaleDateString(lang === 'ka' ? 'ka-GE' : 'en-GB', { month: 'short' })
 
 export default {
     name: 'SummitPage',
@@ -453,7 +454,7 @@ export default {
                 if (!isNaN(m)) counts[m] = (counts[m] || 0) + 1
             })
             const peak = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]
-            return peak ? MONTH_NAMES[peak[0]] : '—'
+            return peak ? month_name(Number(peak[0]), this.$i18n.locale) : '—'
         },
         topClimbers() {
             const climbers = {}
@@ -482,7 +483,7 @@ export default {
             return sorted.map(([key, count]) => {
                 const [year, month] = key.split('-')
                 return {
-                    label: MONTH_NAMES[parseInt(month) - 1] + ' ' + year.slice(2),
+                    label: month_name(parseInt(month) - 1, this.$i18n.locale) + ' ' + year.slice(2),
                     count,
                     pct: Math.round((count / max) * 100),
                 }
@@ -516,7 +517,7 @@ export default {
                     .filter(a => a.ascent_date && new Date(a.ascent_date).getFullYear() === this.filterYear)
                     .map(a => new Date(a.ascent_date).getMonth() + 1)
             )].sort((a, b) => b - a)
-            return months.map(m => ({ value: m, label: MONTH_NAMES[m - 1] }))
+            return months.map(m => ({ value: m, label: month_name(m - 1, this.$i18n.locale) }))
         },
         filteredAscents() {
             if (this.filterYear === null) return this.allAscents
@@ -677,7 +678,7 @@ export default {
         },
         formatDate(d) {
             if (!d) return '—'
-            return new Date(d).toLocaleDateString('en-GB', { year: 'numeric', month: 'short', day: 'numeric' })
+            return new Date(d).toLocaleDateString(this.$i18n.locale === 'ka' ? 'ka-GE' : 'en-GB', { year: 'numeric', month: 'short', day: 'numeric' })
         },
         guideRouteUrl(articleUrl) {
             const ssh = process.env.MIX_APP_SSH || 'http://'

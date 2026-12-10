@@ -256,12 +256,14 @@ class TourGuideService
                 'verified' => (int) $r->verificate === 1, 'completed' => (bool) $r->completed_at,
                 'verificate' => (int) $r->verificate === 1 ? 1 : 0, 'verified_at' => $r->verified_at, 'verify_method' => $r->verify_method,
                 'verify_sent_at' => $r->verify_sent_at, 'verify_sent_count' => $r->verify_sent_count, 'created_at' => $r->created_at,
+                'source' => $r->source, 'created_by' => $r->created_by,
                 'commission_amount' => $r->commission_amount, 'commission_percent' => $r->commission_percent, 'commission_paid' => (bool) $r->commission_paid_at,
                 'upcoming' => $r->check_in >= $today,
                 // trip answers (tour_gear.md) + message: the guide needs them to prepare
                 'climbing_experience' => $r->climbing_experience,
                 'gear_choice' => $r->gear_choice,
                 'gear_rent' => $r->gear_rent,
+                'gear_price_total' => $r->gear_price_total,
                 'gear_ready_at' => $r->gear_ready_at,
                 'transfer' => $r->transfer,
                 'country' => $r->country,
@@ -300,10 +302,17 @@ class TourGuideService
             'verify_method' => $r->verify_method,
             'verify_sent_at' => $r->verify_sent_at,
             'verify_sent_count' => $r->verify_sent_count,
+            // manual reservations (TourManualReservationService): where it came from, who added it
+            'source' => $r->source,
+            'source_note' => $r->source_note,
+            'created_by' => $r->created_by,
+            'created_by_name' => $r->created_by ? TourGuideService::user_name($r->created_by) : null,
+            'price_manual' => (bool) $r->price_manual,
             // trip details from the form — not private, the guide needs them to prepare
             'climbing_experience' => $r->climbing_experience,
             'gear_choice' => $r->gear_choice,
             'gear_rent' => $r->gear_rent,
+            'gear_price_total' => $r->gear_price_total,
             'gear_ready_at' => $r->gear_ready_at,
             'transfer' => $r->transfer,
             'tour_gear' => TourGearService::tour_gear($tour),
@@ -318,6 +327,8 @@ class TourGuideService
             'city' => $r->city,
             'text' => $r->text,
             'is_mine' => $me && (int) $r->guide_id === (int) $me->id,
+            // a guide edits the manual reservations they added (TourManualReservationService)
+            'can_edit' => $me && TourManualReservationService::can_edit($me, $r),
             'guide' => self::contact($r->guide_id),
             'tour' => $tour ? [
                 'id' => $tour->id,
@@ -372,6 +383,8 @@ class TourGuideService
             'summary' => TourScheduleService::summary($tour),
             'currency' => TourPriceService::currency($tour),
             'prices' => TourPriceService::rules($tour->id)->values(),
+            // gear list with rent prices (TourGearService, tour_gear.md#gear-prices)
+            'gear' => TourGearService::tour_gear($tour),
             'guides' => $guides,
             'my_reservations' => $me ? self::guide_reservations($me->id, $tour->id) : [],
             'public_url' => (int) $tour->published === 1 ? rtrim(config('app.app_ssh') . config('app.shop_url'), '/') . '/tour/' . $tour->url_title : null,
@@ -447,7 +460,7 @@ class TourGuideService
     }
 
     /**
-     * Fee snapshot: 15 % of the total when the guide in charge is not the general guide,
+     * Fee snapshot: 15 % of the total (tour price + gear rent, TourReservationService::amount) when the guide in charge is not the general guide,
      * cleared when the reservation is (back) with the general guide. A paid fee is never touched.
      * Called on every switch (manual / handover / guide removed).
      */
@@ -457,7 +470,8 @@ class TourGuideService
         $main = self::main_guide_id($r->tour_id);
         if ($r->guide_id && $main && (int) $r->guide_id !== (int) $main) {
             $r->commission_percent = self::COMMISSION_PERCENT;
-            $r->commission_amount = $r->price_total !== null ? round((float) $r->price_total * self::COMMISSION_PERCENT / 100, 2) : null;
+            $amount = TourReservationService::amount($r->price_total, $r->gear_price_total);
+            $r->commission_amount = $amount !== null ? round($amount * self::COMMISSION_PERCENT / 100, 2) : null;
         } else {
             $r->commission_percent = null;
             $r->commission_amount = null;
@@ -496,6 +510,13 @@ class TourGuideService
     }
 
     /** Contact of a guide for mails / modal ({name, email, phone}). */
+    /** "Name Surname" of a user (who added a manual reservation), null when gone. */
+    public static function user_name($user_id): ?string
+    {
+        $u = User::find($user_id, ['id', 'name', 'surname']);
+        return $u ? trim($u->name . ' ' . $u->surname) : null;
+    }
+
     public static function contact($user_id): ?array
     {
         if (!$user_id) return null;

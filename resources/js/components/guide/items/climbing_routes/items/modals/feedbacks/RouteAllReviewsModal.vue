@@ -16,7 +16,7 @@
                 <div class="row justify-content-center" v-show="is_loading">
                     <div class="col-md-4">
                         <div class="spinner-border text-primary" role="status">
-                            <span class="visually-hidden">Loading...</span>
+                            <span class="visually-hidden">{{ $t('blog.loading.loading') }}</span>
                         </div>
                         <p class="mt-2 text-muted">{{ $t('global.loading') }}</p>
                     </div>

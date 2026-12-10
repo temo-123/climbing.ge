@@ -98,7 +98,7 @@
 
         <metaData
             :title="$t('shop.meta.search')"
-            :description="'Search products, tours and services. All made in Georgia.'"
+            :description="$t('shop.meta.search_description')"
             :image="'/public/images/meta_img/shop.jpg'"
         />
     </div>

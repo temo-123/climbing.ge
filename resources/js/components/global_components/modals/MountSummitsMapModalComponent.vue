@@ -12,14 +12,14 @@
             @close="show = false"
         >
             <div class="mount-map-tabs" v-if="map && hasOsmData">
-                <div class="btn-group" role="group" aria-label="Map Source">
+                <div class="btn-group" role="group" :aria-label="$t('global.ui.map_source')">
                     <button
                         type="button"
                         class="btn btn-sm"
                         :class="{'btn-success': activeTab === 'google', 'btn-secondary': activeTab !== 'google'}"
                         @click="activeTab = 'google'"
                     >
-                        <i class="fa fa-map"></i> Google Map
+                        <i class="fa fa-map"></i> {{ $t('global.ui.google_map') }}
                     </button>
                     <button
                         type="button"

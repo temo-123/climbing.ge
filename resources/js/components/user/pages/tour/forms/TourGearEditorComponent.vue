@@ -25,6 +25,8 @@
                             <small v-if="g.us_description" class="d-block cg-tg__muted">{{ g.us_description }}</small>
                         </div>
                         <span class="cg-tg__chip" :class="{ 'is-warn': !g.rentable }">{{ g.rentable ? $t('admin.tour_gear.rentable') : $t('admin.tour_gear.not_rentable') }}</span>
+                        <!-- rent price per person per day (tour_gear.md#gear-prices) -->
+                        <span v-if="g.rentable" class="cg-tg__price" :class="{ 'is-free': !g.rent_price }">{{ price_text(g) }}</span>
                         <div class="cg-tg__switch" role="radiogroup">
                             <button type="button" :class="{ 'is-active': g.required }" :disabled="saving" @click="set_required(g, true)">{{ $t('admin.tour_gear.required') }}</button>
                             <button type="button" :class="{ 'is-active': !g.required }" :disabled="saving" @click="set_required(g, false)">{{ $t('admin.tour_gear.recommended') }}</button>
@@ -45,7 +47,7 @@
                     <div v-for="g in available" :key="g.id" class="cg-tg__item">
                         <div>
                             <strong>{{ g.us_name }}</strong><span v-if="g.ka_name" class="cg-tg__muted"> · {{ g.ka_name }}</span>
-                            <small class="d-block cg-tg__muted">{{ $t('admin.tour_gear.used_on', { n: g.tours_count }) }}<template v-if="!g.rentable"> · {{ $t('admin.tour_gear.not_rentable') }}</template></small>
+                            <small class="d-block cg-tg__muted">{{ $t('admin.tour_gear.used_on', { n: g.tours_count }) }}<template v-if="!g.rentable"> · {{ $t('admin.tour_gear.not_rentable') }}</template><template v-else> · {{ price_text(g) }}</template></small>
                         </div>
                         <button type="button" class="btn btn-sm btn-outline-primary" :disabled="saving" @click="add_existing(g)"><i class="fa fa-plus" aria-hidden="true"></i> {{ $t('admin.tour_gear.add_btn') }}</button>
                         <button type="button" class="btn btn-sm btn-link text-secondary" :disabled="saving" :title="$t('admin.tour_gear.edit')" @click="start_edit(g)"><i class="fa fa-pencil" aria-hidden="true"></i></button>
@@ -76,6 +78,15 @@
                         <label class="form-label" for="tg_ka_desc">{{ $t('admin.tour_gear.ka_desc') }}</label>
                         <input v-model="form.ka_description" id="tg_ka_desc" type="text" maxlength="500" class="form-control form-control-sm">
                     </div>
+                    <div class="col-md-6">
+                        <label class="form-label" for="tg_price">{{ $t('admin.tour_gear.rent_price') }}</label>
+                        <div class="input-group input-group-sm">
+                            <input v-model="form.rent_price" id="tg_price" type="number" min="0" step="0.5" class="form-control" :class="{ 'is-invalid': form_errors.rent_price }" :disabled="!form.rentable" :placeholder="$t('admin.tour_gear.rent_price_ph')">
+                            <span class="input-group-text">€</span>
+                            <div v-if="form_errors.rent_price" class="invalid-feedback">{{ form_errors.rent_price }}</div>
+                        </div>
+                        <small class="cg-tg__muted">{{ $t('admin.tour_gear.rent_price_help') }}</small>
+                    </div>
                     <div class="col-12">
                         <label class="form-check">
                             <input v-model="form.rentable" type="checkbox" class="form-check-input">
@@ -100,7 +111,9 @@
 </template>
 
 <script>
-const EMPTY = () => ({ us_name: '', ka_name: '', us_description: '', ka_description: '', rentable: true, required: true });
+import { money } from '../../../../../services/shop/tourPrice.js'
+
+const EMPTY = () => ({ us_name: '', ka_name: '', us_description: '', ka_description: '', rentable: true, rent_price: '', required: true });
 
 export default {
     name: 'TourGearEditor',
@@ -119,6 +132,8 @@ export default {
     },
     mounted() { this.load(); },
     methods: {
+        // "10 € / person / day" or "Free"
+        price_text(g) { return g.rent_price ? this.$t('admin.tour_gear.price_per_day', { price: money(g.rent_price) }) : this.$t('admin.tour_gear.free'); },
         toast(type, message) { this.$bus.$emit('toast', { type, message }); },
         fail(e) { this.toast('danger', (e.response && e.response.data && e.response.data.message) || this.$t('admin.tour_gear.failed')); },
         apply(data) {
@@ -156,16 +171,18 @@ export default {
 
         start_edit(g) {
             this.edit_id = g.id;
-            this.form = { us_name: g.us_name || '', ka_name: g.ka_name || '', us_description: g.us_description || '', ka_description: g.ka_description || '', rentable: !!g.rentable, required: true };
+            this.form = { us_name: g.us_name || '', ka_name: g.ka_name || '', us_description: g.us_description || '', ka_description: g.ka_description || '', rentable: !!g.rentable, rent_price: g.rent_price !== null && g.rent_price !== undefined ? g.rent_price : '', required: true };
             this.form_errors = {};
         },
         reset_form() { this.edit_id = null; this.form = EMPTY(); this.form_errors = {}; },
         save_item() {
             if (String(this.form.us_name).trim().length < 2) { this.form_errors = { us_name: this.$t('admin.tour_gear.err_name') }; return; }
             this.saving = true;
+            // not for rent → no price
+            const body = { ...this.form, rent_price: this.form.rentable && this.form.rent_price !== '' ? this.form.rent_price : null };
             const req = this.edit_id
-                ? axios.post('/set_tour/edit_gear/' + this.edit_id, this.form)
-                : axios.post('/set_tour/add_gear', { ...this.form, tour_id: this.tour_id });
+                ? axios.post('/set_tour/edit_gear/' + this.edit_id, body)
+                : axios.post('/set_tour/add_gear', { ...body, tour_id: this.tour_id });
             req.then(r => {
                 this.apply(r.data);
                 // an edited item: refresh its copy in this tour's list too
@@ -213,6 +230,8 @@ export default {
 .cg-tg__name strong { color: var(--cg-ink); }
 .cg-tg__muted { color: var(--cg-muted); }
 .cg-tg__chip { padding: .1rem .55rem; border-radius: 999px; background: #e3f5ec; color: #1f7a4d; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+.cg-tg__price { padding: .1rem .55rem; border-radius: 999px; background: var(--cg-accent-soft); color: var(--cg-accent-dark); font-size: .75rem; font-weight: 700; white-space: nowrap; }
+.cg-tg__price.is-free { background: var(--cg-chalk); color: var(--cg-muted); }
 .cg-tg__chip.is-warn { background: #fff3cd; color: #8a6100; }
 .cg-tg__switch { display: inline-flex; border: 1px solid var(--cg-line); border-radius: 999px; overflow: hidden; }
 .cg-tg__switch button { padding: .2rem .7rem; border: 0; background: transparent; font-size: .8rem; color: var(--cg-stone); }

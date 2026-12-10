@@ -11,7 +11,7 @@
 
       <div v-if="is_loading" class="text-center py-4">
         <i class="fa fa-spinner fa-spin fa-2x" aria-hidden="true"></i>
-        <p class="mt-2 text-muted">Logging in...</p>
+        <p class="mt-2 text-muted">{{ $t('global.ui.logging_in') }}</p>
       </div>
 
       <div v-else>
@@ -94,7 +94,7 @@
               type="email"
               class="form-control"
               v-model="email"
-              placeholder="Email address"
+              :placeholder="$t('auth.form.email')"
               autocomplete="email"
               required
             />
@@ -106,7 +106,7 @@
                 class="form-control"
                 style="padding-right: 42px;"
                 v-model="password"
-                placeholder="Password"
+                :placeholder="$t('auth.form.password_ph')"
                 autocomplete="current-password"
                 required
               />

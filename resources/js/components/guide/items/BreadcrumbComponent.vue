@@ -1,15 +1,17 @@
 <template>
-    <nav aria-label="breadcrumb">
+    <nav :aria-label="$t('global.ui.breadcrumb')">
         <ol class="breadcrumb">
             <li class="breadcrumb-item"><router-link :to="{name: 'index'}"><i class="fa fa-home" aria-hidden="true"></i> {{ $t("guide.breadcrumb home") }}</router-link></li>
-            <li class="breadcrumb-item"><router-link :to="{name: path_url}">{{ pretty(path) }}</router-link></li>
-            <li class="breadcrumb-item active" aria-current="page">{{ pretty(page) }}</li>
+            <li class="breadcrumb-item"><router-link :to="{name: path_url}">{{ category_label(path) }}</router-link></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ title || pretty(page) }}</li>
         </ol>
     </nav>
 </template>
 
 <script>
     export default {
+        // title: the page's real (translated) title; without it the URL slug is shown
+        props: { title: { type: String, default: '' } },
         data(){
             return{
                 general_pathname: window.location.pathname,
@@ -21,6 +23,11 @@
             }
         },
         methods: {
+            // "outdoor" → "კლდე" on Georgian pages (guide.breadcrumb.<slug>), slug text otherwise
+            category_label(slug) {
+                const key = 'guide.breadcrumb.' + slug;
+                return slug && this.$te(key) ? this.$t(key) : this.pretty(slug);
+            },
             // URL slugs like "Climbing_In_Sveri(Chiatura)" → "Climbing In Sveri (Chiatura)"
             pretty(slug) {
                 let text = String(slug || '');

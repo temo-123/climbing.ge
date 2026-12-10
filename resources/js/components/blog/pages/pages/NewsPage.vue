@@ -6,14 +6,14 @@
           <div class="container">
             <div class="row">
               <div v-if="loading" class="text-center">
-                <p>Loading news...</p>
+                <p>{{ $t('blog.loading.news') }}</p>
               </div>
               <div v-else-if="news">
                 <article class="blog-post">
                   <header class="mb-4">
                     <h1 class="display-4">{{ news.title }}</h1>
                     <div class="d-flex align-items-center text-muted">
-                      <small>Created • {{ formatDate(news.created_at) }}</small>
+                      <small>{{ $t('blog.loading.created', { date: formatDate(news.created_at) }) }}</small>
                     </div>
                   </header>
                   <div class="content" v-html="news.content"></div>

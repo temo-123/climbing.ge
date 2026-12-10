@@ -30,7 +30,7 @@
                 <div v-if="!loading" class="row summit-index-stats">
                     <div class="col-4 text-center">
                         <div class="summit-index-stat-num">{{ summits.length }}</div>
-                        <div class="summit-index-stat-lbl">Summits</div>
+                        <div class="summit-index-stat-lbl">{{ $t('summit.index.stat_summits') }}</div>
                     </div>
                     <div class="col-4 text-center">
                         <div class="summit-index-stat-num">
@@ -38,7 +38,7 @@
                                 ? Math.max(...summits.filter(s => s.height).map(s => s.height)).toLocaleString() + 'm'
                                 : '—' }}
                         </div>
-                        <div class="summit-index-stat-lbl">Highest peak</div>
+                        <div class="summit-index-stat-lbl">{{ $t('summit.index.stat_highest') }}</div>
                     </div>
                     <div class="col-4 text-center">
                         <div class="summit-index-stat-num">
@@ -46,7 +46,7 @@
                                 ? Math.round(summits.filter(s=>s.height).reduce((a,s)=>a+s.height,0)/summits.filter(s=>s.height).length).toLocaleString() + 'm'
                                 : '—' }}
                         </div>
-                        <div class="summit-index-stat-lbl">Avg elevation</div>
+                        <div class="summit-index-stat-lbl">{{ $t('summit.index.stat_avg') }}</div>
                     </div>
                 </div>
 
@@ -58,7 +58,7 @@
             <div class="container">
 
                 <h2 class="index_h2" style="font-size:180%">
-                    <i class="fa fa-flag-checkered"></i> Summits
+                    <i class="fa fa-flag-checkered"></i> {{ $t('summit.index.summits_title') }}
                 </h2>
 
                 <div v-if="loading" class="text-center py-5">
@@ -79,7 +79,7 @@
 
                     <div v-if="summits.length > 6" class="text-center" style="margin-top:20px">
                         <router-link to="/summits/list" class="btn btn-primary main-btn">
-                            <i class="fa fa-arrow-right"></i> View all {{ summits.length }} summits
+                            <i class="fa fa-arrow-right"></i> {{ $t('summit.index.view_all', { n: summits.length }) }}
                         </router-link>
                     </div>
                 </div>
@@ -98,17 +98,17 @@
         <div class="h-recent-work">
             <div class="container text-center">
                 <h2 class="index_h2" style="font-size:160%">
-                    <i class="fa fa-trophy" style="color:#f0a500"></i> Ready to climb?
+                    <i class="fa fa-trophy" style="color:#f0a500"></i> {{ $t('summit.index.ready_title') }}
                 </h2>
                 <p class="article_list_short_description" style="margin-bottom:24px">
-                    Reach the summit, scan the QR code, and your ascent is recorded forever.
+                    {{ $t('summit.index.ready_text') }}
                 </p>
                 <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:center;">
                     <router-link to="/summits/list" class="btn btn-success btn-lg main-btn">
-                        <i class="fa fa-flag-checkered"></i> Choose a Summit
+                        <i class="fa fa-flag-checkered"></i> {{ $t('summit.index.choose_summit') }}
                     </router-link>
                     <a v-if="isLoggedIn" :href="userAscentsUrl" class="btn btn-primary btn-lg main-btn">
-                        <i class="fa fa-list-ol"></i> My Ascents
+                        <i class="fa fa-list-ol"></i> {{ $t('summit.menu.my_ascents') }}
                     </a>
                 </div>
             </div>
@@ -138,7 +138,7 @@
                     <p>{{ $t('summit.scan_qr.instruction_scan') }}</p>
                     <div v-if="scanError" class="alert alert-danger">{{ scanError }}</div>
                     <div v-if="scannedData" class="alert alert-success">
-                        <strong>Scanned:</strong> {{ scannedData }}
+                        <strong>{{ $t('summit.index.scanned') }}</strong> {{ scannedData }}
                     </div>
                 </div>
             </div>
@@ -222,7 +222,7 @@ export default {
                 this.scanner = new Html5QrcodeScanner(this.$refs.scannerEl, config, false);
                 this.scanner.render(this.onScanSuccess, this.onScanError, this.onScanFailure);
             } catch (err) {
-                this.scanError = 'Scanner initialization failed: ' + err;
+                this.scanError = this.$t('summit.index.scan_init_failed', { error: String(err) });
             }
         },
         onScanSuccess(decodedText) {
@@ -232,7 +232,7 @@ export default {
             this.$router.push(decodedText.replace(window.location.origin, '') || '/summits/list');
         },
         onScanError() {},
-        onScanFailure(err) { this.scanError = 'Scan failed: ' + err; },
+        onScanFailure(err) { this.scanError = this.$t('summit.index.scan_failed', { error: String(err) }); },
         closeScanner() {
             if (this.scanner) { this.scanner.clear(); this.scanner = null; }
             this.isScanning = false;

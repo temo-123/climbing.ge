@@ -220,7 +220,7 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
         Route::controller(TourReservationController::class)->prefix('set_reservation')->group( function() {
             // Route::get('/get_all_reservations', 'get_all_reservations');
             // Route::get('/get_reservation/{id}', 'get_reservation');
-            Route::post('/create_reservation/{tour_id}', 'create_reservation');
+            // create_reservation → manual_reservation/add (TourManualReservationController)
             Route::post('/verifiation_reservation/{reservation_id}', 'verifiation_reservation');
             Route::post('/resend_verification/{reservation_id}', 'resend_verification');
             Route::post('/assign_guide/{reservation_id}', 'assign_guide');
@@ -252,6 +252,13 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
             Route::get('/reviews', 'reviews');
             Route::post('/reviews/{id}', 'set_review');
             Route::delete('/reviews/{id}', 'del_review');
+        });
+
+        // manual (custom) reservations: guests who booked by phone / WhatsApp / Facebook…
+        Route::controller(TourManualReservationController::class)->prefix('manual_reservation')->group( function() {
+            Route::get('/form_data', 'form_data');
+            Route::post('/add/{tour_id}', 'add')->whereNumber('tour_id');
+            Route::post('/edit/{reservation_id}', 'edit')->whereNumber('reservation_id');
         });
 
         Route::controller(TourReservationController::class)->prefix('get_reservation')->group( function() {

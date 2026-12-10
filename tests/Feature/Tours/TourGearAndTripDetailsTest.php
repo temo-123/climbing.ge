@@ -90,6 +90,61 @@ class TourGearAndTripDetailsTest extends TourTestCase
         $this->assertCount(2, TourGearService::tour_gear($tour), 'link removed with the item (CASCADE)');
     }
 
+    public function test_gear_rent_price_is_calculated_and_kept_with_the_reservation(): void
+    {
+        $tour = $this->tour();
+        $axe = TourGearService::save_item(['us_name' => 'Ice axe ' . uniqid(), 'rentable' => true, 'rent_price' => 10]);
+        $boots = TourGearService::save_item(['us_name' => 'Boots ' . uniqid(), 'rentable' => true, 'rent_price' => 7.5]);
+        $helmet = TourGearService::save_item(['us_name' => 'Helmet ' . uniqid(), 'rentable' => true]); // free
+        $gloves = TourGearService::save_item(['us_name' => 'Gloves ' . uniqid(), 'rentable' => false, 'rent_price' => 99]); // not for rent → no price
+        TourGearService::save_tour_gear($tour, collect([$axe, $boots, $helmet, $gloves])->map(fn ($g) => ['id' => $g->id, 'required' => true])->all());
+        $this->assertSame(10.0, TourGearService::tour_gear($tour)[0]['rent_price'], 'the form gets the price');
+
+        // (10 + 7.5) × 3 persons × 2 days = 105; the helmet is free, the gloves aren't rented
+        $all = [$axe->id => 'need', $boots->id => 'need', $helmet->id => 'need', $gloves->id => 'need'];
+        $this->book($tour, ['email' => 'price@example.test', 'gear' => $all])->assertOk()->assertJsonPath('price.gear_total', 105);
+        $r = Tour_reservation::where('email', 'price@example.test')->firstOrFail();
+        $this->assertSame(105.0, $r->gear_price_total);
+        $this->assertSame(540.0, $r->price_total, 'the tour price stays apart from the gear rent');
+        $this->assertNull($r->gear_rent[3]['price'], 'not for rent → no price');
+        $this->assertStringStartsWith('645', TourReservationService::price_lines($r)['with_gear']);
+
+        // the mails' price card: total with gear big, then the tour and the gear rent lines
+        Notification::assertSentOnDemand(ReservationVerifyEmail::class, function ($n, $channels, $notifiable) {
+            if (strtolower($notifiable->routes['mail'] ?? '') !== 'price@example.test') return false;
+            $html = (string) $n->toMail($notifiable)->render();
+            $this->assertStringContainsString('Price with gear rent', $html);
+            $this->assertMatchesRegularExpression('/645[^<]*<\/strong>/', $html, 'big number = tour + gear');
+            $this->assertMatchesRegularExpression('/Tour 540/', $html);
+            $this->assertMatchesRegularExpression('/Gear rent 105/', $html);
+            $this->assertStringContainsString('/day', $html);
+            $this->assertStringNotContainsString('&lt;span', $html, 'HTML not escaped by the markdown renderer');
+            return true;
+        });
+
+        // the fee and the revenue stats count tour + gear: 15 % of 645 with a helper guide
+        $this->assertSame(645.0, TourReservationService::amount($r->price_total, $r->gear_price_total));
+        $this->assertNull(TourReservationService::amount(null, 105), 'price on request → final price unknown');
+        $helper = $this->user(['name' => 'Helper']);
+        TourGuideService::add_guide($tour, $helper->id);
+        $r->guide_id = $helper->id;
+        TourGuideService::apply_commission($r);
+        $this->assertSame(round(645 * TourGuideService::COMMISSION_PERCENT / 100, 2), $r->commission_amount);
+
+        // a later price change doesn't touch the reservation
+        TourGearService::save_item(['us_name' => $axe->us_name, 'rentable' => true, 'rent_price' => 50], $axe);
+        $this->assertSame(105.0, $r->fresh()->gear_price_total);
+
+        // has everything / needs only free gear → no rent
+        $this->book($tour, ['email' => 'free@example.test', 'gear' => [$axe->id => 'have', $boots->id => 'have', $helmet->id => 'need', $gloves->id => 'have']])->assertOk();
+        $this->assertNull(Tour_reservation::where('email', 'free@example.test')->value('gear_price_total'));
+
+        // the rent price needs tour › edit and must be a number ≥ 0
+        Sanctum::actingAs($this->admin());
+        $this->postJson("/api/set_tour/edit_gear/{$axe->id}", ['us_name' => $axe->us_name, 'rent_price' => -1])->assertStatus(422);
+        $this->postJson("/api/set_tour/edit_gear/{$axe->id}", ['us_name' => $axe->us_name, 'rent_price' => 12.5])->assertOk()->assertJsonPath('item.rent_price', 12.5);
+    }
+
     public function test_gear_to_prepare_alert_counts_until_marked_prepared(): void
     {
         $tour = $this->tour();

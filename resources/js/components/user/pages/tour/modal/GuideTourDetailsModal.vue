@@ -106,6 +106,33 @@
                             </table>
                         </section>
 
+                        <!-- gear list + rent prices (per person / day) — docs/FUNCTIONS_DOCS/shop/tour_gear.md#gear-prices -->
+                        <section class="gt__card">
+                            <h4><i class="fa fa-shopping-bag" aria-hidden="true"></i> {{ $t('admin.tour_trip.tour_gear') }}</h4>
+                            <p v-if="!(tour.gear || []).length" class="gt__muted mb-0">{{ $t('admin.tour_gear.empty') }}</p>
+                            <table v-else class="table table-sm mb-0 gt__prices">
+                                <thead>
+                                    <tr>
+                                        <th>{{ $t('admin.tour_gear.item') }}</th>
+                                        <th class="text-end">{{ $t('admin.tour_gear.rent_price_col') }}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr v-for="g in tour.gear" :key="g.id">
+                                        <td>
+                                            {{ (lang === 'ka' && g.ka_name) || g.us_name }}
+                                            <small v-if="!g.required" class="gt__muted"> · {{ $t('shop.tour.trip.recommended') }}</small>
+                                        </td>
+                                        <td class="text-end text-nowrap">
+                                            <span v-if="!g.rentable" class="gt__muted">{{ $t('shop.tour.trip.not_for_rent') }}</span>
+                                            <template v-else-if="Number(g.rent_price) > 0">{{ $t('admin.tour_gear.price_per_day', { price: money(g.rent_price, tour.currency) }) }}</template>
+                                            <span v-else class="gt__muted">{{ $t('admin.tour_gear.free') }}</span>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </section>
+
                         <section class="gt__card">
                             <h4><i class="fa fa-users" aria-hidden="true"></i> {{ $t('admin.tour_guides.guides') }}</h4>
                             <div v-for="g in tour.guides" :key="g.user.id" class="gt__guide">
@@ -141,7 +168,7 @@
 
 <script>
 import { profile_img } from '../../../../../services/image/profileImage.js'
-import { money } from '../../../../../services/shop/tourPrice.js'
+import { money, reservation_amount } from '../../../../../services/shop/tourPrice.js'
 import { gear_label, transfer_label, experience_label, confirm_label, reservation_row_marks } from '../../../../../services/shop/tourTrip.js'
 import { schedule_summary } from '../../../../../services/shop/tourSchedule.js'
 import { get_auth_user } from '../../../../../services/authUser.js'
@@ -202,7 +229,7 @@ export default {
                 gear_label: gear_label(r, this.$t, this.$i18n.locale),
                 transfer_label: transfer_label(r, this.$t),
                 confirm_label: confirm_label(r, this.$t),
-                price_label: r.price_total !== null && r.price_total !== undefined ? money(r.price_total, r.price_currency) : this.$t('shop.tour.calc.on_request'),
+                price_label: reservation_amount(r) !== null ? money(reservation_amount(r), r.price_currency) : this.$t('shop.tour.calc.on_request'),
                 fee_label: r.commission_percent
                     ? (r.commission_amount !== null && r.commission_amount !== undefined ? money(r.commission_amount, r.price_currency) : r.commission_percent + '%') + ' · ' + (r.commission_paid ? this.$t('admin.tour_fee.paid') : this.$t('admin.tour_fee.unpaid'))
                     : '',

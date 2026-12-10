@@ -7,16 +7,16 @@
                         <span>{{ $t('shop.product.out_of_stock') }}</span>
                     </div>
                     <div class="image-nav prev-image" v-if="image_num > 0">
-                        <button @click="previes_product_image()" aria-label="Previous image" class="nav-btn"><</button>
+                        <button @click="previes_product_image()" :aria-label="$t('global.ui.prev_image')" class="nav-btn"><</button>
                     </div>
-                    <router-link :to="'product/'+product_data.global_product.url_title" aria-label="View product details">
+                    <router-link :to="'product/'+product_data.global_product.url_title" :aria-label="$t('global.ui.view_product')">
                         <div class="item-img">
                             <shop-img v-if="product_data.product_images && product_data.product_images.length" :src="'/public/images/product_option_img/'+get_product_image()" :alt="product_data.locale_product ? product_data.locale_product.title : ''" />
                             <shop-img v-else :src="'/public/images/site_img/demo_imgs/shop_demo.jpg'" :alt="product_data.locale_product ? product_data.locale_product.title : ''" />
                         </div>
                     </router-link>
                     <div class="image-nav next-image" v-if="image_num < (this.image_length - 1)">
-                        <button @click="next_product_image()" aria-label="Next image" class="nav-btn">></button>
+                        <button @click="next_product_image()" :aria-label="$t('global.ui.next_image')" class="nav-btn">></button>
                     </div>
                     <div class="badge discount-badge" v-if="hasDiscount">-{{ maxDiscount }}%</div>
                     <div class="badge new-badge" v-if="product_data.global_product && product_data.global_product.new_flag">{{ $t('shop.product.new') }}</div>
@@ -33,7 +33,7 @@
                         :class="{ active: index === image_num }"
                         @click="goToImage(index)"
                         class="dot"
-                        :aria-label="'Go to image ' + (index + 1)"
+                        :aria-label="$t('global.ui.go_to_image', { n: index + 1 })"
                     ></button>
                 </div>
             </div>
@@ -67,7 +67,7 @@
                         {{ product_data.locale_product.short_description }}
                     </p>
                     <div class="product-actions">
-                        <button class="quick-view-btn" @click="product_quick_view(product_data.global_product.id)" aria-label="Quick view">
+                        <button class="quick-view-btn" @click="product_quick_view(product_data.global_product.id)" :aria-label="$t('global.ui.quick_view')">
                             <i class="fa fa-eye"></i> {{ $t('shop.product.quick_view') }}
                         </button>
                         <favoriteProductButton :product_id="product_data.global_product.id" />

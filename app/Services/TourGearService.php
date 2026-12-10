@@ -28,6 +28,8 @@ class TourGearService
             'us_description' => $g->us_description,
             'ka_description' => $g->ka_description,
             'rentable' => (bool) $g->rentable,
+            // rent price per person per day (NULL = free / included in the tour)
+            'rent_price' => $g->rent_price !== null ? round((float) $g->rent_price, 2) : null,
         ];
         if ($required !== null) $out['required'] = $required;
         return $out;
@@ -63,6 +65,7 @@ class TourGearService
             'us_description' => isset($data['us_description']) && trim((string) $data['us_description']) !== '' ? trim($data['us_description']) : null,
             'ka_description' => isset($data['ka_description']) && trim((string) $data['ka_description']) !== '' ? trim($data['ka_description']) : null,
             'rentable' => array_key_exists('rentable', $data) ? (bool) $data['rentable'] : true,
+            'rent_price' => isset($data['rent_price']) && $data['rent_price'] !== '' && (float) $data['rent_price'] > 0 ? round((float) $data['rent_price'], 2) : null,
         ]);
         $gear->save();
         return $gear;
@@ -111,8 +114,9 @@ class TourGearService
     /**
      * The guest's gear answer, kept with the reservation:
      *   gear_choice: own (has everything) / rent (needs everything) / partial
-     *   gear_rent:   snapshot of the items they DON'T have [{id, us_name, ka_name, rentable}]
-     *                — names stay when an item is renamed or deleted later
+     *   gear_rent:   snapshot of the items they DON'T have [{id, us_name, ka_name, rentable, price}]
+     *                — names and prices stay when an item is renamed, repriced or deleted later
+     *   gear_price_total: rent of the rentable missing items for the group (gear_price), or null
      * Without a gear list: gear_choice own / rent as sent, no snapshot.
      */
     public static function answer_snapshot(?Tour $tour, array $data): array
@@ -120,15 +124,38 @@ class TourGearService
         $list = $tour ? self::tour_gear($tour) : [];
         if (!$list) {
             $choice = in_array($data['gear_choice'] ?? null, ['own', 'rent'], true) ? $data['gear_choice'] : null;
-            return ['gear_choice' => $choice, 'gear_rent' => null];
+            return ['gear_choice' => $choice, 'gear_rent' => null, 'gear_price_total' => null];
         }
         $answers = is_array($data['gear'] ?? null) ? $data['gear'] : [];
         $need = collect($list)->filter(fn ($g) => ($answers[$g['id']] ?? null) === 'need')
-            ->map(fn ($g) => ['id' => $g['id'], 'us_name' => $g['us_name'], 'ka_name' => $g['ka_name'], 'rentable' => $g['rentable']])
+            ->map(fn ($g) => ['id' => $g['id'], 'us_name' => $g['us_name'], 'ka_name' => $g['ka_name'], 'rentable' => $g['rentable'],
+                // only gear we rent out has a price
+                'price' => $g['rentable'] ? $g['rent_price'] : null])
             ->values()->all();
 
         $choice = !$need ? 'own' : (count($need) === count($list) ? 'rent' : 'partial');
-        return ['gear_choice' => $choice, 'gear_rent' => $need ?: null];
+        $persons = isset($data['persons']) ? (int) $data['persons'] : 0;
+        $days = isset($data['days']) ? (int) $data['days'] : 0;
+        return [
+            'gear_choice' => $choice,
+            'gear_rent' => $need ?: null,
+            'gear_price_total' => $need ? self::gear_price($need, $persons, $days)['total'] : null,
+        ];
+    }
+
+    /**
+     * Rent of the missing gear: every priced item × persons × days (each person needs
+     * their own piece, the price is per day). Same rule as gearPrice() in the shop form
+     * (services/shop/tourPrice.js).
+     * @return array ['per_person_day' => sum of item prices, 'total' => float|null (null = nothing priced)]
+     */
+    public static function gear_price(?array $snapshot, int $persons, int $days): array
+    {
+        $sum = collect($snapshot ?: [])
+            ->filter(fn ($g) => !empty($g['rentable']) && isset($g['price']) && (float) $g['price'] > 0)
+            ->sum(fn ($g) => (float) $g['price']);
+        if ($sum <= 0) return ['per_person_day' => 0.0, 'total' => null];
+        return ['per_person_day' => round($sum, 2), 'total' => round($sum * max($persons, 1) * max($days, 1), 2)];
     }
 
     /** The guest needs some or all of the gear (rent / partial). */

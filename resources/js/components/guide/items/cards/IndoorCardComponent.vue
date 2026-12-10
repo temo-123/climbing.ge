@@ -5,7 +5,7 @@
         <div class='col-md-6 indoor_img' @error.capture="image_failed = true">
             <favoriteHeart v-if="!is_coming_soon" :article_id="indoor.global_data.id" :category="indoor.global_data.category" />
             <div class="product-image" v-if="indoor.global_data.new_flag">
-                <div class="discount-percent-badge discount_percent_badge_for_indoor discount-badge-fourty">NEW</div>
+                <div class="discount-percent-badge discount_percent_badge_for_indoor discount-badge-fourty">{{ $t('global.ui.new_badge') }}</div>
             </div>
             <span v-if="alert_status" :class="['indoor_status_ribbon', 'indoor_status_ribbon_' + indoor.global_data.work_status]">
                 {{ $t('guide.article.work_status.' + indoor.global_data.work_status) }}

@@ -31,8 +31,8 @@ class AdminAlertsService
     private const TRACKED_TYPES = [
         'new_comments'         => ['comment', 'show', Comment::class, 'fa-comment-o', 'commentsAndReviewsList'],
         'new_product_feedback' => ['product_feedback', 'show', Product_feedback::class, 'fa-star-o', 'commentsAndReviewsList'],
-        'new_mtp_reviews'      => ['comment', 'show', Mtp_review::class, 'fa-map-signs', 'allRoutesReviews'],
-        'new_route_reviews'    => ['routes_rewiew', 'show', Sport_route_review::class, 'fa-road', 'allRoutesReviews'],
+        'new_mtp_reviews'      => ['comment', 'show', Mtp_review::class, 'fa-map-signs', 'commentsAndReviewsList'],   // route + multi-pitch reviews are tabs 3–4 there
+        'new_route_reviews'    => ['routes_rewiew', 'show', Sport_route_review::class, 'fa-road', 'commentsAndReviewsList'],
         'new_ascents'          => ['summit', 'show', SummitAscent::class, 'fa-flag-checkered', 'summitList'],
     ];
 

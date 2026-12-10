@@ -1403,7 +1403,8 @@
             "rd_today": "today",
             "rd_in_days": "in {n} days",
             "rd_days_ago": "{n} days ago",
-            "rd_mail_subject": "Your reservation: {tour}"
+            "rd_mail_subject": "Your reservation: {tour}",
+            "verify_method_manual": "added by hand"
         },
         "posts": {
             "posts_table": "Posts",
@@ -1505,7 +1506,9 @@
             "is_general_warehouse_question": "Is this warehouse general?",
             "is_sale_point_question": "Is this warehouse a sale point?",
             "add_warehouse_btn": "Add warehouse",
-            "save_warehouse_btn": "Save Warehouse"
+            "save_warehouse_btn": "Save Warehouse",
+            "section_warehouses": "Warehouses",
+            "section_stock": "Stock alerts"
         },
         "services": {
             "services_table": "Services",
@@ -3556,7 +3559,9 @@
             "summary_title": "Tour reservations",
             "open": "Open dashboard",
             "by_guide": "By guide (open trips)",
-            "trips": "trips"
+            "trips": "trips",
+            "unpriced": "{n} confirmed without a price — not counted",
+            "unpriced_hint": "The tour has no price for that duration / group size. Open the reservation → Edit details → Agreed price."
         },
         "tour_guides": {
             "title": "Manage tour & guides",
@@ -3674,7 +3679,8 @@
             "my_reservations": "My reservations",
             "no_upcoming": "No upcoming reservations.",
             "waiting": "Waiting for the guest to confirm the reservation by email",
-            "past": "Past {n}"
+            "past": "Past {n}",
+            "all_reservations": "All my reservations (full history)"
         },
         "gear_rental": {
             "title": "Gear rental",
@@ -4265,7 +4271,14 @@
             "saved": "Gear saved",
             "deleted": "Gear deleted",
             "err_name": "Enter a name (at least 2 characters).",
-            "delete_confirm": "Delete \"{name}\" from the gear list? It will be removed from {n} tour(s). Existing reservations keep the name."
+            "delete_confirm": "Delete \"{name}\" from the gear list? It will be removed from {n} tour(s). Existing reservations keep the name.",
+            "rent_price": "Rent price (per person / day)",
+            "rent_price_ph": "Empty = free",
+            "rent_price_help": "Guests who need this item pay this price × persons × days. Leave empty if it is included in the tour price.",
+            "price_per_day": "{price} / day",
+            "free": "Free",
+            "item": "Item",
+            "rent_price_col": "Rent (person / day)"
         },
         "tour_trip": {
             "title": "Trip details",
@@ -4297,7 +4310,12 @@
             "confirmed": "✓ Confirmed",
             "waiting": "⏳ Waiting for the guest",
             "mail_sent": "mail sent {when}",
-            "sent_times": "{n} times"
+            "sent_times": "{n} times",
+            "price_split": "Tour {tour} + gear rent {gear}",
+            "gear_rent_plus": "+ gear rent {price}",
+            "gear_rent": "Gear rent",
+            "gear_no_price": "Free (no rent price set)",
+            "n_persons": "{n} persons"
         },
         "tour_trip_tools": {
             "title": "Trip tools",
@@ -4545,6 +4563,78 @@
             "check_missing": "{day}: a training no longer exists.",
             "check_extra_main": "{day}: a warm-up / cool-down is in the main workouts.",
             "check_no_ka": "No Georgian text — Georgian users will see English."
+        },
+        "tour_manual": {
+            "add_title": "Add a reservation by hand",
+            "edit_title": "Edit reservation",
+            "add_btn": "Add reservation",
+            "save": "Save changes",
+            "open_btn": "Add reservation",
+            "lead": "For guests who booked outside the website: by phone, WhatsApp, Messenger, in person… It shows in every table, the calendar, capacity, trip sheets, fees and stats like a website booking.",
+            "block_booking": "Booking",
+            "block_guest": "Guest",
+            "block_trip": "Trip & price",
+            "block_details": "Trip details",
+            "block_status": "Status & emails",
+            "tour": "Tour",
+            "choose_tour": "Choose a tour…",
+            "unpublished": "not published",
+            "no_tours": "You have no tours to book. Ask an admin to add you as a guide of a tour.",
+            "source": "Booked via",
+            "source_site": "Website form",
+            "source_note": "Note about the source",
+            "source_note_ph": "e.g. WhatsApp +995 …, via a partner agency, friend of Nino…",
+            "sources": {
+                "phone": "Phone call",
+                "whatsapp": "WhatsApp",
+                "viber": "Viber",
+                "messenger": "Facebook Messenger",
+                "instagram": "Instagram",
+                "email": "Email",
+                "walk_in": "In person",
+                "partner": "Partner / agency",
+                "other": "Other"
+            },
+            "phone": "Phone",
+            "country": "Country",
+            "city": "City",
+            "contact_hint": "A name and a phone number or an email are enough — fill in the rest when you know it.",
+            "start_date": "Start date",
+            "past_date": "A past date — the trip is recorded as it happened.",
+            "ignore_capacity": "Add anyway (over the daily limit)",
+            "guide_auto": "Automatic (the tour's general guide)",
+            "price": "Price",
+            "price_on_request": "on request",
+            "from_rules": "from the tour's prices",
+            "price_agreed": "Agreed price (set by hand)",
+            "optional": "optional",
+            "unknown": "Not known yet",
+            "gear_have": "Has it",
+            "gear_need": "Needs it",
+            "gear_own": "Has all the gear",
+            "gear_rent": "Needs all the gear",
+            "emergency_name": "Emergency contact",
+            "emergency_phone": "Emergency phone",
+            "health_notes": "Health, allergies, diet",
+            "notes": "Notes",
+            "notes_ph": "What the guest asked for, what was agreed…",
+            "confirmed": "Confirmed with the guest",
+            "confirmed_hint": "Counts as confirmed right away. The guide in charge gets the confirmed-reservation email.",
+            "unconfirmed_hint": "Stays \"waiting for the guest\" (red row) until you confirm it in the details.",
+            "notify_guest": "Send the guest an email",
+            "notify_confirmed_hint": "The guest gets the \"Your reservation is confirmed\" email with the trip, price and guide contacts.",
+            "notify_unconfirmed_hint": "The guest gets the normal email with a link to confirm the reservation.",
+            "notify_no_email": "Add an email to send the guest a message.",
+            "load_failed": "Could not load the tours. Try again.",
+            "save_failed": "Could not save the reservation. Try again.",
+            "added": "Reservation added",
+            "saved": "Reservation saved",
+            "edit_btn": "Edit details",
+            "manual_badge": "Added by hand",
+            "added_by": "Added by {name}",
+            "via": "via {source}",
+            "price_agreed_note": "Agreed price · {n} persons",
+            "no_price_warning": "The tour has no price for this duration and group size. Set an agreed price, otherwise the booking isn't counted in the money cards, revenue and guide fee."
         }
     },
     "guide": {
@@ -4710,7 +4800,22 @@
             "sector": "Sector",
             "grade": "Grade",
             "all_sectors": "All sectors",
-            "shown": "{n} of {total} routes"
+            "shown": "{n} of {total} routes",
+            "info": "Info",
+            "trad": "Trad",
+            "top_rope": "Top rope",
+            "boulder": "Boulder",
+            "multipitch": "Multi-pitch",
+            "more_info": "More information",
+            "route_highlighted": "#{num} {name} highlighted in green",
+            "route_deselect": "— click the row again to deselect",
+            "route_click_hint": "Click a row to highlight the route on the image",
+            "pitch_highlighted": "Pitch {num}: {name} highlighted",
+            "pitch_deselect": "— click again to deselect",
+            "pitch_click_hint": "Click a row to highlight the pitch on the image",
+            "no_sectors": "No sectors found",
+            "loading_sectors": "Loading sectors...",
+            "other_region": "Other"
         },
         "article_view": {
             "label": "View",
@@ -5500,6 +5605,20 @@
         "tech_tips": {
             "filter_label": "Filter tips by category",
             "all_categories": "All"
+        },
+        "breadcrumb": {
+            "outdoor": "Outdoor climbing",
+            "indoor": "Climbing gyms",
+            "ice": "Ice climbing",
+            "mountaineering": "Mountaineering",
+            "other": "Other activities",
+            "news": "News",
+            "event": "Events",
+            "tech_tip": "Tech tips",
+            "special_article": "Special articles",
+            "partner": "Partners",
+            "spot_project": "Spot projects",
+            "climber": "Climbers"
         }
     },
     "shop": {
@@ -5543,7 +5662,10 @@
             "climbing wall": "Climbing Wall Price Calculator",
             "climbing_wall_title": "Climbing Wall Price Calculator",
             "climbing_wall_description": "Calculate climbing wall price. Get instant pricing for your climbing wall project.",
-            "mein_page_description": "Discover climbing gear, guided tours, and services at Climbing.ge – Georgia's premier outdoor sports marketplace."
+            "mein_page_description": "Discover climbing gear, guided tours, and services at Climbing.ge – Georgia's premier outdoor sports marketplace.",
+            "products_description": "Climbing products. All products made in Georgia.",
+            "services_description": "Climbing and mountaineering services.",
+            "search_description": "Search products, tours and services. All made in Georgia."
         },
         "menu": {
             "products": "Products",
@@ -5731,7 +5853,16 @@
                 "mat_height": "Safety mat height dimension",
                 "mat_width": "Safety mat width dimension",
                 "mat_depth": "Safety mat depth dimension"
-            }
+            },
+            "auto_calculated": "Auto-calculated",
+            "per_hold": "${price} per hold",
+            "holds_total": "~{n} holds total",
+            "vat_added": "{vat}% added to subtotal",
+            "legend_wall": "Wall",
+            "legend_mat": "Safety mat",
+            "fill_form": "Fill in the form to see your price estimate",
+            "loading_3d": "Loading 3D preview...",
+            "enter_dimensions_3d": "Enter wall dimensions to see the 3D preview"
         },
         "product": {
             "delivery_online_order": "Delivery: {days} business days",
@@ -5966,7 +6097,8 @@
                 "one_person": "1 person",
                 "n_persons": "{n} persons",
                 "max_persons": "Max {n} persons for this tour",
-                "max_persons_err": "This tour takes at most {n} persons."
+                "max_persons_err": "This tour takes at most {n} persons.",
+                "with_gear": "Tour {tour} + gear rent {gear}"
             },
             "reserve": {
                 "title": "Calculate the price and reserve your tour",
@@ -6033,7 +6165,10 @@
                 "need_all": "I need everything",
                 "not_for_rent": "not for rent",
                 "answered": "{n} of {total} answered",
-                "you_need": "You need"
+                "you_need": "You need",
+                "rent_cost": "Gear rent",
+                "rent_cost_short": "gear rent {price}",
+                "price_per_day": "{price} / day"
             },
             "safety": {
                 "title": "Emergency contact & health",
@@ -6261,6 +6396,9 @@
         "recently_viewed": {
             "title": "Recently viewed",
             "clear": "Clear"
+        },
+        "production": {
+            "requirements_ph": "Write your requirements"
         }
     },
     "films": {
@@ -6439,7 +6577,17 @@
             "scan_instruction": "Scan this QR at the summit to record your ascent",
             "details_btn": "Details",
             "ascent_btn": "Ascent",
-            "add_archive_ascent": "Add archive ascent"
+            "add_archive_ascent": "Add archive ascent",
+            "climbers": "Climbers",
+            "peak_month": "Peak month",
+            "routes_title": "Climbing routes",
+            "activity_title": "Ascent activity",
+            "all_time": "All time",
+            "ascents_count": "{n} ascent(s)",
+            "top_climbers": "Top climbers",
+            "google_maps": "Google Maps",
+            "meta_title": "{title} – Summit Climbing Georgia",
+            "meta_description": "Explore summit details and record your ascent in Georgia."
         },
         "ascent_page": {
             "loading": "Loading summit...",
@@ -6478,7 +6626,28 @@
             "archive_login_required": "Log in to add an old ascent to the archive.",
             "archive_date": "Ascent date",
             "archive_time": "Ascent time",
-            "optional": "optional"
+            "optional": "optional",
+            "from_summit": "{distance} from summit",
+            "too_far": "You are {distance} from the summit — you must be within 20 m for GPS validation. Your ascent will still be recorded, but without GPS verification.",
+            "no_coords": "GPS coordinates are not set for this summit.",
+            "first_name_ph": "Your first name",
+            "last_name_ph": "Your last name",
+            "email_label": "Email",
+            "email_hint": "(optional — links to your account if found)",
+            "select_route": "-- Select route (optional) --",
+            "other_route": "Other route...",
+            "route_name": "Route name",
+            "route_name_ph": "Enter route name",
+            "comment_ph": "Notes about your ascent...",
+            "photo": "Photo",
+            "photo_hint": "You can use your camera to take a photo directly.",
+            "submit_failed": "Failed to record the ascent. Please try again.",
+            "gps_https": "GPS verification requires a secure (HTTPS) connection.",
+            "gps_unsupported": "Geolocation is not supported by your browser.",
+            "gps_denied": "Location access was denied. You can continue without GPS verification.",
+            "gps_unavailable": "Location information is unavailable.",
+            "gps_timeout": "Location request timed out.",
+            "gps_unknown": "An unknown error occurred while getting your location."
         },
         "search": {
             "placeholder": "Search summits...",
@@ -6493,6 +6662,19 @@
         "track": {
             "badge": "GPS track",
             "row": "GPS track"
+        },
+        "index": {
+            "stat_summits": "Summits",
+            "stat_highest": "Highest peak",
+            "stat_avg": "Avg elevation",
+            "summits_title": "Summits",
+            "view_all": "View all {n} summits",
+            "ready_title": "Ready to climb?",
+            "ready_text": "Reach the summit, scan the QR code, and your ascent is recorded forever.",
+            "choose_summit": "Choose a summit",
+            "scanned": "Scanned:",
+            "scan_init_failed": "Scanner initialization failed: {error}",
+            "scan_failed": "Scan failed: {error}"
         }
     },
     "user": {
@@ -7176,7 +7358,10 @@
             "tour_trip_tools": "Trip tools",
             "today": "Today",
             "pick_list": "Pick list",
-            "stock_alerts": "Stock alerts"
+            "stock_alerts": "Stock alerts",
+            "my_ascents": "My ascents",
+            "guide_ascents": "Ascents (routes & multi-pitch)",
+            "favorites_favorite_films": "Favorite films"
         },
         "meta": {
             "site_name": "user.climbing.ge",
@@ -7317,7 +7502,25 @@
                 "seoDashboard": "SEO dashboard",
                 "verify_required": "Verify Your Email",
                 "age_restricted": "Age Restriction",
-                "gearRental": "Gear rental"
+                "gearRental": "Gear rental",
+                "taskPanel": "Tasks",
+                "myTasks": "My Tasks",
+                "myRouteAscents": "My Ascents",
+                "routeAscents": "Ascents",
+                "myGearRentals": "My Gear Rentals",
+                "contentReports": "Content Reports",
+                "pickList": "Pick List",
+                "todayPage": "Today",
+                "guidePage": "Guide Page",
+                "tourTripTools": "Trip Tools",
+                "seasonalCampaigns": "Seasonal campaigns",
+                "trainingCategoriesList": "Training Price Categories",
+                "trainingCategoryAdd": "Add Price Category",
+                "trainingCategoryEdit": "Edit Price Category",
+                "trainingPaymentsList": "Training Payments",
+                "user_privacy": "Privacy Policy",
+                "user_donation_terms": "Donation Terms",
+                "delete_account": "Delete Account"
             }
         },
         "delete_account": {
@@ -8009,6 +8212,32 @@
                 "country": "e.g. Georgia",
                 "city": "e.g. Tbilisi"
             }
+        },
+        "ui": {
+            "breadcrumb": "Breadcrumb",
+            "view_mode": "View mode",
+            "group_mode": "Group mode",
+            "prev_image": "Previous image",
+            "next_image": "Next image",
+            "go_to_image": "Go to image {n}",
+            "view_product": "View product details",
+            "quick_view": "Quick view",
+            "add_favorites": "Add to favorites",
+            "logo_alt": "climbing.ge logo",
+            "map_source": "Map source",
+            "google_map": "Google Map",
+            "go_back_confirm": "Are you sure you want to go back?",
+            "new_badge": "NEW",
+            "logging_in": "Logging in...",
+            "project_by": "Climbing In Georgia. Project by {name}",
+            "favorite_added": "Product added to your favorites!",
+            "favorite_error": "Could not add to favorites",
+            "select_option": "Please select an option!",
+            "route_link_missing": "This route can't be opened right now.",
+            "photo_preview": "Photo preview",
+            "ascent_photo": "Ascent photo",
+            "post_image": "Post image",
+            "by_climbing_ge": "By climbing.ge"
         }
     },
     "error": {
@@ -8190,6 +8419,80 @@
             "password_confirmation": "Confirm password",
             "password_mismatch": "Passwords do not match.",
             "birthday": "Date of birth"
+        },
+        "form": {
+            "login_title": "Log in",
+            "login_btn": "Log in",
+            "register_title": "Register",
+            "register_btn": "Register",
+            "or": "or",
+            "email": "Email address",
+            "email_ph": "Enter email",
+            "email_required": "Email is required",
+            "password": "Password",
+            "password_req": "Password *",
+            "password_ph": "Password",
+            "password_min_ph": "Password (min 8 characters)",
+            "password_required": "Password is required",
+            "confirm_password": "Confirm password *",
+            "confirm_password_ph": "Confirm password",
+            "new_password": "New password *",
+            "forgot_password": "Forgot your password?",
+            "toggle_password": "Show or hide password",
+            "remember": "Remember me",
+            "name": "Name",
+            "name_ph": "Enter name",
+            "surname": "Surname",
+            "surname_ph": "Enter surname",
+            "country": "Country",
+            "country_ph": "Enter country",
+            "city": "City",
+            "city_ph": "Enter city",
+            "phone": "Phone number",
+            "phone_ph": "Enter phone number",
+            "captcha_failed": "reCAPTCHA failed to load. Please reload the page and try again.",
+            "please_wait": "Please wait...",
+            "sending": "Sending...",
+            "loading": "Loading",
+            "register_done": "Registration successful! Please check your email to verify your account.",
+            "err_generic": "Something went wrong. Please try again.",
+            "err_invalid": "Email or password is incorrect",
+            "err_login": "Login failed. Please try again.",
+            "err_encryption": "Encryption error. Please refresh the page and try again.",
+            "err_init": "Could not start the login. Please refresh the page and try again.",
+            "err_social": "Social login failed. Please try again.",
+            "reset_title": "Reset password",
+            "reset_send": "Send password reset email",
+            "reset_sent": "A password reset link has been sent to {email}. Please check your inbox.",
+            "reset_valid": "The link is valid for 120 seconds.",
+            "reset_valid_hint": "Open the email and choose your new password right away — after that you'll need to request a new link.",
+            "back_to_login": "Back to login",
+            "save_new_password": "Save new password",
+            "password_saved": "Your password has been saved successfully.",
+            "go_to_login": "Go to login",
+            "confirm_leave": "Are you sure you want to go back?",
+            "create_title": "Create password",
+            "create_text": "Please create a password so you can also log in with email in the future.",
+            "create_btn": "Create password",
+            "created": "Password created successfully!",
+            "continue_dashboard": "Continue to dashboard",
+            "create_confirm_leave": "Are you sure you want to go back? You may not be able to log in to your account!",
+            "social_signing": "Signing you in with {provider}...",
+            "social_failed": "Login failed",
+            "social_redirect": "Something went wrong. Redirecting to login in {n}s...",
+            "go_now": "Go now",
+            "verifying": "Verifying your email...",
+            "verified": "Your email is verified!",
+            "verified_text": "All set — your account is fully active now.",
+            "go_dashboard": "Go to dashboard",
+            "login_continue": "Log in to continue",
+            "already_verified": "Already verified",
+            "already_verified_text": "This email was already confirmed — nothing more to do here.",
+            "verify_failed": "Verification failed",
+            "verify_invalid": "The verification link is invalid or has expired.",
+            "resend": "Resend verification email",
+            "resend_done": "Verification email sent! Please check your inbox.",
+            "resend_failed": "Could not send the verification email. Please log in and try again."
         }
     },
     "privacy": {
