@@ -171,3 +171,14 @@ The menu link gets the alert badges (`services/menuBadges.js`): orange = overdue
 Tests:
 - `tests/Feature/GearRentalTest.php`: prices, general warehouse, stock / availability / overdue, edit, cancel / return, private ID card, permissions, user search fields, linked service page.
 - `tests/Feature/GearRentalDeskToolsTest.php`: date-based availability, partial return / lost / late fee, edit keeps returns, receipt + reminder mails + ID clean-up, gear life / checks / stats, rent again + my rentals.
+
+## Calendar section
+
+Gear rental → **Calendar** (`?section=calendar`) is the shared [booking calendar](../../FRONTEND/FRONTEND.md#booking-calendar) over the active and history rentals (`rental_events()`, `services/calendarEvents.js`). Each rental is a bar from pick-up to due date (returned: to the return day; overdue: to today):
+- blue: booked, not picked up yet;
+- green: out now;
+- red: overdue;
+- grey: returned.
+
+The day count is gear pieces out. Clicking a rental opens its details.
+

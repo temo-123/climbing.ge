@@ -53,62 +53,15 @@
 
                 <!-- Calendar View -->
                 <div class="calendar-view-section">
-                    <!-- Calendar Navigation -->
-                    <div class="calendar-navigation">
-                        <button @click="previousMonth" class="btn btn-sm btn-outline-secondary">
-                            <i class="fa fa-chevron-left"></i>
-                        </button>
-                        <h4 class="current-month">{{ currentMonthYear }}</h4>
-                        <button @click="nextMonth" class="btn btn-sm btn-outline-secondary">
-                            <i class="fa fa-chevron-right"></i>
-                        </button>
-                        <button @click="goToToday" class="btn btn-sm btn-outline-info ms-2">{{ $t('admin.tour.today_btn') }}</button>
-                    </div>
-
-                    <!-- Calendar Grid -->
-                    <div class="calendar-grid">
-                        <!-- Weekday Headers -->
-                        <div class="calendar-header">
-                            <div v-for="day in weekDaysLocalized" :key="day" class="weekday">{{ day }}</div>
-                        </div>
-                        
-                        <!-- Calendar Days -->
-                        <div class="calendar-body">
-                            <div 
-                                v-for="(day, index) in calendarDays" 
-                                :key="index"
-                                class="calendar-day"
-                                :class="{
-                                    'other-month': !day.isCurrentMonth,
-                                    'today': day.isToday,
-                                    'has-reservations': day.reservations.length > 0
-                                }"
-                                @click="selectDay(day)"
-                            >
-                                <span class="day-number">{{ day.date }}</span>
-                                
-                                <!-- Reservations for this day -->
-                                <div class="day-reservations" v-if="day.reservations.length > 0">
-                                    <div 
-                                        v-for="reservation in day.reservations.slice(0, 3)" 
-                                        :key="reservation.id"
-                                        class="reservation-item"
-                                        :class="getReservationColor(reservation)"
-                                        @click.stop="showReservationDetails(reservation)"
-                                    >
-                                        <span class="reservation-name">{{ reservation.name }}</span>
-                                        <span class="reservation-persons">({{ reservation.persons }})</span>
-                                    </div>
-                                    <div
-                                        v-if="day.reservations.length > 3"
-                                        class="more-reservations"
-                                    >
-                                        +{{ day.reservations.length - 3 }} {{ $t('admin.tour.more_suffix') }}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <!-- the shared booking calendar (items/calendar): every day of a trip, filtered above -->
+                    <BookingCalendar
+                        mode="day"
+                        :events="cal_events"
+                        :selected="selected_key"
+                        :hint="$t('admin.tour_dashboard.cal_hint')"
+                        @select="select_date"
+                        @open="open_event"
+                    />
                 </div>
 
                 <!-- Selected Day Details Panel -->
@@ -254,12 +207,10 @@
         return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(8640000000000000);
     }
 
-// import StackModal from '@innologica/vue-stackable-modal';  // Global now
+import BookingCalendar from '../../../items/calendar/BookingCalendarComponent.vue'
 
     export default {
-        components: {
-            // StackModal,
-        },
+        components: { BookingCalendar },
         
         data(){
             return{
@@ -271,8 +222,7 @@
                 calendarId: 'primary',
                 lastSynced: null,
                 
-                // Calendar state
-                currentDate: new Date(),
+                // the day picked on the calendar → { fullDate, reservations } (panel under it)
                 selectedDay: null,
 
                 // Verification filter state
@@ -281,20 +231,6 @@
         },
 
         computed: {
-            weekDaysLocalized(){
-                return [
-                    this.$t('admin.tour.weekday_sun'),
-                    this.$t('admin.tour.weekday_mon'),
-                    this.$t('admin.tour.weekday_tue'),
-                    this.$t('admin.tour.weekday_wed'),
-                    this.$t('admin.tour.weekday_thu'),
-                    this.$t('admin.tour.weekday_fri'),
-                    this.$t('admin.tour.weekday_sat'),
-                ];
-            },
-            currentMonthYear(){
-                return this.currentDate.toLocaleString('default', { month: 'long', year: 'numeric' });
-            },
 
             // Filter reservations based on verification status
             filteredReservations(){
@@ -336,58 +272,27 @@
                 }).length;
             },
 
-            calendarDays(){
-                const year = this.currentDate.getFullYear();
-                const month = this.currentDate.getMonth();
-                
-                const firstDay = new Date(year, month, 1);
-                const lastDay = new Date(year, month + 1, 0);
-                const startDay = firstDay.getDay();
-                const totalDays = lastDay.getDate();
-                
-                const days = [];
-                const today = new Date();
-                today.setHours(0, 0, 0, 0);
 
-                // Previous month days
-                const prevMonthLastDay = new Date(year, month, 0).getDate();
-                for (let i = startDay - 1; i >= 0; i--) {
-                    days.push({
-                        date: prevMonthLastDay - i,
-                        fullDate: new Date(year, month - 1, prevMonthLastDay - i),
-                        isCurrentMonth: false,
-                        isToday: false,
-                        reservations: this.getReservationsForDate(new Date(year, month - 1, prevMonthLastDay - i))
-                    });
-                }
-
-                // Current month days
-                for (let i = 1; i <= totalDays; i++) {
-                    const fullDate = new Date(year, month, i);
-                    days.push({
-                        date: i,
-                        fullDate: fullDate,
-                        isCurrentMonth: true,
-                        isToday: fullDate.getTime() === today.getTime(),
-                        reservations: this.getReservationsForDate(fullDate)
-                    });
-                }
-
-                // Next month days
-                const remainingDays = 42 - days.length;
-                for (let i = 1; i <= remainingDays; i++) {
-                    days.push({
-                        date: i,
-                        fullDate: new Date(year, month + 1, i),
-                        isCurrentMonth: false,
-                        isToday: false,
-                        reservations: this.getReservationsForDate(new Date(year, month + 1, i))
-                    });
-                }
-
-                return days;
+            // rows → the shared calendar's shape: every day of the trip, green confirmed / yellow waiting
+            cal_events(){
+                const pad = n => String(n).padStart(2, '0');
+                return this.filteredReservations.map(r => {
+                    const d = local_date(r.check_in);
+                    if (d.getFullYear() > 9000) return null;
+                    return {
+                        id: r.id, name: [r.name, r.surname].filter(Boolean).join(' '),
+                        start: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()),
+                        days: Math.max(1, parseInt(r.days, 10) || 1), persons: r.persons,
+                        confirmed: r.verificate === true || r.verificate === 1 || r.verificate === '1',
+                        guide: r.guide_name || null,
+                    };
+                }).filter(Boolean);
             },
-
+            selected_key(){
+                if (!this.selectedDay || !this.selectedDay.fullDate) return '';
+                const d = this.selectedDay.fullDate, pad = n => String(n).padStart(2, '0');
+                return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+            },
             formatSelectedDayDate(){
                 if (!this.selectedDay) return '';
                 return this.selectedDay.fullDate.toLocaleDateString('default', { 
@@ -416,51 +321,11 @@
                 this.$emit('open-google-calendar-sync');
             },
 
-            previousMonth(){
-                this.currentDate = new Date(this.currentDate.getFullYear(), this.currentDate.getMonth() - 1, 1);
-            },
 
-            nextMonth(){
-                this.currentDate = new Date(this.currentDate.getFullYear(), this.currentDate.getMonth() + 1, 1);
-            },
 
-            goToToday(){
-                this.currentDate = new Date();
-            },
 
-            selectDay(day){
-                if (day.reservations.length > 0) {
-                    this.selectedDay = day;
-                }
-            },
 
-            getReservationsForDate(date){
-                return this.filteredReservations.filter(r => {
-                    const checkIn = local_date(r.check_in);
-                    return checkIn.toDateString() === date.toDateString();
-                });
-            },
 
-            getReservationColor(reservation){
-                const today = new Date();
-                today.setHours(0, 0, 0, 0);
-                const checkIn = local_date(reservation.check_in);
-                const isOld = checkIn < today;
-
-                // Old reservations get red color regardless of verification status
-                if (isOld) {
-                    return 'reservation-old';
-                }
-                
-                // Use verification status for coloring
-                if (reservation.verificate === true || reservation.verificate === 1 || reservation.verificate === '1') {
-                    // Verified - Green color
-                    return 'reservation-verified';
-                } else {
-                    // Not verified - Orange/Yellow color
-                    return 'reservation-not-verified';
-                }
-            },
 
             // Helper method to get icon color class based on reservation status
             getReservationIconColor(reservation){
@@ -507,6 +372,19 @@
                 }
             },
 
+            // a day on the calendar → the reservations on a trip that day
+            select_date(key){
+                const day = local_date(key);
+                const on_trip = this.cal_events.filter(e => {
+                    const start = local_date(e.start), end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + e.days - 1);
+                    return day >= start && day <= end;
+                }).map(e => this.reservations.find(r => r.id === e.id)).filter(Boolean);
+                this.selectedDay = { fullDate: day, reservations: on_trip };
+            },
+            open_event(id){
+                const r = this.reservations.find(x => String(x.id) === String(id));
+                if (r) this.showReservationDetails(r);
+            },
             showReservationDetails(reservation){
                 // Show details modal or expand in place
                 this.selectedDay = {
@@ -687,91 +565,19 @@
         margin-bottom: 20px;
     }
 
-    .calendar-navigation {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 15px;
-        margin-bottom: 20px;
-    }
 
-    .calendar-navigation h4 {
-        margin: 0;
-        min-width: 200px;
-        text-align: center;
-    }
 
-    .calendar-grid {
-        border: 1px solid var(--cg-line);
-        border-radius: 8px;
-        overflow: hidden;
-    }
 
-    .calendar-header {
-        display: grid;
-        grid-template-columns: repeat(7, 1fr);
-        background-color: var(--cg-ink-2);
-        color: white;
-    }
 
-    .weekday {
-        padding: 10px;
-        text-align: center;
-        font-weight: 600;
-    }
 
-    .calendar-body {
-        display: grid;
-        grid-template-columns: repeat(7, 1fr);
-    }
 
-    .calendar-day {
-        min-height: 100px;
-        padding: 8px;
-        border: 1px solid var(--cg-line);
-        cursor: pointer;
-        transition: background-color 0.2s;
-    }
 
-    .calendar-day:hover {
-        background-color: var(--cg-chalk);
-    }
 
-    .calendar-day.other-month {
-        background-color: #f1f3f5;
-        color: var(--cg-muted);
-    }
 
-    .calendar-day.today {
-        background-color: #e7f5ff;
-    }
 
-    .calendar-day.has-reservations {
-        background-color: #fff9db;
-    }
 
-    .day-number {
-        font-weight: 600;
-        display: block;
-        margin-bottom: 5px;
-    }
 
-    .day-reservations {
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-    }
 
-    .reservation-item {
-        padding: 3px 6px;
-        border-radius: 4px;
-        font-size: 11px;
-        color: white;
-        cursor: pointer;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
 
     /* Verification-based color coding */
     .reservation-verified {
@@ -822,21 +628,8 @@
     .reservation-orange { background-color: #fbbc04; }
     .reservation-purple { background-color: #8e44ad; }
 
-    .reservation-name {
-        font-weight: 500;
-    }
 
-    .reservation-persons {
-        font-size: 10px;
-        opacity: 0.9;
-    }
 
-    .more-reservations {
-        font-size: 10px;
-        color: var(--cg-stone);
-        text-align: center;
-        cursor: pointer;
-    }
 
     /* Selected Day Panel */
     .selected-day-panel {

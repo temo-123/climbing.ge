@@ -17,8 +17,8 @@ Table `seasonal_campaigns` (model `App\Models\User\SeasonalCampaign`):
 
 | Field | Meaning |
 |---|---|
-| `content_type` | `article` (areas, routes, gyms, tips of a category) or `sector` (sectors of the category's areas) |
-| `category` | `articles.category`: `outdoor`, `ice`, `mount_route`, `indoor`, `tech_tip`, `news`, `other` |
+| `content_type` | `article` (areas, routes, gyms, tips of a category), `sector` (sectors of the category's areas) or `tour` (published shop tours) |
+| `category` | articles / sectors: `articles.category` (`outdoor`, `ice`, `mount_route`, `indoor`, `tech_tip`, `news`, `other`). Tours: `any` (all tours) or a `tour_categories.id` — validated with `SeasonalCampaignService::categories_for()`; the form lists `options.tour_categories` |
 | `sun_filter` | sectors only. `shade` = all day in shade, shade in the afternoon, or shade after 15:00. `sun` = all day in sun. `any` |
 | `start_md` / `end_md` | season window `MM-DD`. It may wrap the new year (`12-01` → `02-28`). App timezone (`Asia/Tbilisi`) |
 | `every_days` | minimum days between two mails of this campaign to one person (3–365) |
@@ -30,7 +30,7 @@ Table `seasonal_campaigns` (model `App\Models\User\SeasonalCampaign`):
 | `enabled` | the daily job only runs enabled campaigns |
 | `last_run_at`, `last_run_sent` | set by each real run |
 
-Popularity: articles = 3 × favourites + comments. Sectors = number of routes. Sectors without routes, or with a placeholder name ("-"), are skipped.
+Popularity: articles = 3 × favourites + comments. Sectors = number of routes. Tours = confirmed reservations + 2 × reviews; tour campaigns' `interested` audience = the `add_new_tour` alert. Sectors without routes, or with a placeholder name ("-"), are skipped.
 
 **Every audience also needs:** a confirmed e-mail, not banned, not under 13, `seasonal_picks` not switched off (missing counts as on), and the master switch `all_off` not on ([notification_mute.md](notification_mute.md)).
 
@@ -45,7 +45,7 @@ Links carry `utm_source=climbing_email&utm_medium=email&utm_campaign=seasonal_<i
 
 ## Mail
 
-`resources/views/emails/seasonal/seasonal_campaign.blade.php`, `climbing` theme: the subject as the title, "Hi {name}", the intro, then one panel per item (area photo, linked title, facts + description, "Take a look →"). For sectors the facts line comes first, e.g. "14 routes · 5 min walk · shade in the afternoon · family friendly". Template strings follow the person's language.
+`resources/views/emails/seasonal/seasonal_campaign.blade.php`, `climbing` theme: the subject as the title, "Hi {name}", the intro, then one panel per item (area photo, linked title, facts + description, "Take a look →"). For sectors the facts line comes first, e.g. "14 routes · 5 min walk · shade in the afternoon · family friendly". **Tour campaigns** show tour cards instead of panels (`pick_for()` adds `card` = `MailTourService::card()` in the reader's language, link with the campaign UTM): one tour → the big `tour_card`, 2–3 → the 2-per-row `tour_grid` ([mail_design.md#tour-cards](../global/mail_design.md#tour-cards)). Template strings follow the person's language.
 
 ## Dashboard
 

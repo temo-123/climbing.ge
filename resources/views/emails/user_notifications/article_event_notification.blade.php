@@ -8,6 +8,9 @@ Hi,
 @if(!empty($data['product']))
 @include('emails.shop.partials.product_card', ['product' => $data['product'], 'cta' => $data['product_cta'] ?? null])
 @endif
+@if(!empty($data['tour']))
+@include('emails.tour.partials.tour_card', ['tour' => $data['tour']])
+@endif
 
 @component('mail::button', ['url' => $data['url']])
 Take a look

@@ -32,6 +32,7 @@ class TourGuestRequestNotification extends Notification implements ShouldQueue
             ->markdown('emails.tour.guest.staff_request', [
                 'title' => "Guest request: {$type}",
                 'r' => $r, 'req' => $q, 'url' => $this->url, 'dates' => $dates,
+                'tour_card' => \App\Services\MailTourService::for_reservation($r, 'us'),
             ]);
     }
 }

@@ -10,6 +10,7 @@ Vue 3 + Vite (via Laravel Mix) multi-subdomain SPA.
 - [Bundle & Boot](#bundle--boot)
 - [Directory Structure](#directory-structure)
 - [Global Components](#global-components)
+- [Booking calendar](#booking-calendar)
 - [Global Services](#global-services)
 - [Mixins](#mixins)
 - [State Management (Pinia)](#state-management-pinia)
@@ -501,6 +502,32 @@ The universal modal component. See [STACK_MODAL.md](STACK_MODAL.md) for full doc
 ```
 
 ---
+
+## Booking calendar
+
+There is **one** month calendar for bookings in the user panel: `resources/js/components/user/items/calendar/BookingCalendarComponent.vue`. Don't build another month grid; use this component and map your rows to its event shape.
+
+- **Look:** Monday-first month grid with ◀ month ▶ and Today. Every day of a trip is drawn as a bar: green = confirmed, yellow = waiting; a bar continues across days and restarts on Mondays. Today is an accent pill, each day shows its guest count, days off are striped, and there is a legend. On phones the bars shrink to coloured strips.
+- **Props:**
+  - `mode`: `view` (just look), `day` (pick a day → `@select('YYYY-MM-DD')`) or `range` (pick from → to → `@range({ from, to })`, with a prompt line);
+  - `events`: `[{ id, name, start, days, persons, confirmed, guide? }]`. This is exactly `get_reservation_stats` / `get_guide_reservation_stats` → `calendar`;
+  - `offs`: `[{ date_from, date_to, note }]`;
+  - `selected`, `from`, `to`, `min` (days before it can't be picked), `loading`, `hint` (legend text).
+- **Events and slots:** a bar emits `@open(id)`. `#title` sits left of the month switcher, `#tools` on the right (filters).
+- **Used by:**
+  - the reservations dashboard (`ReservationsDashboardComponent`, `view`), on the admin reservations page and the Guide page;
+  - the reservations calendar modal (`ToureReservationCalendarModal`, `day`; it maps the table rows, and the picked day lists the reservations on a trip that day);
+  - Trip tools: trip sheet (`day`) and days off (`range`);
+  - Gear rental → **Calendar** section (`view`; rental tones, `count_icon="fa-cube"`);
+  - the **Today** page "What's on" (`view`; tours + rentals with All / Tours / Rentals chips, data `shop_tools/today` → `calendar`).
+- **Built-in day list** (`day_list`, view mode): clicking a day picks it; under the grid the day's bookings are listed as cards (name, tour, count, day N of M, guide, status word from the legend), each opening `@open`. It starts on today. On by default for the reservations dashboard (admin page + Guide page), Today and Gear rental → Calendar. Trip tools and the reservations calendar modal use `mode="day"` because they show their own day.
+- **Built-in filter** (`filter: { field, label, all, title }`): a select built from the events' distinct `field` values (labels from `label`), hidden when there are fewer than 2 options; emits `@filter(value)`. The reservations dashboard filters by guide (`guide_id` / `guide`), so a guide's own dashboard has no select.
+- **Rows → events:** `services/calendarEvents.js`:
+  - `rental_events(rows, t)`: booked = info, out = ok, overdue = danger (the bar runs until today), returned = muted, cancelled left out;
+  - `rental_legend(t)`;
+  - `tour_events(rows, t)`, for calendars that mix kinds; each event carries `kind`, which comes back in `@open(id, event)`.
+- **Per-event options:** `tone` (ok / warn / danger / info / muted), `count`, `title`, `kind`. Props `legend: [{ tone, label }]` and `count_icon`.
+- **Not used by:** the public booking date picker (`shop/.../TourDatePickerComponent.vue`), which is a different control: available days and places left, in the public bundle.
 
 ## Global Services
 

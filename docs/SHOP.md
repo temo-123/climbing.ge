@@ -441,7 +441,7 @@ Shop content managed at `user.climbing.ge` under the **Shop** section.
 | **Big sales** | Products & categories → Big sales tab: date-ranged sale campaigns with discount groups, shop banner, "sale is coming" mail ([details](FUNCTIONS_DOCS/shop/sale_campaigns.md)) |
 | **Shipping Regions** | Shipping zone prices |
 | **Today** | Shop dashboard menu: orders to pack, rentals overdue / due / starting, trips today, low stock — per permission ([details](FUNCTIONS_DOCS/shop/today_page.md)) |
-| **Pick list / Stock alerts** | Pick list (Shop dashboard menu): open orders to pack with barcode check + Packed. Stock alerts (Warehouses page → "Stock alerts" tab, low-stock badge on the Warehouses menu entry): variants at / below their minimum stock and variants buyers wait for ([details](FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md)) |
+| **Pick list / Stock alerts** | Pick list (All orders page → "Pick list" tab, `?section=pick`; `/pick_list` redirects): open orders to pack with barcode check + Packed. Stock alerts (Warehouses page → "Stock alerts" tab, low-stock badge on the Warehouses menu entry): variants at / below their minimum stock and variants buyers wait for ([details](FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md)) |
 | **Trip tools** | Tour guide menu: trip sheet, guest requests, guide days off, fee statement, tour reviews ([details](FUNCTIONS_DOCS/shop/tour_trip_tools.md)) |
 
 Delivery periods (min/max business days) and the climbing wall calculator's prices are not in the Shop section. They're under **Site Options → Coefficients**, see [COEFFICIENTS.md](COEFFICIENTS.md).

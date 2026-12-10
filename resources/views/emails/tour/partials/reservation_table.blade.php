@@ -1,8 +1,11 @@
 {{-- Trip summary card, shared by the tour reservation mails. $show_phone = also phone + location + guide,
      $show_fee = the climbing.ge fee box (staff mails only — never the guest). --}}
 @if(isset($reservation) && $reservation)
+@if(!empty($reservation['tour_card']))
+@include('emails.tour.partials.tour_card', ['tour' => $reservation['tour_card']])
+@endif
 <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:18px 0;border-collapse:separate;border:1px solid #e3ded4;border-radius:10px;background:#f5f3ee;">
-@if(!empty($reservation['tour']))
+@if(!empty($reservation['tour']) && empty($reservation['tour_card']))
 <tr><td colspan="2" style="padding:14px 18px 10px;border-bottom:1px solid #e3ded4;"><span style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#87939b;">Tour</span><br><strong style="font-size:17px;color:#15212b;">{{ $reservation['tour'] }}</strong></td></tr>
 @endif
 @if(!empty($reservation['check_in']))

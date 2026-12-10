@@ -263,18 +263,10 @@ export default {
                                 ['show', 'shop_task'],
                             ]
                         },
-                        // orders table (moved here from the Shop group)
+                        // orders: tables + the pick list section (?section=pick) — stock alerts are a section of Warehouses (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md)
                         {
                             name: this.$t('user.nav.shop_all_orders'),
                             route: "/order/all_orders",
-                            permissions: [
-                                ['show', 'order'],
-                            ]
-                        },
-                        // pick list for open orders (barcode check) — stock alerts are a section of Warehouses (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md)
-                        {
-                            name: this.$t('user.nav.pick_list'),
-                            route: "/pick_list",
                             permissions: [
                                 ['show', 'order'],
                             ]

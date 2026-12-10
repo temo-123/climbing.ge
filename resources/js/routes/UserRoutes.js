@@ -166,7 +166,8 @@ const routes = [
             // pick list + staff "Today" (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md, today_page.md)
             // stock alerts moved into the Warehouses page (old links keep working)
             { path: 'stock_alerts', redirect: to => ({ name: 'warehousesList', params: to.params, query: { ...to.query, section: 'stock' } }) },
-            { path: 'pick_list', name: 'pickList', component: load('orders/PickListPage'), meta: {title: 'Pick List', permissions: [['show', 'order']]}},
+            // pick list = All orders → "Pick list" section (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md#pick-list)
+            { path: 'pick_list', redirect: to => ({ name: 'allOrders', params: to.params, query: { ...to.query, section: 'pick' } }) },
             { path: 'today', name: 'todayPage', component: load('today/TodayPage'), meta: {title: 'Today', permissions: [['show', 'order'], ['show', 'gear_rental'], ['show', 'tour_reservation'], ['show', 'tour_guide'], ['show', 'product']]}},
             // brands are a tab of Products & categories (the brands page file is gone)
             { path: 'product_brands', redirect: to => ({ name: 'productsList', params: to.params }) },

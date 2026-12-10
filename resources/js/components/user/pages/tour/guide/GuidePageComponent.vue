@@ -26,6 +26,40 @@
                     <section class="gp__panel">
                         <h2><i class="fa fa-compass" aria-hidden="true"></i> {{ $t('admin.guide_page.my_tours') }}</h2>
                         <p v-if="!data.tours.length" class="gp__muted">{{ $t('admin.guide_page.no_tours') }}</p>
+                        <!-- my results: tours, trips done, guests, rating, earned this year -->
+                        <div v-if="data.tours.length && data.stats" class="gp__cards">
+                            <div class="gp__card is-accent">
+                                <span class="gp__label"><i class="fa fa-compass" aria-hidden="true"></i> {{ $t('admin.guide_page.card_tours') }}</span>
+                                <strong>{{ data.stats.tours }}</strong>
+                                <span class="gp__sub">{{ $t('admin.guide_page.card_tours_sub', { n: data.stats.general_of }) }}</span>
+                            </div>
+                            <div class="gp__card is-ok">
+                                <span class="gp__label"><i class="fa fa-flag-checkered" aria-hidden="true"></i> {{ $t('admin.guide_page.card_done') }}</span>
+                                <strong>{{ data.stats.done }}</strong>
+                                <span class="gp__sub">{{ $t('admin.guide_page.card_done_sub', { n: data.stats.upcoming }) }}</span>
+                            </div>
+                            <div class="gp__card">
+                                <span class="gp__label"><i class="fa fa-users" aria-hidden="true"></i> {{ $t('admin.guide_page.card_guests') }}</span>
+                                <strong>{{ data.stats.guests_year }}</strong>
+                                <span class="gp__sub">{{ $t('admin.guide_page.card_guests_sub', { n: data.stats.guests_all }) }}</span>
+                            </div>
+                            <div class="gp__card" :class="data.stats.rating ? (data.stats.rating >= 4 ? 'is-ok' : 'is-warn') : ''">
+                                <span class="gp__label"><i class="fa fa-star" aria-hidden="true"></i> {{ $t('admin.guide_page.card_rating') }}</span>
+                                <strong>{{ data.stats.rating ? data.stats.rating + ' ★' : '—' }}</strong>
+                                <span class="gp__sub">
+                                    <template v-if="data.stats.reviews">{{ $t('admin.guide_page.card_rating_sub', { n: data.stats.reviews }) }}<template v-if="data.stats.guide_rating"> · {{ $t('admin.tour_trip_tools.guide_stars', { n: data.stats.guide_rating }) }}</template></template>
+                                    <template v-else>{{ $t('admin.guide_page.card_rating_none') }}</template>
+                                </span>
+                            </div>
+                            <div class="gp__card" :class="{ 'is-warn': data.stats.unpriced_year }">
+                                <span class="gp__label"><i class="fa fa-money" aria-hidden="true"></i> {{ $t('admin.guide_page.card_revenue') }}</span>
+                                <strong>{{ sums(data.stats.revenue_year) }}</strong>
+                                <span class="gp__sub">
+                                    <template v-if="data.stats.unpriced_year">⚠ {{ $t('admin.guide_page.card_revenue_unpriced', { n: data.stats.unpriced_year }) }}</template>
+                                    <template v-else>{{ $t('admin.guide_page.card_revenue_sub') }}</template>
+                                </span>
+                            </div>
+                        </div>
                         <tabsComponent
                             v-if="data.tours.length"
                             :table_data="tours_table"
@@ -82,7 +116,19 @@
         computed: {
             // admin table (TabsComponent): rows flattened to display fields
             tours_table() {
-                const rows = ((this.data && this.data.tours) || []).map(t => ({
+                const st = t => t.stats || {};
+                // next trip first, then the busiest tours
+                const sorted = [...((this.data && this.data.tours) || [])].sort((a, b) => {
+                    const na = st(a).next_trip || '9999', nb = st(b).next_trip || '9999';
+                    return na < nb ? -1 : na > nb ? 1 : (st(b).bookings || 0) - (st(a).bookings || 0);
+                });
+                const rows = sorted.map(t => ({
+                    bookings: st(t).bookings || 0,
+                    guests: st(t).guests || 0,
+                    done: st(t).done || 0,
+                    next_trip_label: st(t).next_trip ? this.short_date(st(t).next_trip) : '—',
+                    rating_label: st(t).rating ? st(t).rating + ' ★ (' + st(t).reviews + ')' : '—',
+                    revenue_label: st(t).revenue_year ? money(st(t).revenue_year, st(t).currency) : '—',
                     id: t.id,
                     title: this.tour_title(t),
                     category_label: t.category ? (this.$i18n.locale === 'ka' ? (t.category.ka || t.category.us) : t.category.us) : '',
@@ -106,6 +152,12 @@
                                 this.$t('admin.guide_page.published'),
                                 this.$t('admin.guide_page.col_guides'),
                                 this.$t('admin.guide_page.col_my_upcoming'),
+                                this.$t('admin.guide_page.col_next_trip'),
+                                this.$t('admin.guide_page.col_bookings'),
+                                this.$t('admin.guide_page.col_guests'),
+                                this.$t('admin.guide_page.col_done'),
+                                this.$t('admin.guide_page.col_rating'),
+                                this.$t('admin.guide_page.col_revenue'),
                                 this.$t('admin.guide_tour.details_btn'),
                             ],
                             body: [
@@ -116,9 +168,15 @@
                                 ['data', ['published'], 'bool'],
                                 ['data', ['guides_count']],
                                 ['data', ['my_upcoming']],
+                                ['data', ['next_trip_label']],
+                                ['data', ['bookings']],
+                                ['data', ['guests']],
+                                ['data', ['done']],
+                                ['data', ['rating_label']],
+                                ['data', ['revenue_label']],
                                 ['action_fun_id', 'show_tour', 'btn btn-sm btn-primary', '<i class="fa fa-eye" aria-hidden="true"></i>'],
                             ],
-                            perm: [['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no']],
+                            perm: [['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no'], ['no']],
                             row_marks: [
                                 { field: ['is_main'], when: 'true', class: 'cg-row-accent', label: this.$t('admin.tour_guides.general') },
                             ],
@@ -304,6 +362,11 @@
                 const r = [...((this.data && this.data.reservations) || []), ...(this.all_rows || [])].find(x => String(x.id) === String(reservation_id));
                 if (r && r.tour_id) this.show_tour(r.tour_id);
             },
+            short_date(v) {
+                const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v || ''));
+                return m ? new Date(+m[1], +m[2] - 1, +m[3]).toLocaleDateString(this.$i18n.locale === 'ka' ? 'ka-GE' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+            },
+            sums(obj) { const k = Object.keys(obj || {}); return k.length ? k.map(c => money(obj[c], c)).join(' + ') : money(0, 'EUR'); },
             tour_title(t) { return (this.$i18n.locale === 'ka' ? (t.ka_title || t.ka) : (t.us_title || t.us)) || t.us_title || t.us || ''; },
         },
     };
@@ -319,4 +382,14 @@
 .gp__panel h2 { display: flex; align-items: center; gap: .45rem; margin: 0 0 .75rem; font-size: .85rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--cg-stone); }
 .gp__panel h2 .fa { color: var(--cg-accent-dark); }
 .gp__muted { color: var(--cg-muted); }
+/* result cards (same look as the reservations dashboard cards) */
+.gp__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
+.gp__card { display: flex; flex-direction: column; gap: .15rem; padding: .85rem 1rem; border: 1px solid var(--cg-line); border-left: 4px solid var(--cg-line); border-radius: var(--cg-r); background: #fff; }
+.gp__card.is-accent { border-left-color: var(--cg-accent); }
+.gp__card.is-ok { border-left-color: #2fa36b; }
+.gp__card.is-warn { border-left-color: #e0a100; }
+.gp__label { font-size: .75rem; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--cg-muted); }
+.gp__label .fa { margin-right: .2rem; }
+.gp__card strong { font-family: var(--cg-font-display); font-size: 1.6rem; line-height: 1.15; color: var(--cg-ink); }
+.gp__sub { font-size: .82rem; color: var(--cg-stone); }
 </style>

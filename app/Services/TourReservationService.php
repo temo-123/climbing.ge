@@ -250,7 +250,7 @@ class TourReservationService
     public static function dashboard_stats(?int $guide_id = null): array
     {
         // cancelled / no-show / expired reservations are left out (TourTripService::state_stats counts them)
-        $rows = Tour_reservation::whereNull('status')->when($guide_id !== null, fn ($q) => $q->where('guide_id', $guide_id))->get(['id', 'tour_id', 'guide_id', 'name', 'check_in', 'days', 'persons', 'tour_language', 'price_total', 'gear_price_total', 'price_currency', 'verificate', 'created_at', 'completed_at', 'commission_percent', 'commission_amount', 'commission_paid_at']);
+        $rows = Tour_reservation::whereNull('status')->when($guide_id !== null, fn ($q) => $q->where('guide_id', $guide_id))->get(['id', 'tour_id', 'tour_title', 'guide_id', 'name', 'check_in', 'days', 'persons', 'tour_language', 'price_total', 'gear_price_total', 'price_currency', 'verificate', 'created_at', 'completed_at', 'commission_percent', 'commission_amount', 'commission_paid_at']);
         $fees = ['unpaid_count' => 0, 'unpaid' => [], 'paid' => [], 'to_complete' => 0];
         $guide_names = User::whereIn('id', $rows->pluck('guide_id')->filter()->unique())->get(['id', 'name', 'surname'])
             ->mapWithKeys(fn ($u) => [$u->id => trim($u->name . ' ' . $u->surname)]);
@@ -335,12 +335,14 @@ class TourReservationService
                     $calendar[] = [
                         'id' => $r->id,
                         'tour_id' => $r->tour_id,
+                        'tour' => $r->tour_title,   // the calendar's day list
                         'name' => $r->name,
                         'start' => $d->format('Y-m-d'),
                         'days' => max((int) $r->days, 1),
                         'persons' => (int) $r->persons,
                         'confirmed' => $confirmed,
                         'guide' => $r->guide_id ? ($guide_names[$r->guide_id] ?? null) : null,
+                        'guide_id' => $r->guide_id,
                         'language' => $r->tour_language,
                         'completed' => (bool) $r->completed_at,
                     ];
@@ -440,6 +442,8 @@ class TourReservationService
         $data['verified'] = self::is_verified($reservation);
         $data['price'] = self::price_lines($reservation);
         $data['gear_price'] = self::gear_price_line($reservation);
+        // the tour card above the trip table (emails/tour/partials/tour_card, MailTourService)
+        $data['tour_card'] = MailTourService::for_reservation($reservation, 'us');
 
         // full tour info (the "reservation confirmed" mails)
         $data['tour_info'] = $tour ? [

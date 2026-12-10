@@ -17,8 +17,8 @@ export function attention_defs(data) {
         ['moderation', 'comment_complaints', 'fa-flag', [{ name: 'commentsAndReviewsList' }], true],
         ['moderation', 'user_complaints', 'fa-user-times', [{ name: 'usersList', query: { view: 'list' } }], true],
         ['shop', 'open_orders', 'fa-truck', [orders, shop], true],
-        // pick list + stock alerts (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md)
-        ['shop', 'orders_to_pack', 'fa-archive', [{ name: 'pickList' }, orders], true],
+        // pick list = All orders → Pick list section; stock alerts (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md)
+        ['shop', 'orders_to_pack', 'fa-archive', [{ name: 'allOrders', query: { section: 'pick' } }, shop], true],
         // stock alerts = Warehouses → Stock alerts section: the menu badge shows on "Warehouses"
         ['shop', 'low_stock', 'fa-battery-quarter', [{ name: 'warehousesList', query: { section: 'stock' } }, shop], true],
         ['guide', 'hazard_reports', 'fa-exclamation-triangle', [guide], true],

@@ -29,7 +29,7 @@
                     <div class="col-sm-4">
                         <label class="form-label small" for="sc-cat">{{ $t('admin.seasonal.f_category') }}</label>
                         <select id="sc-cat" v-model="data.category" class="form-select">
-                            <option v-for="c in options.categories" :key="c" :value="c">{{ $t('admin.seasonal.category.' + c) }}</option>
+                            <option v-for="c in category_choices" :key="c.value" :value="c.value">{{ c.label }}</option>
                         </select>
                     </div>
                     <div class="col-sm-4" v-if="data.content_type === 'sector'">
@@ -164,9 +164,25 @@
             return { show: false, show_items: false, data: { ...EMPTY }, start: { m: 6, d: 1 }, end: { m: 8, d: 31 }, errors: [] }
         },
         computed: {
+            // tours: "All tours" + the tour categories; articles / sectors: the guidebook categories
+            category_choices() {
+                if (this.data.content_type === 'tour') {
+                    const ka = this.$i18n.locale === 'ka'
+                    return [{ value: 'any', label: this.$t('admin.seasonal.tour_any') }]
+                        .concat((this.options.tour_categories || []).map(c => ({ value: String(c.id), label: (ka ? c.ka : c.us) || c.us || c.ka })))
+                }
+                return (this.options.categories || []).map(c => ({ value: c, label: this.$t('admin.seasonal.category.' + c) }))
+            },
             months() {
                 const locale = this.$i18n.locale === 'ka' ? 'ka-GE' : 'en-GB'
                 return Array.from({ length: 12 }, (_, i) => new Date(2025, i, 1).toLocaleString(locale, { month: 'long' }))
+            },
+        },
+        watch: {
+            // switching articles ↔ tours: keep the category valid for the new type
+            'data.content_type'() {
+                const values = this.category_choices.map(c => c.value)
+                if (!values.includes(String(this.data.category))) this.data.category = values[0] || 'outdoor'
             },
         },
         methods: {

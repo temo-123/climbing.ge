@@ -18,7 +18,7 @@
                     <!-- orders -->
                     <section v-if="b.orders" class="td__card">
                         <h2><i class="fa fa-archive" aria-hidden="true"></i> {{ $t('admin.today.orders') }}
-                            <router-link :to="{ name: 'pickList' }" class="btn btn-sm btn-primary ms-auto">{{ $t('admin.today.open_pick_list') }}</router-link>
+                            <router-link :to="{ name: 'allOrders', query: { section: 'pick' } }" class="btn btn-sm btn-primary ms-auto">{{ $t('admin.today.open_pick_list') }}</router-link>
                         </h2>
                         <div class="td__nums">
                             <span :class="{ 'is-hot': b.orders.to_pack_count }"><strong>{{ b.orders.to_pack_count }}</strong>{{ $t('admin.today.to_pack') }}</span>
@@ -79,6 +79,25 @@
                         </ul>
                     </section>
 
+                    <!-- what's on: tours + rentals on the shared booking calendar (full width) -->
+                    <section v-if="data.calendar" class="td__card td__wide">
+                        <BookingCalendar
+                            mode="view"
+                            day_list
+                            :events="cal_events"
+                            :legend="cal_legend"
+                            :hint="$t('admin.calendar.today_hint')"
+                            @open="open_event"
+                        >
+                            <template #title><h3><i class="fa fa-calendar" aria-hidden="true"></i> {{ $t('admin.calendar.today_title') }}</h3></template>
+                            <template v-if="cal_kinds.length > 1" #tools>
+                                <button v-for="k in ['all', ...cal_kinds]" :key="k" type="button" class="td__chip" :class="{ 'is-on': cal_kind === k }" @click="cal_kind = k">
+                                    {{ k === 'all' ? $t('admin.calendar.all') : $t('admin.calendar.kind_' + k) }}
+                                </button>
+                            </template>
+                        </BookingCalendar>
+                    </section>
+
                     <!-- stock -->
                     <section v-if="b.stock" class="td__card">
                         <h2><i class="fa fa-battery-quarter" aria-hidden="true"></i> {{ $t('admin.today.stock') }}
@@ -98,18 +117,44 @@
                 </div>
             </div>
         </div>
+        <!-- a tour on the calendar opens its reservation (read-only for guides) -->
+        <tourReservationDetailsModal v-if="data && data.calendar && data.calendar.tours" ref="details" :guide="!$can('show', 'tour_reservation')" @verified="load" />
     </div>
 </template>
 
 <script>
 import breadcrumb from '../../items/BreadcrumbComponent.vue'
+import BookingCalendar from '../../items/calendar/BookingCalendarComponent.vue'
+import tourReservationDetailsModal from '../tour/modal/TourReservationDetailsModal.vue'
+import { rental_events, tour_events } from '../../../../services/calendarEvents.js'
 
 export default {
     name: 'TodayPage',
-    components: { breadcrumb },
-    data() { return { data: null, loading: false, timer: null } },
+    components: { breadcrumb, BookingCalendar, tourReservationDetailsModal },
+    data() { return { data: null, loading: false, timer: null, cal_kind: 'all' } },
     computed: {
         b() { return (this.data && this.data.blocks) || {} },
+        // which kinds this user's calendar has (tours / rentals, by permission)
+        cal_kinds() { const c = (this.data && this.data.calendar) || {}; return ['tours', 'rentals'].filter(k => c[k]) },
+        cal_events() {
+            const c = (this.data && this.data.calendar) || {}
+            const on = k => this.cal_kind === 'all' || this.cal_kind === k
+            const tours = on('tours') ? tour_events(c.tours, this.$t) : []
+            // rentals: blue (green is a confirmed tour), red overdue, grey returned; the day's
+            // count stays guests on trips — pieces are in the tooltip
+            const rentals = on('rentals') ? rental_events(c.rentals, this.$t).map(e => ({ ...e, count: 0, name: '🎒 ' + e.name, tone: e.tone === 'ok' ? 'info' : e.tone })) : []
+            return [...tours, ...rentals]
+        },
+        cal_legend() {
+            const l = []
+            if (this.cal_kinds.includes('tours') && this.cal_kind !== 'rentals') l.push({ tone: 'ok', label: this.$t('admin.calendar.tour_ok') }, { tone: 'warn', label: this.$t('admin.calendar.tour_warn') })
+            if (this.cal_kinds.includes('rentals') && this.cal_kind !== 'tours') l.push(
+                { tone: 'info', label: '🎒 ' + this.$t('admin.calendar.kind_rentals') },
+                { tone: 'danger', label: this.$t('admin.calendar.rental_danger') },
+                { tone: 'muted', label: this.$t('admin.calendar.rental_muted') },
+            )
+            return l
+        },
         today_label() { return new Date().toLocaleDateString(this.$i18n.locale === 'ka' ? 'ka-GE' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) },
     },
     mounted() {
@@ -121,6 +166,10 @@ export default {
         load() {
             this.loading = true
             axios.get('/shop_tools/today').then(r => { this.data = r.data }).catch(() => {}).finally(() => { this.loading = false })
+        },
+        open_event(id, ev) {
+            if (ev && ev.kind === 'rental') this.$router.push({ name: 'gearRental', query: { rental: id } })
+            else if (this.$refs.details) this.$refs.details.open_by_id(id)
         },
         time(v, with_date) {
             const d = new Date(String(v).replace(' ', 'T'))
@@ -137,6 +186,9 @@ export default {
     .td__head p { color: var(--cg-muted); margin: 0; text-transform: capitalize; }
     .td__grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
     .td__card { border: 1px solid var(--cg-line); border-radius: .75rem; padding: 1rem; background: var(--cg-surface, #fff); }
+    .td__wide { grid-column: 1 / -1; }
+    .td__chip { padding: .25rem .7rem; border: 1px solid var(--cg-line); border-radius: 999px; background: #fff; font-size: .82rem; font-weight: 700; color: var(--cg-ink); cursor: pointer; }
+    .td__chip.is-on { background: var(--cg-accent); border-color: var(--cg-accent); color: #fff; }
     .td__card h2 { display: flex; align-items: center; gap: .5rem; font-size: 1.1rem; font-weight: 700; margin-bottom: .75rem; }
     .td__card h3 { font-size: .8rem; text-transform: uppercase; color: var(--cg-muted); font-weight: 700; margin: .75rem 0 .25rem; }
     .td__nums { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .5rem; }

@@ -25,17 +25,21 @@ Your reservation is **confirmed** — thank you! Your guide already has it and w
 
 ## About the tour
 
+@if(empty($reservation['tour_card']))
 **{{ $reservation['tour_info']['title'] }}**
+@endif
 
 @if(mb_strlen($reservation['tour_info']['short_description'] ?? '') > 3)
 {{ $reservation['tour_info']['short_description'] }}
 @endif
 
+@if(empty($reservation['tour_card']))
 @if(!empty($reservation['tour_info']['location']))
 📍 {{ $reservation['tour_info']['location'] }}<br>
 @endif
 @if(!empty($reservation['tour_info']['duration']))
 ⏱ {{ $reservation['tour_info']['duration'] }}
+@endif
 @endif
 
 @component('mail::button', ['url' => $reservation['tour_info']['url']])

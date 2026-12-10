@@ -94,6 +94,14 @@ class NotificationDispatchService
                 report($e);   // a broken card never stops the mail
             }
         }
+        // tour mails (new tour, a tour changed): the tour card with photo + "from" price
+        if ($notifiable instanceof Tour) {
+            try {
+                $extra['tour'] = MailTourService::card($notifiable, $user->lang === 'ka' ? 'ka' : 'us', 'utm_source=climbing_email&utm_medium=email&utm_campaign=' . $notificationKey);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
         UserNotifications::dispatch($url, $text, $subject, $user->email, $extra)->onQueue('emails');
 
         return true;

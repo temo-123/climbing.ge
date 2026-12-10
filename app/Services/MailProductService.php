@@ -99,6 +99,16 @@ class MailProductService
         return $out;
     }
 
+    /** each option's first photo: option_id => file */
+    public static function option_photos(array $option_ids): array
+    {
+        $option_ids = array_values(array_unique(array_filter(array_map('intval', $option_ids))));
+        if (!$option_ids) return [];
+        return DB::table('option_images')->whereIn('option_id', $option_ids)->whereNotNull('image')->where('image', '!=', '')
+            ->orderBy('id')->get(['option_id', 'image'])->groupBy('option_id')
+            ->map(fn ($g) => $g->first()->image)->all();
+    }
+
     /** title in the mail's language (KA → EN fallback) */
     public static function title(?Product $p, string $loc = 'us', ?string $fallback = null): string
     {
@@ -144,15 +154,16 @@ class MailProductService
      * An order's items for the order mails + the totals (OrderService, same numbers as
      * the order screens). Prices are the order's snapshot, not today's prices.
      * @return array{items: array, totals: array}
-     *   items:  [{title, variant, url, image, quantity, price, old_price, total}]
+     *   items:  [{title, variant, parts, made_to_order, url, image, quantity, price, old_price, percent, total}]
+     *   image = the ordered option's own photo (a combination: its first part with one), else the product's
      *   totals: {subtotal, discount, discount_percent, shipping, total} (formatted; discount / shipping null when 0)
      *   labels: {products, discount, delivery, total} in the mail's language
      */
     public static function order_lines(?Order $order, string $loc = 'us'): array
     {
         $labels = $loc === 'ka'
-            ? ['products' => 'პროდუქტები', 'discount' => 'ფასდაკლება', 'delivery' => 'მიწოდება', 'total' => 'სულ']
-            : ['products' => 'Products', 'discount' => 'Discount', 'delivery' => 'Delivery', 'total' => 'Total'];
+            ? ['products' => 'პროდუქტები', 'discount' => 'ფასდაკლება', 'delivery' => 'მიწოდება', 'total' => 'სულ', 'includes' => 'შედის', 'made_to_order' => 'მზადდება შეკვეთით']
+            : ['products' => 'Products', 'discount' => 'Discount', 'delivery' => 'Delivery', 'total' => 'Total', 'includes' => 'Includes', 'made_to_order' => 'Made to order'];
         if (!$order) return ['items' => [], 'totals' => null, 'labels' => $labels];
         $lines = OrderService::line_items($order, $loc === 'ka' ? 'ka' : 'en');
         if (!$lines) return ['items' => [], 'totals' => null, 'labels' => $labels];
@@ -163,18 +174,37 @@ class MailProductService
         }
         $photos = self::photos(array_map(fn ($l) => $l['product']['id'] ?? 0, $lines), $prefer);
 
-        $items = array_map(function ($l) use ($photos, $loc) {
+        // combinations: their parts (names + photos), from the live combination
+        $combo_ids = array_values(array_filter(array_map(fn ($l) => !empty($l['is_combination']) ? ($l['option']['combination_id'] ?? null) : null, $lines)));
+        $parts = $combo_ids ? DB::table('product_option_combination_items as ci')->join('product_options as o', 'o.id', '=', 'ci.product_option_id')
+            ->whereIn('ci.combination_id', $combo_ids)->orderBy('ci.id')->get(['ci.combination_id', 'o.id', 'o.name'])->groupBy('combination_id') : collect();
+        // each ordered option's own first photo
+        $option_ids = array_merge(
+            array_map(fn ($l) => empty($l['is_combination']) ? (int) ($l['option']['id'] ?? 0) : 0, $lines),
+            $parts->flatten(1)->pluck('id')->map(fn ($id) => (int) $id)->all()
+        );
+        $option_photos = self::option_photos($option_ids);
+
+        $items = array_map(function ($l) use ($photos, $option_photos, $parts, $loc) {
             $pid = $l['product']['id'] ?? null;
             $cur = $l['currency'] ?? '₾';
             $was = $l['list_price'] !== null && $l['list_price'] > $l['item_price'] ? $l['list_price'] : null;
+            $combo_parts = !empty($l['is_combination']) ? $parts->get($l['option']['combination_id'] ?? 0, collect()) : collect();
+            $file = !empty($l['is_combination'])
+                ? $combo_parts->map(fn ($p) => $option_photos[(int) $p->id] ?? null)->filter()->first()
+                : ($option_photos[(int) ($l['option']['id'] ?? 0)] ?? null);
+            $file = $file ?: ($pid ? ($photos[$pid] ?? null) : null);
             return [
                 'title'     => $l['title'],
                 'variant'   => $l['option_name'] ?: null,
-                'url'       => ($pid && !empty($l['product']['url_title'])) ? self::product_url($l['product']['url_title'], $loc) : null,
-                'image'     => $pid ? self::image_url($photos[$pid] ?? null) : null,
+                'parts'     => $combo_parts->pluck('name')->filter()->values()->all(),
+                'made_to_order' => ($l['product']['sale_type'] ?? null) === 'custom_production',
+                'url'       => ($pid && !empty($l['product']['url_title'])) ? self::product_url($l['product']['url_title'], $loc, null, (empty($l['is_combination']) && !empty($l['option']['id'])) ? (int) $l['option']['id'] : null) : null,
+                'image'     => self::image_url($file),
                 'quantity'  => (int) $l['quantity'],
                 'price'     => self::money($l['item_price'], $cur),
                 'old_price' => $was !== null ? self::money($was, $cur) : null,
+                'percent'   => $was !== null && $was > 0 ? (int) round(100 - $l['item_price'] / $was * 100) : 0,
                 'total'     => self::money($l['total_price'], $cur),
             ];
         }, $lines);

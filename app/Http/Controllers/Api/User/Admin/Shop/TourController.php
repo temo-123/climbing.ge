@@ -126,6 +126,13 @@ class TourController extends Controller
         return response()->json(TourGuideService::guide_panel(Auth::user()));
     }
 
+    // Left-menu badge on the Guide page: my upcoming reservations (soon = within 7 days)
+    public function get_guide_badge()
+    {
+        if ($auth = PermissionService::authorize('tour_guide', 'show')) return $auth;
+        return response()->json(TourGuideService::guide_badge(Auth::id()));
+    }
+
     // Guide page → tour details modal: the tour's guides + guides in charge of its reservations (or `tour › show`)
     public function get_guide_tour($tour_id)
     {

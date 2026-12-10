@@ -7,6 +7,7 @@ An audit of every route in `resources/js/routes/UserRoutes.js` and every left-me
 | Merged page | Replaces | Tabs / sections | Route permission |
 |---|---|---|---|
 | **Warehouses** `/warehouses` (`warehouses/WarehousesListComponent.vue`) | Stock alerts `/stock_alerts` | Warehouses / Stock alerts (`?section=stock`, low-stock badge on the tab and on the menu entry) | `warehouse › show` or `product › show` |
+| **All orders** `/order/all_orders` (`orders/allOrderPageComponent.vue` + `orders/PickListComponent.vue`) | Pick list `/pick_list` (2026-12-10) | Orders (orders / shipping regions / donations tables) · Pick list (`?section=pick`, tab badge = orders to pack; the overview tile switches to it) | `order › show` |
 | **Ascents** (admin) `/route_ascents` (`routes_and_sectors/AscentsAdminPage.vue`) | Route ascents, Multi-pitch ascents `/mtp_ascents` | 1 sport routes (`route › show`) · 2 multi-pitch (`mtp › show`) | `route › show` or `mtp › show` |
 | **My ascents** `/my_route_ascents` (`myAscents/MyAscentsPage.vue`) | My route ascents, My multi-pitch ascents `/my_mtp_ascents`, My (summit) ascents `/my_ascents` | 1 routes (+ grade stats) · 2 multi-pitch · 3 summits (GPS track / Strava) | logged in |
 | **Comments & reviews** (admin) `/comments_and_reviews` | All route reviews `/all_routes_reviews` | 1 guidebook comments · 2 product feedback · 3 route reviews · 4 multi-pitch reviews | `comment › show` |
@@ -45,7 +46,6 @@ No migrations: no schema or permission changes. The merged routes reuse the exis
 |---|---|
 | Content reports vs Comments & reviews | Content reports is a queue for any reported content (articles, photos, users…) with open / handled states, not a list of comments. |
 | Today vs Shop dashboard vs Guide dashboard | Today is the daily to-do across shop, rentals and tours. The dashboards are per-team overviews (stats, data tabs, community moderation). They link to each other. |
-| Pick list vs All orders | The pick list is a packing tool (barcode scan, Packed) over open orders. All orders is the full order table with status changes. |
 | Favorite products / articles / events / films | Different content types with their own layouts (product cards, article map, event list, film cards). One Favorites page with tabs is possible later, but it is a redesign, not a merge. |
 | Trainings / plans / price categories / payments | Four different entities with their own add / edit forms. |
 | Mail vs Seasonal campaigns | Inbox vs scheduled campaign mailings; different data and permissions (`mail`, `seasonal_campaign`). |

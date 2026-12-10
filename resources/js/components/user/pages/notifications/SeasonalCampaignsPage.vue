@@ -93,7 +93,7 @@
                                 <div>
                                     <dt>{{ $t('admin.seasonal.f_content') }}</dt>
                                     <dd>
-                                        {{ $t('admin.seasonal.category.' + c.category) }} · {{ $t('admin.seasonal.type.' + c.content_type) }}<template v-if="c.content_type === 'sector' && c.sun_filter !== 'any'"> · {{ $t('admin.seasonal.sun.' + c.sun_filter) }}</template>
+                                        {{ category_label(c) }} · {{ $t('admin.seasonal.type.' + c.content_type) }}<template v-if="c.content_type === 'sector' && c.sun_filter !== 'any'"> · {{ $t('admin.seasonal.sun.' + c.sun_filter) }}</template>
                                         <button type="button" class="sc-items-link" :class="{ 'text-danger': !c.content_count }" @click="candidates_for = c">
                                             <i class="fa fa-th" aria-hidden="true"></i> {{ $t('admin.seasonal.items_available', { n: c.content_count }) }}
                                         </button>
@@ -217,6 +217,13 @@
         },
         mounted() { this.load() },
         methods: {
+            // tour campaigns keep a tour category id ('any' = all tours); the rest a guidebook category
+            category_label(c) {
+                if (c.content_type !== 'tour') return this.$t('admin.seasonal.category.' + c.category)
+                if (c.category === 'any') return this.$t('admin.seasonal.tour_any')
+                const tc = (this.options.tour_categories || []).find(t => String(t.id) === String(c.category))
+                return tc ? ((this.$i18n.locale === 'ka' ? tc.ka : tc.us) || tc.us) : c.category
+            },
             load() {
                 this.loading = true
                 return axios.get('set_seasonal_campaign/list')

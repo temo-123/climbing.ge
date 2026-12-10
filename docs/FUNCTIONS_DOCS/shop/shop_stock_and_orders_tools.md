@@ -42,7 +42,7 @@ An option counts when **all** of these hold:
 
 ## Pick list
 
-`/pick_list` (`order › show`; menu Shop Dashboard → Pick list). It lists the confirmed, open orders that aren't packed yet, oldest first. Open = not delivered / completed / failed / cancelled / sent (`ShopOrderToolsService::SENT_STATUSES`).
+A section of **All orders** (`/order/all_orders?section=pick`, `order › show`; tabs Orders | Pick list, component `orders/PickListComponent.vue`). The old `/pick_list` URL redirects there, and there is no separate menu entry. The tab badge shows the orders still to pack (the overview number until the list loads). It lists the confirmed, open orders that aren't packed yet, oldest first. Open = not delivered / completed / failed / cancelled / sent (`ShopOrderToolsService::SENT_STATUSES`).
 
 - **All items to take:** every variant summed over those orders, with barcode, stock in the general warehouse and number of orders. Red = less stock than needed.
 - **Per order:** buyer, phone, time, delivery / pickup (+ city or pickup point), and the lines with barcode and quantity (stock read from the order's warehouse).
@@ -51,8 +51,8 @@ An option counts when **all** of these hold:
   - The order card turns green when everything is ticked.
 - **Packed** (`order › edit`, `POST shop_tools/set_packed/{id}`) takes the order off the list. If not every line is ticked, it asks first. Only confirmed orders can be packed. "Show packed" brings packed ones back, with **Not packed** to undo.
 - **Print** prints the list without the scan controls.
-- "Open order" opens the orders page with that order's details (`/order/all_orders?order=ID`).
-- **Overview tile** `orders_to_pack` (urgent).
+- "Open order" opens that order's details modal right on the page (links from elsewhere use `/order/all_orders?order=ID`).
+- **Overview tile** `orders_to_pack` (urgent): on All orders it switches to the Pick list tab; elsewhere (Today page, shop dashboard) it links to `?section=pick`. No separate menu badge: these orders are already in the `open_orders` badge on All orders.
 
 Packing doesn't change the order's status (still set in the status modal). It only drives the pick list and the counts.
 

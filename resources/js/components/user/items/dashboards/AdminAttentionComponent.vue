@@ -71,7 +71,8 @@
             // without it such tiles just show the number
             self_click: { type: Boolean, default: false },
         },
-        emits: ['tile'],
+        // loaded: the overview data, for pages that show a number from it elsewhere (e.g. a tab badge)
+        emits: ['tile', 'loaded'],
         data() {
             return { data: null, loading: false };
         },
@@ -145,7 +146,7 @@
                 // only the cards this instance shows (the admin home asks for all)
                 const params = this.blocks.length ? { blocks: this.blocks.join(',') } : {};
                 axios.get('/get_dashboard/get_admin_overview', { params })
-                    .then(r => { this.data = r.data; })
+                    .then(r => { this.data = r.data; this.$emit('loaded', r.data); })
                     .catch(() => {})
                     .finally(() => { this.loading = false; });
             },

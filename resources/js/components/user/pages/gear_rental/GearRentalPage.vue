@@ -57,6 +57,21 @@
                 @add_gear="new_gear"
                 @del_gear="del_gear"
             />
+            <!-- calendar: every rental from pick-up to due / return (the shared booking calendar) -->
+            <section v-if="section === 'calendar'" class="gr-cal">
+                <BookingCalendar
+                    mode="view"
+                    day_list
+                    :events="rental_cal_events"
+                    :legend="rental_cal_legend"
+                    count_icon="fa-cube"
+                    :hint="$t('admin.calendar.rental_hint')"
+                    @open="show_rental"
+                >
+                    <template #title><h3><i class="fa fa-calendar" aria-hidden="true"></i> {{ $t('admin.calendar.rentals_title') }}</h3></template>
+                </BookingCalendar>
+            </section>
+
             <!-- earnings & use per gear -->
             <div v-if="section === 'stats'">
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
@@ -95,6 +110,8 @@
 <script>
     import admin_attention from '../../items/dashboards/AdminAttentionComponent.vue'
     import tabsComponent from '../../items/data_table/TabsComponent.vue'
+    import BookingCalendar from '../../items/calendar/BookingCalendarComponent.vue'
+    import { rental_events, rental_legend } from '../../../../services/calendarEvents.js'
     import breadcrumb from '../../items/BreadcrumbComponent.vue'
     import rentalFormModal from './RentalFormModal.vue'
     import rentalDetailsModal from './RentalDetailsModal.vue'
@@ -103,7 +120,7 @@
     import { rental_money, period_label } from './rentalFormat.js'
 
     export default {
-        components: { admin_attention, tabsComponent, breadcrumb, rentalFormModal, rentalDetailsModal, gearFormModal, warehouseModal },
+        components: { admin_attention, tabsComponent, BookingCalendar, breadcrumb, rentalFormModal, rentalDetailsModal, gearFormModal, warehouseModal },
         data() {
             return {
                 section: 'rentals',
@@ -122,11 +139,14 @@
             sections() {
                 return [
                     { key: 'rentals', icon: 'fa-handshake-o', count: this.active_rentals.length },
+                    { key: 'calendar', icon: 'fa-calendar', count: null },
                     { key: 'gear', icon: 'fa-cubes', count: this.gear.length },
                     { key: 'warehouses', icon: 'fa-building-o', count: this.warehouses.length },
                     { key: 'stats', icon: 'fa-bar-chart', count: null },
                 ]
             },
+            rental_cal_events() { return rental_events([...this.active_rentals, ...this.history_rentals], this.$t) },
+            rental_cal_legend() { return rental_legend(this.$t) },
             categories() {
                 return [...new Set(this.gear.map(g => g.category).filter(Boolean))].sort()
             },
@@ -301,7 +321,7 @@
         },
         mounted() {
             const s = this.$route.query.section
-            if (['rentals', 'gear', 'warehouses', 'stats'].includes(s)) this.section = s
+            if (['rentals', 'calendar', 'gear', 'warehouses', 'stats'].includes(s)) this.section = s
             this.refresh()
             if (this.section === 'stats') this.load_stats(this.stats_days)
             // ?rental=ID (Today page) opens that rental's details
@@ -429,6 +449,7 @@
 </script>
 
 <style scoped>
+.gr-cal { margin-bottom: 1rem; padding: 1rem 1.1rem; border: 1px solid var(--cg-line); border-radius: var(--cg-r); background: #fff; }
 .gr-sections .nav-link { display: inline-flex; align-items: center; gap: .4rem; }
 .gr-sections .nav-link.active { border-bottom-color: var(--cg-accent); }
 </style>

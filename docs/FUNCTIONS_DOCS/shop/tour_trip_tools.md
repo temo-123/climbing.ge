@@ -109,13 +109,28 @@ A failed send is reported and retried the next hour (the mark is only set after 
 
 ## Trip sheet
 
-Trip tools → **Trip sheet**: a date (◀ ▶, Today) lists every open reservation on a trip that day, check-in ≤ date ≤ last day, grouped per tour:
+Trip tools → **Trip sheet**. On top is the shared [booking calendar](../../FRONTEND/FRONTEND.md#booking-calendar) (`day` mode), the same look as the guide dashboard calendar: every trip as a bar, my days off striped. Click a day and its sheet loads below; click a bar to open the reservation. Staff can filter by guide, which filters the calendar too (`calendar[].guide_id`). Under the calendar, a day header shows the full day name and "today / tomorrow / in N days", with ◀ ▶, Today and Tomorrow buttons and a date field. Staff can also filter by guide (`guide_id`). The sheet lists every open reservation that is on a trip that day (check-in ≤ date ≤ last day):
 
-- persons;
-- transfer seats;
-- groups still waiting for gear;
-- meeting point;
-- one row per group: name, phone, unconfirmed flag, persons, "Day n of m", emergency contact, health notes, guide.
+- **Stat cards** on top: trips (bookings), guests, transfer seats, gear to prepare, not confirmed. Each card turns green, yellow or red with its state.
+- **One panel per tour:** persons, transfer seats, meeting point (Georgian when the panel is in Georgian), and a "N group(s) still waiting for gear" pill.
+- **One card per guest:**
+  - name (opens the reservation) and "Day n of m";
+  - persons, tour language, reservation number;
+  - a red edge and "not confirmed" while the guest hasn't confirmed;
+  - phone and email links, trip answers (experience, gear, transfer);
+  - gear ready / not ready (`gear_choice` rent / partial);
+  - emergency contact and health notes in a red safety box, the guest's message;
+  - for staff, the guide in charge.
+- An empty day shows "No trips" with a "See tomorrow" button.
+
+**My reservations** (under My tours, same data `get_guide_panel` → `reservations`, i.e. the Guide page rows): a table with date, tour, guest + tap-to-call/mail contacts, persons, gear, transfer, price (tour + gear, or "on request"), confirmation. Rows have the Guide page colours (red not confirmed, yellow confirmed, green fee unpaid). Filters: Upcoming (default) / Not confirmed / Past / All, with counts. A search box looks in name, phone, email, tour and #id. Clicking a row opens the reservation details. It reloads with the page refresh (after confirming, editing or adding).
+
+**My tours** (bottom of the sheet, for guides; `tour_guide › show`, data `get_guide_panel` → `tours` with `stats`): one card per tour.
+- **Card:** role (★ general / helper / in charge only), category, not published, number of guides.
+- **Next trip** button: jumps the calendar and the sheet to that day, scrolled up.
+- **Results:** bookings, guests, done, rating, this year's money.
+- **Buttons:** Details (`GuideTourDetailsModal`), Add reservation with the tour preselected (`TourManualReservationModal`; not for "in charge only" tours unless staff), public tour page.
+- **Filters:** All / With upcoming trips / I'm the general guide. Sorted by next trip, then by bookings.
 
 **Print** opens a print-ready page (`tripSheetPrint.js`). Guides see only the reservations in their charge. Staff with `tour_reservation › show` see all of them.
 
@@ -175,7 +190,11 @@ The Season & duration endpoints (`get/save_tour_schedule`) carry `daily_capacity
 - **Panel:**
   - Season & duration tab (capacity, meeting point);
   - `TourReservationDetailsModal` (Safety, Guest requests, Reservation state cards);
-  - `tour/trip/TourTripToolsPage.vue` (route `tourTripTools`, menu "Tour guide → Trip tools", permissions `tour_guide › show` or `tour_reservation › show`; `?tab=sheet|requests|off|fees|reviews`);
+  - `tour/trip/TourTripToolsPage.vue` (route `tourTripTools`, menu "Tour guide → Trip tools", permissions `tour_guide › show` or `tour_reservation › show`; `?tab=sheet|requests|off|fees|reviews`). It uses the Guide page layout: display-font title, pill tabs with icons and counters (bookings that day, open requests, days off), and under the tabs one line saying what the open tab is for (`admin.tour_trip_tools.help_*`). White panels and stat cards follow the reservations dashboard. Per tab:
+    - **requests:** coloured type badge (change / cancel / message), what the guest wants, their message, "Open & answer";
+    - **days off:** pick the days on the shared calendar (`range` mode: click the first day, then the last; days before today are locked). Your trips are shown on it, so clashes are visible before you add. The labelled form fields fill in from the calendar and can also be typed. A list shows the length in days;
+    - **fees:** a month switcher, cards for the month total, paid, unpaid and unpaid in total, then the table;
+    - **reviews:** cards for average rating and hidden reviews, then the reviews list with stars.
   - the reservations dashboard (Transfer seats, Cancelled & no-shows panels);
   - overview tile `tour_requests_open`.
 

@@ -47,6 +47,10 @@ Migration `2026_11_11_100000_add_tour_guide_roles_and_reservation_guide.php` bac
 
 A failing mail is logged (`Tour guide switch mail failed`) and never blocks the switch.
 
+Every tour mail opens with the **tour card** (photo, category, place · duration, the trip's dates · days · persons, "from" price, link) — see [mail_design.md#tour-cards](../global/mail_design.md#tour-cards).
+
+**Guide menu dot:** a guide (`tour_guide › show`) sees a badge on **Guide page** in the left menu: `GET set_tour/get_guide_badge` → `TourGuideService::guide_badge()` = their open reservations (in charge, not cancelled / completed, check-in today or later): orange count for check-in within 7 days, accent for later ones (`services/menuBadges.js`).
+
 ## Admin: "Manage tour & guides" modal
 
 Tours list (`AllToursListPage.vue`) → the 👥 button in the **"Manage tour & guides"** column (it was labelled "Guides"; it now carries the modal's name). All editing of guides and reservations is here. The list shows the general guide's name in its "General guide" column.
@@ -123,6 +127,15 @@ Rules:
 - **my reservations table** (`reservations_table`, `TabsComponent`, no bulk selection): upcoming first, then past trips of the last 60 days. Columns: #, tour (click → tour details), check-in, days, persons, guest (click → reservation details modal), contact, language, experience, gear, getting there, price, fee, confirmation, completed ✓/✗, 👁 details. Row colours: [Reservation row colours](#reservation-row-colours). It replaced the upcoming cards and the folded past table.
 - the tour details modal photo fills its 16:9 frame (max 420px high) and the thumbs fill theirs. `<site-img>` wraps the `<img>` in `div#image`, which the modal stretches with `:deep(#image)`.
 - only reservations with a date are listed
+
+**My tours: results and table.** Above the tours table are cards for:
+- my tours (general guide of N);
+- trips done (N upcoming);
+- guests this year (total);
+- guest rating (average ★, number of reviews, guide stars);
+- earned this year: tour price + gear rent of confirmed trips starting this year, with ⚠ "N confirmed without a price" when some can't be counted.
+
+The tours table adds next trip, bookings, guests (confirmed), done, rating and this year's money per tour. It is sorted by next trip, then by bookings. Everything counts only reservations in my charge that aren't cancelled, no-show or expired. The data is `guide_panel()` → `stats` and `tours[].stats`. Reviews are linked to the guide through their reservation (`tour_reviews.reservation_id` → `guide_id`).
 
 "My tours reservations" is now the **Guide page → reservations → tab 2 "All my reservations (full history)"** (`/guide_page?tab=2`, `GET set_tour/get_reservation/get_user_reservations`; tab 1 = 60 days back … ahead from `get_guide_panel`). The old `/user_tours_reservations_list` URL and its menu entry are gone: the URL redirects there, and the guide mails (`TourReservationService::guide_url()`) link there.
 - Rows: **only my reservations** — the ones where I'm the guide in charge (`guide_id` = me), on any tour. Other guides' reservations of the same tour are not listed (admins use "All tours reservations").

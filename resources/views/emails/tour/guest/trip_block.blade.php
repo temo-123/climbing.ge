@@ -1,6 +1,12 @@
-{{-- Trip summary for the guest mails. $d = TourGuestMailService::data(). No indented lines: markdown. --}}
+{{-- Trip summary for the guest mails: the tour card, then dates / group / meeting point / guide.
+     $d = TourGuestMailService::data(). No indented lines: markdown. --}}
+@if(!empty($d['tour_card']))
+@include('emails.tour.partials.tour_card', ['tour' => $d['tour_card']])
+@endif
 @component('mail::panel')
+@if(empty($d['tour_card']))
 **{{ $d['l']['tour'] }}:** {{ $d['tour'] }}<br>
+@endif
 **{{ $d['l']['dates'] }}:** {{ $d['dates'] }}<br>
 **{{ $d['l']['persons'] }}:** {{ $d['persons'] }}
 @if(!empty($d['meeting']['point']))

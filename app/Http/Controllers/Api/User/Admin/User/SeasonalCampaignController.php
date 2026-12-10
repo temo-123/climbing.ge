@@ -39,6 +39,8 @@ class SeasonalCampaignController extends Controller
             'campaigns' => $campaigns,
             'options'   => [
                 'categories'    => SeasonalCampaignService::CATEGORIES,
+                // tour campaigns: 'any' or one of these (category = tour_categories.id)
+                'tour_categories' => SeasonalCampaignService::tour_categories(),
                 'content_types' => SeasonalCampaignService::CONTENT_TYPES,
                 'picks'         => SeasonalCampaignService::PICKS,
                 'audiences'     => SeasonalCampaignService::AUDIENCES,
@@ -110,7 +112,7 @@ class SeasonalCampaignController extends Controller
         } else {
             $request->validate([
                 'content_type' => ['required', Rule::in(SeasonalCampaignService::CONTENT_TYPES)],
-                'category'     => ['required', Rule::in(SeasonalCampaignService::CATEGORIES)],
+                'category'     => ['required', Rule::in(SeasonalCampaignService::categories_for($request->content_type))],
                 'sun_filter'   => ['nullable', Rule::in(SeasonalCampaignService::SUN_FILTERS)],
             ]);
             $c = new SeasonalCampaign([
@@ -136,7 +138,7 @@ class SeasonalCampaignController extends Controller
             ->values()
             ->map(fn ($i) => [
                 'id'         => $i['id'],
-                'type'       => $i['type'] === \App\Models\Guide\Sector::class ? 'sector' : 'article',
+                'type'       => $i['type'] === \App\Models\Guide\Sector::class ? 'sector' : ($i['type'] === \App\Models\Shop\Tour::class ? 'tour' : 'article'),
                 'title'      => $i['title']['us'] ?: $i['title']['ka'],
                 'text'       => $i['text']['us'] ?: $i['text']['ka'],
                 'url'        => $i['url'],
@@ -176,7 +178,7 @@ class SeasonalCampaignController extends Controller
         $data = $request->validate([
             'name'           => 'required|string|max:120',
             'content_type'   => ['required', Rule::in(SeasonalCampaignService::CONTENT_TYPES)],
-            'category'       => ['required', Rule::in(SeasonalCampaignService::CATEGORIES)],
+            'category'       => ['required', Rule::in(SeasonalCampaignService::categories_for($request->content_type))],
             'sun_filter'     => ['nullable', Rule::in(SeasonalCampaignService::SUN_FILTERS)],
             'start_md'       => $md,
             'end_md'         => $md,

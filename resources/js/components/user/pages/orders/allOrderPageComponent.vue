@@ -9,8 +9,23 @@
                         <breadcrumb />
                     </div>
                 </div>
-                <admin_attention :blocks="['shop']" :title="$t('admin.overview.orders_title')" />
-                <div class="row">
+                <admin_attention :blocks="['shop']" :title="$t('admin.overview.orders_title')" self_click @tile="on_tile" @loaded="on_overview" />
+
+                <!-- sections: orders (tables) / pick list (packing with barcode check) — one order workflow.
+                     ?section=pick opens the pick list (/pick_list redirects here); the tab badge = orders to pack.
+                     docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md#pick-list -->
+                <ul class="nav nav-tabs mb-3 ord-sections" role="tablist">
+                    <li v-for="s in sections" :key="s.key" class="nav-item" role="presentation">
+                        <button type="button" class="nav-link" :class="{ active: section === s.key }" role="tab" :aria-selected="section === s.key" @click="go(s.key)">
+                            <i class="fa" :class="s.icon" aria-hidden="true"></i> {{ $t('admin.orders.section_' + s.key) }}
+                            <span v-if="s.key === 'pick' && to_pack > 0" class="badge rounded-pill text-bg-warning ord-sections__badge">{{ to_pack }}</span>
+                        </button>
+                    </li>
+                </ul>
+
+                <pick-list v-if="section === 'pick'" @count="n => to_pack = n" @open-order="show_order_detals_modal" />
+
+                <div v-else class="row">
                     <div class="col-sm-12">
                         <tabsComponent
                             ref="tabsComponent"
@@ -53,6 +68,7 @@
     import orderStatusModal from '../../items/modal/orders/orderStatusModal.vue'
     import editOrderStatusModal from '../../items/modal/orders/editOrderStatusModal.vue'
     import addCustomOrderModal from '../../items/modal/orders/AddCustomOrderModal.vue'
+    import pickList from './PickListComponent.vue'
 
     import shipedRegionEditModal from "../../items/modal/tab_modals/edit/EditShipingRegionModalComponent.vue";
     import shipedRegionAddModal from "../../items/modal/tab_modals/add/AddShipingRegionModalComponent.vue";
@@ -65,6 +81,7 @@
             orderStatusModal,
             editOrderStatusModal,
             addCustomOrderModal,
+            pickList,
 
             shipedRegionEditModal,
             shipedRegionAddModal
@@ -72,22 +89,44 @@
         data(){
             return {
                 data_for_tab: [],
+                section: 'orders',
+                // orders still to pack: the overview tile until the pick list is loaded, then the list
+                to_pack: 0,
+                sections: [
+                    { key: 'orders', icon: 'fa-shopping-cart' },
+                    { key: 'pick', icon: 'fa-archive' },
+                ],
             }
         },
         mounted() {
-            this.get_orders()
+            this.pick_section()
             // ?order=ID (pick list, Today page) opens that order's details
             const id = parseInt(this.$route.query.order, 10)
             if (id) this.$nextTick(() => { if (this.$refs.orderDetalsModal) this.show_order_detals_modal(id) })
         },
         watch: {
-            '$route' (to, from) {
-                this.data_for_tab = [],
-                this.get_orders()
-                window.scrollTo(0,0)
-            }
+            // menu badge / dashboard tile / Today page link to ?section=pick while the page is open
+            '$route.query.section'() { this.pick_section() },
+            // ?order=ID while the page is already open (Today page, pick list) → that order's details
+            '$route.query.order'(v) { const id = parseInt(v, 10); if (id) this.show_order_detals_modal(id) },
         },
         methods: {
+            pick_section() {
+                this.section = this.$route.query.section === 'pick' ? 'pick' : 'orders'
+                if (this.section === 'orders' && !this.data_for_tab.length) this.get_orders()
+            },
+            go(section) {
+                if (this.section === section) return
+                const query = { ...this.$route.query }
+                if (section === 'pick') query.section = 'pick'; else delete query.section
+                this.$router.replace({ query }).catch(() => {})
+            },
+            // the "orders to pack" tile points at this page → open the pick list section
+            on_tile(key) { this.go(key === 'orders_to_pack' ? 'pick' : 'orders') },
+            on_overview(data) {
+                const shop = data && data.blocks && data.blocks.shop
+                if (shop && shop.orders_to_pack !== undefined) this.to_pack = Number(shop.orders_to_pack) || 0
+            },
             get_orders(){
                 this.data_for_tab = []
                 axios
@@ -331,3 +370,8 @@
         }
     }
 </script>
+<style scoped>
+    .ord-sections .nav-link { display: inline-flex; align-items: center; gap: .4rem; }
+    .ord-sections .nav-link.active { border-bottom-color: var(--cg-accent); }
+    .ord-sections__badge { font-size: .7rem; }
+</style>

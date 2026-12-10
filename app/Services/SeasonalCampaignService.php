@@ -7,6 +7,8 @@ use App\Mail\UserNotificationMessage;
 use App\Models\Guide\Article;
 use App\Models\Guide\Favorite_outdoor_area;
 use App\Models\Guide\Sector;
+use App\Models\Shop\Tour;
+use App\Models\Shop\Tour_category;
 use App\Models\User;
 use App\Models\User\ContentNotificationLog;
 use App\Models\User\SeasonalCampaign;
@@ -19,7 +21,7 @@ use Illuminate\Support\Str;
 
 /**
  * Seasonal campaigns: during a campaign's season window, each eligible user gets a mail with
- * 1–3 articles / sectors picked for them (never one they already got from this campaign, never
+ * 1–3 articles / sectors / tours picked for them (tours as tour cards: MailTourService) (never one they already got from this campaign, never
  * one they favorited), at most every `every_days` days, and never two seasonal mails within
  * GLOBAL_GAP_DAYS of each other. Docs: docs/FUNCTIONS_DOCS/user/seasonal_campaigns.md
  */
@@ -27,7 +29,9 @@ class SeasonalCampaignService
 {
     /** article categories a campaign can feature */
     public const CATEGORIES = ['outdoor', 'ice', 'mount_route', 'indoor', 'tech_tip', 'news', 'other'];
-    public const CONTENT_TYPES = ['article', 'sector'];
+    public const CONTENT_TYPES = ['article', 'sector', 'tour'];
+    /** tour campaigns: category = 'any' or a tour_categories id */
+    public const TOUR_ANY = 'any';
     public const PICKS = ['popular', 'random', 'newest'];
     public const AUDIENCES = ['interested', 'all', 'inactive'];
     public const SUN_FILTERS = ['any', 'shade', 'sun'];
@@ -48,6 +52,32 @@ class SeasonalCampaignService
         'mount_route' => 'add_new_mount',
         'other'       => 'add_new_outdoor_spot',
     ];
+
+    /** allowed `category` values for a content type */
+    public static function categories_for(?string $content_type): array
+    {
+        if ($content_type === 'tour') {
+            return array_merge([self::TOUR_ANY], Tour_category::pluck('id')->map(fn ($id) => (string) $id)->all());
+        }
+        return self::CATEGORIES;
+    }
+
+    /** tour categories for the form: [{id, us, ka}] */
+    public static function tour_categories(): array
+    {
+        return Tour_category::orderBy('id')->get(['id', 'us_name', 'ka_name'])
+            ->map(fn ($c) => ['id' => (string) $c->id, 'us' => $c->us_name, 'ka' => $c->ka_name])->all();
+    }
+
+    /** the notifiable_type a campaign logs / dedups its items with */
+    public static function item_class(SeasonalCampaign $c): string
+    {
+        return match ($c->content_type) {
+            'sector' => Sector::class,
+            'tour' => Tour::class,
+            default => Article::class,
+        };
+    }
 
     // ── season ────────────────────────────────────────────────────────────────
 
@@ -97,7 +127,11 @@ class SeasonalCampaignService
      */
     public static function candidates(SeasonalCampaign $c): Collection
     {
-        return $c->content_type === 'sector' ? self::sector_candidates($c) : self::article_candidates($c);
+        return match ($c->content_type) {
+            'sector' => self::sector_candidates($c),
+            'tour' => self::tour_candidates($c),
+            default => self::article_candidates($c),
+        };
     }
 
     private static function article_candidates(SeasonalCampaign $c): Collection
@@ -173,6 +207,37 @@ class SeasonalCampaignService
             ->values();
     }
 
+    /** published tours (of one tour category, or all); popularity = guests who booked + reviews */
+    private static function tour_candidates(SeasonalCampaign $c): Collection
+    {
+        $tours = Tour::query()
+            ->where('published', 1)
+            ->when($c->category && $c->category !== self::TOUR_ANY, fn ($q) => $q->where('category_id', (int) $c->category))
+            ->with(['us_tour:id,title,short_description', 'ka_tour:id,title,short_description'])
+            ->get();
+        if ($tours->isEmpty()) return collect();
+        $ids = $tours->pluck('id');
+        $booked = DB::table('tour_reservations')->whereIn('tour_id', $ids)->where('verificate', 1)
+            ->selectRaw('tour_id, count(*) n')->groupBy('tour_id')->pluck('n', 'tour_id');
+        $reviews = DB::table('tour_reviews')->whereIn('tour_id', $ids)
+            ->selectRaw('tour_id, count(*) n')->groupBy('tour_id')->pluck('n', 'tour_id');
+        $photos = MailTourService::photos($ids->all());
+
+        return $tours->map(fn (Tour $t) => [
+            'type'       => Tour::class,
+            'id'         => $t->id,
+            'article_id' => null,
+            'title'      => ['us' => (string) optional($t->us_tour)->title, 'ka' => (string) optional($t->ka_tour)->title],
+            'text'       => ['us' => self::short(optional($t->us_tour)->short_description), 'ka' => self::short(optional($t->ka_tour)->short_description)],
+            'url'        => MailTourService::tour_url($t),
+            'image'      => $photos[$t->id] ?? null,
+            'popularity' => (int) ($booked[$t->id] ?? 0) + 2 * (int) ($reviews[$t->id] ?? 0),
+            'created_at' => (string) $t->created_at,
+        ])
+            ->filter(fn ($i) => $i['title']['us'] !== '' || $i['title']['ka'] !== '')
+            ->values();
+    }
+
     private static function sector_facts(Sector $s, string $locale): string
     {
         $ka = $locale === 'ka';
@@ -221,7 +286,8 @@ class SeasonalCampaignService
                 $n->where(fn ($w) => $w->whereNull('notification_type->all_off')
                     ->orWhere('notification_type->all_off', false));
                 if ($c->audience === 'interested') {
-                    $keys = array_unique(array_filter([
+                    // tours: people who asked for new tours; articles / sectors: that category's key
+                    $keys = $c->content_type === 'tour' ? ['add_new_tour'] : array_unique(array_filter([
                         self::PREFERENCE_KEYS[$c->category] ?? null,
                         $c->content_type === 'sector' ? 'add_new_sector' : null,
                     ]));
@@ -267,7 +333,7 @@ class SeasonalCampaignService
     {
         if ($candidates->isEmpty()) return [];
 
-        $type = $c->content_type === 'sector' ? Sector::class : Article::class;
+        $type = self::item_class($c);
         $sent = ContentNotificationLog::where('user_id', $user->id)
             ->where('notification_key', $c->logKey())
             ->where('notifiable_type', $type)
@@ -287,7 +353,7 @@ class SeasonalCampaignService
             default  => $pool->sortByDesc('popularity')->take(max(self::POPULAR_POOL, $n))->shuffle()->take($n),
         };
 
-        return $picked->values()->map(fn ($i) => [
+        $items = $picked->values()->map(fn ($i) => [
             'type'  => $i['type'],
             'id'    => $i['id'],
             'title' => $i['title'][$locale] !== '' ? $i['title'][$locale] : $i['title']['us'],
@@ -295,6 +361,21 @@ class SeasonalCampaignService
             'url'   => self::with_utm($i['url'], $c),
             'image' => $i['image'],
         ])->all();
+
+        // tours: a tour card each (photo, category, place, "from" price) in the reader's language
+        if ($type === Tour::class && $items) {
+            $tours = Tour::whereIn('id', array_column($items, 'id'))->get()->keyBy('id');
+            foreach ($items as &$item) {
+                $t = $tours->get($item['id']);
+                if (!$t) continue;
+                $url = MailTourService::tour_url($t, $locale);
+                $item['card'] = MailTourService::card($t, $locale, null, null, $item['image']);
+                $item['card']['url'] = self::with_utm($url, $c);
+                $item['url'] = $item['card']['url'];
+            }
+            unset($item);
+        }
+        return $items;
     }
 
     /** GA: clicks show up under Acquisition → campaign "seasonal_<id>" */

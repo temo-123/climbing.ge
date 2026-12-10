@@ -203,7 +203,31 @@ class TourGuideService
         $guide_counts = User_tour::whereIn('tour_id', $ids)->selectRaw('tour_id, COUNT(*) as n')->groupBy('tour_id')->pluck('n', 'tour_id');
         $my_upcoming = Tour_reservation::where('guide_id', $user->id)->whereIn('tour_id', $ids)->where('check_in', '>=', $today_ymd)
             ->selectRaw('tour_id, COUNT(*) as n')->groupBy('tour_id')->pluck('n', 'tour_id');
+        // my results per tour (reservations in my charge, not cancelled / no-show / expired):
+        // bookings, guests (confirmed), trips done, next trip, money this year, guest ratings
+        $year = now()->year;
+        $mine = Tour_reservation::where('guide_id', $user->id)->whereIn('tour_id', $ids)->whereNull('status')
+            ->get(['id', 'tour_id', 'check_in', 'persons', 'verificate', 'completed_at', 'price_total', 'gear_price_total', 'price_currency']);
+        $ratings = DB::table('tour_reviews as v')->join('tour_reservations as r', 'r.id', '=', 'v.reservation_id')
+            ->where('r.guide_id', $user->id)->whereIn('v.tour_id', $ids)
+            ->get(['v.tour_id', 'v.rating', 'v.guide_rating']);
+        $per_tour = $mine->groupBy('tour_id')->map(function ($list) use ($today_ymd, $year) {
+            $confirmed = $list->filter(fn ($r) => (int) $r->verificate === 1);
+            $this_year = $confirmed->filter(fn ($r) => $r->check_in && substr((string) $r->check_in, 0, 4) == $year);
+            $next = $list->filter(fn ($r) => $r->check_in && substr((string) $r->check_in, 0, 10) >= $today_ymd)->min(fn ($r) => substr((string) $r->check_in, 0, 10));
+            return [
+                'bookings' => $list->count(),
+                'guests' => (int) $confirmed->sum('persons'),
+                'done' => $list->whereNotNull('completed_at')->count(),
+                'next_trip' => $next,
+                'revenue_year' => round($this_year->sum(fn ($r) => (float) TourReservationService::amount($r->price_total, $r->gear_price_total)), 2),
+                'currency' => optional($list->first())->price_currency ?: TourPriceService::DEFAULT_CURRENCY,
+            ];
+        });
+        $rating_of = fn ($rows) => $rows->count() ? round($rows->avg('rating'), 1) : null;
         $tours = Tour::with('us_tour:id,title', 'ka_tour:id,title')->whereIn('id', $ids)->get()->map(fn ($t) => [
+            'stats' => ($per_tour[$t->id] ?? ['bookings' => 0, 'guests' => 0, 'done' => 0, 'next_trip' => null, 'revenue_year' => 0, 'currency' => TourPriceService::currency($t)])
+                + ['rating' => $rating_of($ratings->where('tour_id', $t->id)), 'reviews' => $ratings->where('tour_id', $t->id)->count()],
             'category' => ($c = $categories->get($t->category_id)) ? ['us' => $c->us_name, 'ka' => $c->ka_name] : null,
             'guides_count' => (int) ($guide_counts[$t->id] ?? 0),
             'my_upcoming' => (int) ($my_upcoming[$t->id] ?? 0),
@@ -231,8 +255,35 @@ class TourGuideService
                 'upcoming_confirmed' => $reservations->where('upcoming', true)->where('verified', true)->count(),
                 'fees_owed_count' => $owed->count(),
                 'fees_owed' => $owed->groupBy(fn ($r) => $r->price_currency ?: 'EUR')->map(fn ($g) => round($g->sum('commission_amount'), 2)),
+                // my results (cards above the tours table)
+                'done' => $mine->whereNotNull('completed_at')->count(),
+                'guests_year' => (int) $mine->filter(fn ($r) => (int) $r->verificate === 1 && $r->check_in && substr((string) $r->check_in, 0, 4) == $year)->sum('persons'),
+                'guests_all' => (int) $mine->filter(fn ($r) => (int) $r->verificate === 1)->sum('persons'),
+                'revenue_year' => $mine->filter(fn ($r) => (int) $r->verificate === 1 && $r->check_in && substr((string) $r->check_in, 0, 4) == $year)
+                    ->groupBy(fn ($r) => $r->price_currency ?: TourPriceService::DEFAULT_CURRENCY)
+                    ->map(fn ($g) => round($g->sum(fn ($r) => (float) TourReservationService::amount($r->price_total, $r->gear_price_total)), 2)),
+                'unpriced_year' => $mine->filter(fn ($r) => (int) $r->verificate === 1 && $r->price_total === null && $r->check_in && substr((string) $r->check_in, 0, 4) == $year)->count(),
+                'rating' => $rating_of($ratings),
+                'guide_rating' => $ratings->whereNotNull('guide_rating')->count() ? round($ratings->whereNotNull('guide_rating')->avg('guide_rating'), 1) : null,
+                'reviews' => $ratings->count(),
             ],
         ];
+    }
+
+    /**
+     * Left-menu badge on "Guide page" (services/menuBadges.js): upcoming reservations in my
+     * charge that still happen (not cancelled / no-show / expired, not completed).
+     * soon = the trip starts within 7 days (urgent: time to prepare), later = the rest.
+     */
+    public static function guide_badge($user_id): array
+    {
+        $today = now()->toDateString();
+        $week = now()->addDays(7)->toDateString();
+        $rows = Tour_reservation::where('guide_id', $user_id)->whereNull('status')->whereNull('completed_at')
+            ->whereNotNull('check_in')->where('check_in', '>=', $today)
+            ->pluck('check_in');
+        $soon = $rows->filter(fn ($d) => substr((string) $d, 0, 10) <= $week)->count();
+        return ['soon' => $soon, 'later' => $rows->count() - $soon];
     }
 
     /**

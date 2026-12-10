@@ -384,6 +384,7 @@ class TourTripService
                         'verified' => (int) $r->verificate === 1,
                         'trip' => TourReservationService::trip_lines($r),
                         'gear_ready' => (bool) $r->gear_ready_at,
+                        'gear_choice' => $r->gear_choice,
                         'transfer' => $r->transfer,
                         'emergency_name' => $r->emergency_name, 'emergency_phone' => $r->emergency_phone,
                         'health_notes' => $r->health_notes,

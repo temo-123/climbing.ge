@@ -28,6 +28,8 @@ On this page a **Tour reservations at a glance** card (`AdminAttentionComponent`
 
 Reservations without a check-in date (the oldest rows) only count in the totals, not in upcoming / past / months / calendar.
 
+The calendar is the shared [booking calendar](../../FRONTEND/FRONTEND.md#booking-calendar) (`view` mode with `day_list`): clicking a day lists that day's trips under the grid (guest, tour, persons, day N of M, guide, status), and each one opens the details modal. A guide select (All guides / one guide) filters the calendar; it only shows when there are 2+ guides, so the Guide page has none. Calendar rows carry `tour` (the reservation's `tour_title`) for the list. The reservations **calendar modal** (Add button of the table) uses it too, in `day` mode, with its All / Confirmed / Waiting / Old filters. Trips now show on every day they last, not only on the check-in day, and the picked day lists the reservations on a trip that day.
+
 ## Calendar
 
 - A month view, Monday first, with ‹ › and **Today**.

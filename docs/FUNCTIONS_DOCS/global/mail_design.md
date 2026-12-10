@@ -77,7 +77,7 @@ Every mail about products shows them like a shop, not as plain text (`app/Servic
 |---|---|---|
 | `product_grid` | 3 per row: photo, red "−N%" pill, name (link), **sale price** + ~~old price~~; optional heading and "and N more →" link | "Sale is coming" ([shop/sale_campaigns.md](../shop/sale_campaigns.md)) |
 | `product_card` | one big card: photo left, name, variant, price + ~~old price~~ + "−N%", "View product →" | Back in stock ("Back in stock 🎉", the awaited variant, link opens it with `?option=`), new product / favourite product alerts (`NotificationDispatchService::sendOnce` for a `Product`), custom-production request to the seller (the variant the buyer picked) |
-| `order_lines` | the order's items: thumbnail, name (link) + variant, "2 × 30 ₾" + ~~old price~~, line total; then Products / Discount (N%) / Delivery / **Total** | Order confirm, order status update, order complete, new order (admin) |
+| `order_lines` | the order's items: **the ordered option's own photo** (a combination: its first part with a photo; no option photo → the product's), name (link, opens the ordered option with `?option=`) + variant chip, "Includes: A + B" for a combination, "🛠 Made to order" for custom-production products, "2 × 30 ₾" + ~~old price~~ + "−N%" pill, line total; then Products / Discount (N%) / Delivery / **Total** | Order confirm, order status update, order complete, order auto-cancelled, new order (admin) |
 
 - **Prices:** cards use today's shop price (own discount or a running big sale, never stacked, `ProductService::option_sale_price`). Order lines use the order's snapshot (`OrderService::line_items` / `totals`, the same numbers as the order screens), so a later price change never alters an order mail.
 - **Photos:** the first option photo (the mail's variant first), absolute URL on the shop host (`/images/product_option_img/…`); no photo → a 🧗 tile.
@@ -85,6 +85,18 @@ Every mail about products shows them like a shop, not as plain text (`app/Servic
 - **Language:** product names in the mail's language (KA → EN fallback); the order mails are English.
 - **Old queued jobs:** `UserNotifications` takes an optional 5th argument `['product' => card, 'heading' => …, 'product_cta' => …]`; jobs queued before it render the plain mail. The admin "new order" mail without an order id renders without the list.
 - Tests: `tests/Feature/Orders/ProductMailCardsTest.php`.
+
+## Tour cards
+
+The tour twin of the product cards (`app/Services/MailTourService.php` + `resources/views/emails/tour/partials/`). Data: `MailTourService::card($tour, $loc, $utm, $reservation)` → `{title, category, place, duration, price, url, image, trip, labels}` in the mail's language (KA → EN fallback); `for_reservation($r, $loc)` returns null when the tour is gone and never throws (a broken card never stops a mail).
+
+| Partial | Looks like | Used by |
+|---|---|---|
+| `tour_card` | one big card: tour photo left (🏔 tile without one), green category pill, name (link), 📍 place · ⏱ duration, "Trip: 12 Jul 2026 · 2 days · 3 persons" (reservation mails), "from 100 EUR" / "100 EUR-დან", "View tour →" | **every tour mail about one reservation**: new reservation (admin), guest confirmed (guide), guide assigned, reservation confirmed (guest), verify e-mail, expired, request answered, guest request (staff), trip reminder, review request; the "new tour" alert (`NotificationDispatchService::sendOnce` for a `Tour` → `article_event_notification`); a seasonal tour campaign with one tour |
+| `tour_grid` | 2 per row: photo, category pill, name, place, "from" price, "View tour →" | seasonal tour campaigns with 2–3 tours |
+
+- Reservation mails using `partials/reservation_table` get the card from `TourReservationService::mail_data()['tour_card']` (the table then drops its own "Tour" row; "About the tour" in the guest confirmation keeps only the description and button). Guest mails get it from `TourGuestMailService::data()['tour_card']` via `guest/trip_block` (or directly in `review_request`); the staff guest-request mail gets `$tour_card`.
+- Photo: the tour's first `tour_images` row, absolute on the shop host (`/images/tour_img/…`). Price: `tours.min_price` in the tour's currency (`TourPriceService::format`, currency code — the ₾ sign is missing in many mail fonts).
 
 ## Language of the order mails
 

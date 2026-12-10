@@ -42,6 +42,8 @@ class TourGuestMailService
             'transfer' => $r->transfer,
             'manage_url' => TourTripService::manage_url($r),
             'l' => self::labels($lang),
+            // the tour card on top (emails/tour/partials/tour_card, MailTourService)
+            'tour_card' => MailTourService::for_reservation($r, $lang),
         ];
     }
 

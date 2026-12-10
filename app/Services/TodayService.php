@@ -69,6 +69,43 @@ class TodayService
             ];
         }
 
+        // calendar (the shared booking calendar on the page): last month … 3 months ahead,
+        // each kind only with its permission; guides see only the trips in their charge
+        $from = today()->subMonth()->startOfMonth();
+        $to = today()->addMonths(3)->endOfMonth();
+        $calendar = [];
+        if ($all_tours || $can('tour_guide')) {
+            $guide = $all_tours ? null : (int) auth('sanctum')->id();
+            $calendar['tours'] = TourTripService::open_query()->when($guide, fn ($q) => $q->where('guide_id', $guide))
+                ->whereNotNull('check_in')
+                ->whereBetween('check_in', [$from->copy()->subDays(60)->toDateString(), $to->toDateString() . ' 23:59:59'])
+                ->get(['id', 'name', 'check_in', 'days', 'persons', 'verificate', 'guide_id', 'tour_title'])
+                ->filter(fn ($r) => TourTripService::end_date($r) && TourTripService::end_date($r)->gte($from))
+                ->map(fn ($r) => [
+                    'id' => $r->id, 'name' => $r->name, 'tour' => $r->tour_title,
+                    'start' => Carbon::parse($r->check_in)->toDateString(), 'days' => max(1, (int) $r->days),
+                    'persons' => (int) $r->persons, 'confirmed' => (int) $r->verificate === 1,
+                ])->values();
+        }
+        if ($can('gear_rental')) {
+            $rows = DB::table('rentals')->where('status', '!=', 'cancelled')
+                ->where('start_at', '<=', $to)
+                ->where(fn ($q) => $q->where('due_at', '>=', $from)->orWhere('returned_at', '>=', $from)->orWhere('status', 'active'))
+                ->orderBy('start_at')->limit(500)
+                ->get(['id', 'name', 'surname', 'status', 'start_at', 'due_at', 'returned_at']);
+            // pieces per rental in one query
+            $pieces = DB::table('rental_items')->whereIn('rental_id', $rows->pluck('id'))->groupBy('rental_id')
+                ->pluck(DB::raw('SUM(quantity)'), 'rental_id');
+            $calendar['rentals'] = $rows
+                ->map(fn ($r) => [
+                    'id' => $r->id, 'renter' => trim($r->name . ' ' . $r->surname), 'status' => $r->status,
+                    'start_at' => $r->start_at, 'due_at' => $r->due_at, 'returned_at' => $r->returned_at,
+                    'has_started' => $r->start_at ? Carbon::parse($r->start_at)->lte(now()) : true,
+                    'pieces' => (int) ($pieces[$r->id] ?? 0),
+                ])->values();
+        }
+        if ($calendar) $out['calendar'] = $calendar;
+
         if ($can('product')) {
             $low = array_values(array_filter(ShopStockService::alerts('low'), fn ($r) => $r->is_low));
             $out['blocks']['stock'] = [

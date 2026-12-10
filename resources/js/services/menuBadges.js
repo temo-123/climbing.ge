@@ -13,6 +13,7 @@
 //   mail      unread messages in the inbox
 //   database  relation issues (set_admin_alerts/summary "danger" alert)
 //   rental    gear rentals overdue (urgent) / due back today (new) — set_gear_rental/summary
+//   guide     the Guide page: my upcoming tour reservations, trip within 7 days (urgent) / later (new)
 import { reactive } from 'vue'
 import { get_auth_user } from './authUser.js'
 import { can_open_route } from './ability/canOpen.js'
@@ -87,6 +88,8 @@ export function load_menu_badges(router, ability, { force = false } = {}) {
                 attention_defs(r.data).forEach(([block, key, , candidates, urgent]) => {
                     // rentals: the gear-rental job below already badges overdue rentals
                     if (!urgent || !b[block] || block === 'rentals') return
+                    // orders to pack are open orders not packed yet — already in "open_orders" on the same All orders entry
+                    if (key === 'orders_to_pack') return
                     const to = candidates.find(c => can_open_route(router, ability, c))
                     if (to) add(routes, path_of(router, to), 'urgent', Number(b[block][key]) || 0)
                 })
@@ -114,6 +117,16 @@ export function load_menu_badges(router, ability, { force = false } = {}) {
             .then(r => {
                 add(routes, '/gear_rental', 'urgent', Number(r.data && r.data.overdue) || 0)
                 add(routes, '/gear_rental', 'fresh', Number(r.data && r.data.due_today) || 0)
+            })
+            .catch(() => {}))
+    }
+
+    // guide: upcoming reservations in my charge — trip within 7 days (urgent), later (new)
+    if (can(ability, 'show', 'tour_guide')) {
+        jobs.push(axios.get('/set_tour/get_guide_badge', SILENT)
+            .then(r => {
+                add(routes, '/guide_page', 'urgent', Number(r.data && r.data.soon) || 0)
+                add(routes, '/guide_page', 'fresh', Number(r.data && r.data.later) || 0)
             })
             .catch(() => {}))
     }
