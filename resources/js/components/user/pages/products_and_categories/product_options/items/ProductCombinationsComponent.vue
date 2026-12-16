@@ -148,7 +148,9 @@ export default {
                 formData.append('product_id', this.product_id)
                 const payload = {
                     ...this.adding_data,
-                    option_ids: this.adding_data.selected_options.map(o => o.id)
+                    option_ids: this.adding_data.selected_options.map(o => o.id),
+                    // how many of each option one combination holds (taken from the warehouse per sold combination)
+                    items: this.adding_data.selected_options.map(o => ({ id: o.id, quantity: Math.max(1, parseInt(o.quantity) || 1) }))
                 }
                 formData.append('data', JSON.stringify(payload))
                 this.adding_images.forEach((img, i) => {
@@ -174,7 +176,8 @@ export default {
                 const formData = new FormData()
                 const payload = {
                     ...this.editing_data,
-                    option_ids: (this.editing_data.selected_options || []).map(o => o.id)
+                    option_ids: (this.editing_data.selected_options || []).map(o => o.id),
+                    items: (this.editing_data.selected_options || []).map(o => ({ id: o.id, quantity: Math.max(1, parseInt(o.quantity) || 1) }))
                 }
                 formData.append('data', JSON.stringify(payload))
                 this.adding_images.forEach((img, i) => {

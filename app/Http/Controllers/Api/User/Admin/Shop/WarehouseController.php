@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use App\Models\User\Warehouse;
 use App\Models\User\Warehouse_user;
 use App\Models\Shop\Product_option;
+use App\Models\Shop\ProductOptionCombination;
 
 use App\Services\PermissionService;
 
@@ -211,6 +212,53 @@ class WarehouseController extends Controller
         })->values();
 
         return response()->json($groupedOptions);
+    }
+
+    /**
+     * Option combinations with at least one part in this warehouse: each part's
+     * quantity per combination and stock here, and how many whole combinations
+     * (sets) the warehouse can make = min(floor(stock ÷ per set)).
+     * Docs: docs/FUNCTIONS_DOCS/shop/option_combinations.md
+     */
+    public function get_warehouse_combinations(Request $request) {
+        $auth = PermissionService::authorize('warehouse', 'show');
+        if ($auth) return $auth;
+        $warehouse = Warehouse::find($request->id);
+        if (!$warehouse) {
+            return response()->json(['error' => 'Warehouse not found'], 400);
+        }
+
+        $stock = DB::table('warehouses_product_options')->where('warehouse_id', $warehouse->id)
+            ->pluck('quantity', 'product_option_id');
+        $combo_ids = DB::table('product_option_combination_items')
+            ->whereIn('product_option_id', $stock->keys())->distinct()->pluck('combination_id');
+
+        $combinations = ProductOptionCombination::with(['options.product:id,url_title', 'product:id,url_title'])
+            ->whereIn('id', $combo_ids)->orderBy('name')->get()
+            ->map(function ($combo) use ($stock) {
+                $parts = $combo->options->map(function ($opt) use ($stock) {
+                    $per_set = ProductOptionCombination::per_unit($opt);
+                    $qty = max(0, (int) ($stock[$opt->id] ?? 0));
+                    return [
+                        'option_id'    => $opt->id,
+                        'option_name'  => $opt->name,
+                        'product_name' => $opt->product->url_title ?? null,
+                        'per_set'      => $per_set,
+                        'stock'        => $qty,
+                        'sets'         => intdiv($qty, $per_set),
+                    ];
+                })->values();
+                return [
+                    'id'           => $combo->id,
+                    'name'         => $combo->name,
+                    'product_id'   => $combo->product_id,
+                    'product_name' => $combo->product->url_title ?? null,
+                    'parts'        => $parts,
+                    'sets'         => $parts->isEmpty() ? 0 : (int) $parts->min('sets'),
+                ];
+            })->values();
+
+        return response()->json(['combinations' => $combinations]);
     }
 
     public function edit_product_option_quantity(Request $request) {

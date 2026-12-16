@@ -29,7 +29,13 @@ class ProductOptionCombination extends Model
             'product_option_combination_items',
             'combination_id',
             'product_option_id'
-        );
+        )->withPivot('quantity');   // how many of this option one combination holds
+    }
+
+    /** How many of a component option one combination holds (pivot quantity, at least 1). */
+    public static function per_unit($option): int
+    {
+        return max(1, (int) ($option->pivot->quantity ?? 1));
     }
 
     public function images()

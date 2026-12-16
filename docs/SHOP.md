@@ -303,15 +303,15 @@ A regular product has **options** (e.g. "Red M", "Blue L"). A combination bundle
 
 ```
 Combination: "Rope + Harness Bundle"
-  ├── links to: Product_option(id=5, product_id=10, name="60m Rope")
-  └── links to: Product_option(id=8, product_id=14, name="M Harness")
+  ├── links to: Product_option(id=5, product_id=10, name="60m Rope")   × 1
+  └── links to: Product_option(id=8, product_id=14, name="Carabiner") × 10
 
 Price:    ₾249   (overrides individual option prices)
 Discount: 10%
 Barcode:  GEO-BUNDLE-001
 ```
 
-Stock = **minimum** across all linked options' general-warehouse quantities. If any member option runs out, the combination is out of stock.
+Each linked option has a **quantity per combination** (pivot `quantity`, default 1). Stock = how many whole combinations the scarcest option allows: `min(floor(stock ÷ quantity))` in the general warehouse. Selling N combinations takes `N × quantity` of each option from the warehouse (and a failed payment gives exactly that back). Details: `docs/FUNCTIONS_DOCS/shop/option_combinations.md`.
 
 ### Database Tables
 
@@ -324,7 +324,8 @@ product_option_combinations
 
 product_option_combination_items  (pivot)
 ├── combination_id → product_option_combinations
-└── product_option_id → product_options
+├── product_option_id → product_options
+└── quantity (how many of this option one combination holds, default 1)
 
 combinate_product_option_images
 ├── id, combination_id
@@ -336,10 +337,10 @@ combinate_product_option_images
 
 ```php
 // ProductService::get_combination_stock_quantity()
-// stock = min quantity across all linked options in the general warehouse
+// stock = whole combinations the scarcest linked option allows in the general warehouse
 foreach ($combo->options as $option) {
     $general = $option->warehouse->where('general', 1)->first();
-    $qty = $general ? (int)($general->pivot->quantity ?? 0) : 0;
+    $qty = intdiv(max(0, $general ? (int)($general->pivot->quantity ?? 0) : 0), ProductOptionCombination::per_unit($option));
     if ($qty < $min) $min = $qty;
 }
 ```

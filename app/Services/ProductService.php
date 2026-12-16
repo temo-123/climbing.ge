@@ -97,11 +97,14 @@ class ProductService extends LocaleContentService
         return !in_array($sale_type, self::NEVER_OUT_OF_STOCK_SALE_TYPES, true);
     }
 
-    /** Stock of a combination in ONE warehouse (scarcest component there). */
+    /**
+     * Stock of a combination in ONE warehouse: how many whole combinations the
+     * scarcest component allows (component stock ÷ its quantity per combination).
+     */
     public static function get_combination_stock_quantity_for_warehouse(ProductOptionCombination $combo, $warehouse_id): int
     {
         if ($combo->options->isEmpty() || !$warehouse_id) return 0;
-        return (int) $combo->options->map(fn ($o) => self::get_option_stock_quantity_for_warehouse($o, $warehouse_id))->min();
+        return (int) $combo->options->map(fn ($o) => intdiv(max(0, self::get_option_stock_quantity_for_warehouse($o, $warehouse_id)), ProductOptionCombination::per_unit($o)))->min();
     }
 
     /** Ids of products that have at least one combination (one query for a whole list). */
@@ -472,6 +475,8 @@ class ProductService extends LocaleContentService
             'is_out_of_stock' => self::is_combination_out_of_stock($combo, $sale_type),
             'is_combination'  => true,
             'combination_option_ids' => $combo->options->pluck('id')->toArray(),
+            // component option id => how many of it one combination holds
+            'combination_option_quantities' => $combo->options->mapWithKeys(fn ($o) => [$o->id => ProductOptionCombination::per_unit($o)])->toArray(),
         ];
     }
 
@@ -482,8 +487,9 @@ class ProductService extends LocaleContentService
 
         $min = PHP_INT_MAX;
         foreach ($options as $option) {
+            // whole combinations this component allows: its general stock ÷ quantity per combination
             $general = $option->warehouse->where('general', 1)->first();
-            $qty = $general ? (int)($general->pivot->quantity ?? 0) : 0;
+            $qty = intdiv(max(0, $general ? (int)($general->pivot->quantity ?? 0) : 0), ProductOptionCombination::per_unit($option));
             if ($qty < $min) $min = $qty;
         }
         return $min === PHP_INT_MAX ? 0 : $min;

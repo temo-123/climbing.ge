@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 
 use App\Services\GalleryService;
 use App\Services\PermissionService;
+use App\Services\ProductService;
 use App\Services\Abstract\ImageControllService;
 
 use App\Models\Shop\ProductOptionCombination;
@@ -37,6 +38,10 @@ class ProductCombinationController extends Controller
                             'price'      => $opt->price,
                             'currency'   => $opt->currency,
                             'product_id' => $opt->product_id,
+                            'quantity'   => ProductOptionCombination::per_unit($opt),
+                            'stock'      => ProductService::get_option_stock_quantity($opt),   // general warehouse
+                            // fewer in stock than one combination needs → the combination is out of stock
+                            'is_short'   => ProductService::get_option_stock_quantity($opt) < ProductOptionCombination::per_unit($opt),
                         ];
                     }),
                     'stock_quantity'  => $stock,
@@ -51,7 +56,7 @@ class ProductCombinationController extends Controller
     {
         if ($auth = PermissionService::authorize('product_option', 'show')) return $auth;
 
-        $combo = ProductOptionCombination::with(['options', 'images'])->find($id);
+        $combo = ProductOptionCombination::with(['options.warehouse', 'images'])->find($id);
         if (!$combo) return response()->json(['error' => 'Not found'], 404);
 
         return response()->json([
@@ -64,6 +69,10 @@ class ProductCombinationController extends Controller
                     'price'      => $opt->price,
                     'currency'   => $opt->currency,
                     'product_id' => $opt->product_id,
+                    'quantity'   => ProductOptionCombination::per_unit($opt),
+                    'stock'      => ProductService::get_option_stock_quantity($opt),   // general warehouse
+                    // fewer in stock than one combination needs → the combination is out of stock
+                    'is_short'   => ProductService::get_option_stock_quantity($opt) < ProductOptionCombination::per_unit($opt),
                 ];
             }),
         ]);
@@ -97,13 +106,14 @@ class ProductCombinationController extends Controller
     {
         if ($auth = PermissionService::authorize('product_option', 'show')) return $auth;
 
-        $options = Product_option::where('product_id', $product_id)->get()->map(function ($opt) {
+        $options = Product_option::with('warehouse')->where('product_id', $product_id)->get()->map(function ($opt) {
             return [
                 'id'       => $opt->id,
                 'name'     => $opt->name,
                 'price'    => $opt->price,
                 'currency' => $opt->currency,
                 'product_id' => $opt->product_id,
+                'stock'    => ProductService::get_option_stock_quantity($opt),   // general warehouse
             ];
         });
 
@@ -127,8 +137,8 @@ class ProductCombinationController extends Controller
         $combo->barcode    = !empty($data['barcode']) ? $data['barcode'] : null;
         $combo->save();
 
-        if (!empty($data['option_ids']) && is_array($data['option_ids'])) {
-            $combo->options()->sync($data['option_ids']);
+        if ($items = $this->combination_items($data)) {
+            $combo->options()->sync($items);
         }
 
         if ($request->hasFile('images')) {
@@ -163,8 +173,8 @@ class ProductCombinationController extends Controller
         $combo->barcode  = !empty($data['barcode']) ? $data['barcode'] : null;
         $combo->save();
 
-        if (isset($data['option_ids']) && is_array($data['option_ids'])) {
-            $combo->options()->sync($data['option_ids']);
+        if (isset($data['items']) || isset($data['option_ids'])) {
+            $combo->options()->sync($this->combination_items($data));
         }
 
         if ($request->hasFile('images')) {
@@ -220,11 +230,31 @@ class ProductCombinationController extends Controller
         $min = PHP_INT_MAX;
         foreach ($options as $option) {
             $general = $option->warehouse->where('general', 1)->first();
-            $qty = $general ? (int)($general->pivot->quantity ?? 0) : 0;
+            $qty = intdiv(max(0, $general ? (int)($general->pivot->quantity ?? 0) : 0), ProductOptionCombination::per_unit($option));
             if ($qty < $min) $min = $qty;
         }
 
         return $min === PHP_INT_MAX ? 0 : $min;
+    }
+
+    /**
+     * Components for sync(): option id => ['quantity' => per combination].
+     * Payload `items: [{id, quantity}]`; plain `option_ids` (older clients) mean 1 each.
+     */
+    private function combination_items($data): array
+    {
+        $out = [];
+        if (isset($data['items']) && is_array($data['items'])) {
+            foreach ($data['items'] as $item) {
+                $id = (int) ($item['id'] ?? 0);
+                if ($id) $out[$id] = ['quantity' => max(1, (int) ($item['quantity'] ?? 1))];
+            }
+        } elseif (isset($data['option_ids']) && is_array($data['option_ids'])) {
+            foreach ($data['option_ids'] as $id) {
+                if ((int) $id) $out[(int) $id] = ['quantity' => 1];
+            }
+        }
+        return $out;
     }
 
     private function validate_combination($data)
@@ -235,6 +265,9 @@ class ProductCombinationController extends Controller
             'currency' => 'required',
             'discount' => 'nullable|numeric|min:0|max:100',
             'barcode'  => 'nullable|string|max:255',
+            'items'            => 'nullable|array',
+            'items.*.id'       => 'required|integer|exists:product_options,id',
+            'items.*.quantity' => 'required|integer|min:1|max:100000',
         ]);
 
         return $validator->fails() ? $validator->messages() : null;

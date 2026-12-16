@@ -251,9 +251,10 @@ class OrderPlacementService
 
                 $warehouse_id = $d['warehouse_id'] ?? null;
 
-                // combination: one of each component option per unit; a made-to-order
-                // product's component with no stock is produced on demand (nothing taken).
-                // The ids actually taken are kept so release_stock() gives back exactly those.
+                // combination: each component's quantity-per-combination × ordered units
+                // (A ×2 + B ×10, 3 ordered → 6 A + 30 B); a made-to-order product's
+                // component with no stock is produced on demand (nothing taken).
+                // What was taken ({id, qty per unit}) is kept so release_stock() gives back exactly that.
                 if ($line['combination_id']) {
                     $combo = $combos->get($line['combination_id']);
                     $made_to_order = ProductService::is_made_to_order(optional($combo->product)->sale_type);
@@ -263,10 +264,11 @@ class OrderPlacementService
                             && ProductService::get_option_stock_quantity_for_warehouse($component, $warehouse_id) <= 0) {
                             continue;
                         }
-                        if (!$warehouse_id || !self::take_stock($warehouse_id, $component->id, $line['quantity'])) {
+                        $per_unit = ProductOptionCombination::per_unit($component);
+                        if (!$warehouse_id || !self::take_stock($warehouse_id, $component->id, $line['quantity'] * $per_unit)) {
                             throw new OrderPlacementException('Not enough stock for: ' . ($combo->name ?: 'c' . $combo->id), 'out_of_stock');
                         }
-                        $taken[] = $component->id;
+                        $taken[] = ['id' => $component->id, 'qty' => $per_unit];
                     }
                     if ($taken) {
                         $lines[$i]['stock_warehouse_id'] = $warehouse_id;
@@ -365,13 +367,17 @@ class OrderPlacementService
             $released = 0;
             $lines = Order_products::where('order_id', $order->id)->whereNotNull('stock_warehouse_id')->lockForUpdate()->get();
             foreach ($lines as $line) {
-                // a combination line gives back each component it took (combination_options)
-                $option_ids = $line->combination_options ?: [$line->product_option_id];
-                foreach (array_filter($option_ids) as $option_id) {
+                // a combination line gives back each component it took (combination_options):
+                // [{id, qty per combination}]; older lines hold bare ids (1 per combination)
+                $parts = $line->combination_options ?: [$line->product_option_id];
+                foreach ($parts as $part) {
+                    $option_id = is_array($part) ? (int) ($part['id'] ?? 0) : (int) $part;
+                    $per_unit  = is_array($part) ? max(1, (int) ($part['qty'] ?? 1)) : 1;
+                    if (!$option_id) continue;
                     DB::table('warehouses_product_options')
                         ->where('warehouse_id', $line->stock_warehouse_id)
                         ->where('product_option_id', $option_id)
-                        ->increment('quantity', $line->quantity);
+                        ->increment('quantity', $line->quantity * $per_unit);
                 }
                 $line->stock_warehouse_id = null;
                 $line->save();

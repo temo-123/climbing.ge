@@ -54,8 +54,15 @@
                 <div v-if="local_data.selected_options.length > 0">
                     <label class="form-label">{{ $t('admin.shop.selected_options_count', { count: local_data.selected_options.length }) }}</label>
                     <div class="d-flex flex-wrap gap-1">
-                        <span v-for="opt in local_data.selected_options" :key="opt.id" class="opt-tag">
+                        <span v-for="opt in local_data.selected_options" :key="opt.id" class="opt-tag"
+                              :class="{ 'opt-tag-short': is_short(opt) }"
+                              :title="is_short(opt) ? $t('admin.shop.combination_option_short', { stock: opt.stock, qty: opt.quantity || 1 }) : null">
                             {{ opt.name }}
+                            <span class="opt-tag-x-sign">×</span>
+                            <input type="number" min="1" step="1" class="opt-tag-qty" v-model.number="opt.quantity"
+                                   :title="$t('admin.shop.combination_option_quantity')" :aria-label="$t('admin.shop.combination_option_quantity')"
+                                   @change="opt.quantity = Math.max(1, parseInt(opt.quantity) || 1)">
+                            <span v-if="is_short(opt)" class="opt-tag-short-label">{{ $t('admin.shop.out_of_stock') }}</span>
                             <span class="opt-tag-x" @click="remove_option(opt.id)">✕</span>
                         </span>
                     </div>
@@ -85,7 +92,9 @@
                         <input type="checkbox" :checked="is_selected(opt.id)" @click.stop="toggle_option(opt)">
                         <div>
                             <div class="fw-bold" style="font-size:13px;">{{ opt.name }}</div>
-                            <div class="text-muted" style="font-size:11px;">{{ opt.price }} {{ opt.currency }}</div>
+                            <div class="text-muted" style="font-size:11px;">{{ opt.price }} {{ opt.currency }}
+                                <template v-if="opt.stock !== undefined"> · <span :class="{ 'text-danger': opt.stock <= 0 }">{{ $t('admin.shop.in_stock_count', { n: opt.stock }) }}</span></template>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -154,11 +163,13 @@ export default {
             } catch (e) { console.error(e) } finally { this.is_loading_options = false }
         },
         is_selected(id) { return this.local_data.selected_options.some(o => o.id === id) },
+        // fewer in the general warehouse than one combination needs → the combination is out of stock
+        is_short(opt) { return opt.stock !== undefined && opt.stock !== null && Number(opt.stock) < Math.max(1, parseInt(opt.quantity) || 1) },
         toggle_option(opt) {
             if (this.is_selected(opt.id)) { this.remove_option(opt.id) }
             else {
                 const p = this.products_list.find(p => p.id == this.selected_product_id)
-                this.local_data.selected_options.push({ ...opt, product_name: p?.title ?? '' })
+                this.local_data.selected_options.push({ ...opt, quantity: 1, product_name: p?.title ?? '' })
             }
         },
         remove_option(id) {
@@ -190,5 +201,9 @@ export default {
 .opt-selected { background: var(--cg-accent-soft); }
 .opt-tag { display:inline-flex; align-items:center; gap:4px; background:var(--cg-accent); color:#fff; border-radius:4px; padding:3px 8px; font-size:12px; }
 .opt-tag-x { cursor:pointer; opacity:.8; }
+.opt-tag-x-sign { opacity:.85; }
+.opt-tag-short { background:var(--bs-danger); }
+.opt-tag-short-label { font-size:10px; font-weight:700; text-transform:uppercase; }
+.opt-tag-qty { width:52px; padding:0 4px; border:0; border-radius:3px; font-size:12px; line-height:18px; color:var(--bs-body-color); background:#fff; }
 .opt-tag-x:hover { opacity:1; }
 </style>

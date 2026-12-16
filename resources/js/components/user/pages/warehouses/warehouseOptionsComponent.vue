@@ -179,6 +179,9 @@
                                                     +
                                                 </button>
                                             </div>
+                                            <div v-for="c in option_combinations(option)" :key="c.id" class="combo-hint" :class="{ 'text-danger': c.sets === 0 }">
+                                                = {{ $t('admin.warehouses.combo_hint', { sets: c.sets, name: c.name, per: c.per_set }) }}
+                                            </div>
                                         </td>
                                         <td v-if="warehouse.general">
                                             <button class="btn btn-sm btn-success ms-1" @click="make_prodaction_task(option)">
@@ -258,6 +261,9 @@
                                         +
                                     </button>
                                 </div>
+                                <div v-for="c in option_combinations(option)" :key="c.id" class="combo-hint" :class="{ 'text-danger': c.sets === 0 }">
+                                    = {{ $t('admin.warehouses.combo_hint', { sets: c.sets, name: c.name, per: c.per_set }) }}
+                                </div>
                             </td>
                             <td v-if="warehouse.general">
                                 <button class="btn btn-sm btn-success ms-1" @click="make_prodaction_task(option)">
@@ -286,6 +292,44 @@
                 <button v-if="!filterBrand && !filterCategory" class="btn btn-primary" @click="showAddOptionModal()">
                     {{ $t('admin.warehouses.add_first_product_option_btn') }}
                 </button>
+            </div>
+        </div>
+
+        <!-- Option combinations: whole sets this warehouse can make (docs/FUNCTIONS_DOCS/shop/option_combinations.md) -->
+        <div v-if="!loading && combinations.length > 0" class="col-md-12 mt-4">
+            <h3>{{ $t('admin.warehouses.combinations_title') }}</h3>
+            <p class="text-muted small">{{ $t('admin.warehouses.combinations_hint') }}</p>
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>{{ $t('common.id') }}</th>
+                            <th>{{ $t('admin.warehouses.col_combination') }}</th>
+                            <th>{{ $t('admin.warehouses.col_combination_parts') }}</th>
+                            <th>{{ $t('admin.warehouses.col_sets') }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="combo in combinations" :key="combo.id">
+                            <td>c{{ combo.id }}</td>
+                            <td>
+                                <div class="fw-bold">{{ combo.name }}</div>
+                                <small class="text-muted">{{ combo.product_name }}</small>
+                            </td>
+                            <td>
+                                <div v-for="part in combo.parts" :key="part.option_id" :class="{ 'text-danger': part_stock(part) < part.per_set }">
+                                    {{ part.product_name }} — {{ part.option_name }}:
+                                    {{ $t('admin.warehouses.combo_part_line', { stock: part_stock(part), per: part.per_set, sets: Math.floor(part_stock(part) / part.per_set) }) }}
+                                </div>
+                            </td>
+                            <td>
+                                <span class="badge fs-6" :class="combo_sets(combo) > 0 ? 'text-bg-success' : 'text-bg-danger'">
+                                    {{ combo_sets(combo) > 0 ? combo_sets(combo) : $t('admin.shop.out_of_stock') }}
+                                </span>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
 
@@ -372,6 +416,7 @@
             return {
                 product_options: [],
                 grouped_options: [],
+                combinations: [],   // option combinations with a part in this warehouse
                 loading: false,
                 warehouse: [],
                 viewMode: 'grouped',
@@ -448,6 +493,7 @@
             },
 
             get_data(){
+                this.getWarehouseCombinations();
                 this.getWarehouseProductOptionsGrouped();
                 this.getWarehouseProductOptions();
                 this.getCurentWarehouse();
@@ -455,6 +501,37 @@
 
             showAddOptionModal(){
                 this.$refs.addOptionModalRef.show_modal();
+            },
+
+            getWarehouseCombinations() {
+                axios.get(`/get_warehouse/get_warehouse_combinations/${this.$route.params.id}`)
+                .then(response => { this.combinations = response.data.combinations || [] })
+                .catch(error => { console.error(error) });
+            },
+
+            // live stock of an option on this page (follows the quantity inputs), else what the server sent
+            option_stock(option_id, fallback = 0) {
+                for (const g of this.grouped_options) {
+                    const o = (g.options || []).find(x => x.id === option_id);
+                    if (o) return Math.max(0, parseInt(o.pivot?.quantity) || 0);
+                }
+                const o = this.product_options.find(x => x.id === option_id);
+                return o ? Math.max(0, parseInt(o.pivot?.quantity) || 0) : fallback;
+            },
+            part_stock(part) { return this.option_stock(part.option_id, part.stock) },
+            combo_sets(combo) {
+                if (!combo.parts.length) return 0;
+                return Math.min(...combo.parts.map(p => Math.floor(this.part_stock(p) / p.per_set)));
+            },
+            // combinations this option is part of: "= 1 × Set (10 per set)"
+            option_combinations(option) {
+                const qty = Math.max(0, parseInt(option.pivot?.quantity) || 0);
+                const out = [];
+                this.combinations.forEach(combo => {
+                    const part = combo.parts.find(p => p.option_id === option.id);
+                    if (part) out.push({ id: combo.id, name: combo.name, per_set: part.per_set, sets: Math.floor(qty / part.per_set) });
+                });
+                return out;
             },
 
             getWarehouseProductOptionsGrouped() {
@@ -616,3 +693,7 @@
         }
 }
 </script>
+
+<style scoped>
+.combo-hint { font-size: 12px; color: var(--bs-secondary-color); margin-top: 4px; text-align: center; }
+</style>

@@ -152,6 +152,7 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
         Route::get('/get_activ_warehouse/{id}', 'get_activ_warehouse');
         Route::get('/get_warehouse_product_options/{id}', 'get_warehouse_product_options');
         Route::get('/get_warehouse_product_options_grouped/{id}', 'get_warehouse_product_options_grouped_by_product');
+        Route::get('/get_warehouse_combinations/{id}', 'get_warehouse_combinations');   // option combinations: sets this warehouse can make
         Route::get('/get_product_option_details/{id}/{product_option_id}', 'get_product_option_details');
         Route::get('/get_sale_point_warehouses', 'get_sale_point_warehouses');
         Route::get('/get_user_warehouse/{user_id}', 'get_user_warehouse');

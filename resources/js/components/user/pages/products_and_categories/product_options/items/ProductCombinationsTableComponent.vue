@@ -30,8 +30,10 @@
                     <td>{{ item.combination.discount || 0 }}%</td>
                     <td>
                         <span v-if="item.selected_options && item.selected_options.length > 0">
-                            <span v-for="opt in item.selected_options" :key="opt.id" class="badge text-bg-secondary me-1">
-                                {{ opt.name }}
+                            <span v-for="opt in item.selected_options" :key="opt.id" class="badge me-1"
+                                  :class="opt.is_short ? 'text-bg-danger' : 'text-bg-secondary'"
+                                  :title="opt.is_short ? $t('admin.shop.combination_option_short', { stock: opt.stock, qty: opt.quantity }) : null">
+                                {{ opt.name }}<template v-if="opt.quantity > 1"> ×{{ opt.quantity }}</template>
                             </span>
                         </span>
                         <span v-else class="text-muted">—</span>

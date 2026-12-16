@@ -29,7 +29,7 @@ class Order_products extends Model
     ];
 
     protected $casts = [
-        // component option ids whose stock this (combination) line took
+        // what this (combination) line took: [{id, qty per combination}] (older lines: bare option ids, 1 each)
         'combination_options' => 'array',
     ];
 

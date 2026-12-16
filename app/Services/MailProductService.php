@@ -177,7 +177,7 @@ class MailProductService
         // combinations: their parts (names + photos), from the live combination
         $combo_ids = array_values(array_filter(array_map(fn ($l) => !empty($l['is_combination']) ? ($l['option']['combination_id'] ?? null) : null, $lines)));
         $parts = $combo_ids ? DB::table('product_option_combination_items as ci')->join('product_options as o', 'o.id', '=', 'ci.product_option_id')
-            ->whereIn('ci.combination_id', $combo_ids)->orderBy('ci.id')->get(['ci.combination_id', 'o.id', 'o.name'])->groupBy('combination_id') : collect();
+            ->whereIn('ci.combination_id', $combo_ids)->orderBy('ci.id')->get(['ci.combination_id', 'o.id', 'o.name', 'ci.quantity'])->groupBy('combination_id') : collect();
         // each ordered option's own first photo
         $option_ids = array_merge(
             array_map(fn ($l) => empty($l['is_combination']) ? (int) ($l['option']['id'] ?? 0) : 0, $lines),
@@ -197,7 +197,8 @@ class MailProductService
             return [
                 'title'     => $l['title'],
                 'variant'   => $l['option_name'] ?: null,
-                'parts'     => $combo_parts->pluck('name')->filter()->values()->all(),
+                // "Rope ×2" when one combination holds more than one of a part
+                'parts'     => $combo_parts->filter(fn ($p) => $p->name)->map(fn ($p) => $p->name . ((int) $p->quantity > 1 ? ' ×' . (int) $p->quantity : ''))->values()->all(),
                 'made_to_order' => ($l['product']['sale_type'] ?? null) === 'custom_production',
                 'url'       => ($pid && !empty($l['product']['url_title'])) ? self::product_url($l['product']['url_title'], $loc, null, (empty($l['is_combination']) && !empty($l['option']['id'])) ? (int) $l['option']['id'] : null) : null,
                 'image'     => self::image_url($file),
