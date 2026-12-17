@@ -38,9 +38,12 @@ class ProductOptionController extends Controller
         $product = Product::where('id', '=', $product_id)->first();
         $data = [
             'product' => $product,
-            'options' => $product->product_options()->with('images')->get(),
+            // + stock per warehouse (pivot quantity) for the options table's Stock column
+            'options' => $product->product_options()->with(['images', 'warehouse:id,name,general'])->get(),
             'category' => $product->product_category,
             'us_product' => $product->us_product,
+            // "new product" mail: sent / waiting for … (ProductAnnounceService)
+            'new_product_mail' => \App\Services\ProductAnnounceService::state($product),
         ];
         return $data;
     }
@@ -81,6 +84,8 @@ class ProductOptionController extends Controller
                     );
                 
             }
+            // the new id: the options page puts the starting stock on it right away
+            return response()->json(['id' => $add_option->id]);
         }
     }
 

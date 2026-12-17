@@ -12,7 +12,7 @@
         </div>
         <div class="row" v-show="!is_loading">
             <div class="form-group">  
-                <button type="submit" class="btn btn-primary" v-on:click="add_product()" >{{ $t('common.save') }}</button>
+                <button type="submit" class="btn btn-primary" v-on:click="add_product()" :disabled="is_loading">{{ $t('admin.shop.save_and_add_options_btn') }}</button>
             </div>
         </div>
         <div class="row" v-show="!is_loading" v-if="errors.length != 0">
@@ -37,6 +37,10 @@
                         <input type="radio" id="3" :value="3" v-model="tab_num">
                         
                         <label for="3" >{{ $t('common.georgian_text') }}</label>
+                    </div>
+                    <div class="col" >
+                        <input type="radio" id="4" :value="4" v-model="tab_num">
+                        <label for="4" >{{ $t('admin.shop.product_options_tab') }}</label>
                     </div>
                 </div>
             </div>
@@ -217,6 +221,27 @@
                         </div>
                     </form>
                 </div>
+
+                <!-- Tab 4: options & stock open once the product exists — saving here continues on
+                     the edit page's "Options & stock" tab (productEdit ?tab=4) -->
+                <div class="row" v-show="tab_num == 4">
+                    <div class="width_100 jumbotron jumbotron-fluid">
+                        <div class="container">
+                            <h2 class="display-4">{{ $t('admin.shop.product_options_tab') }}</h2>
+                            <p class="lead">{{ $t('admin.shop.manage_variants_subtitle') }}</p>
+                        </div>
+                    </div>
+                    <div class="col-md-12">
+                        <div class="alert alert-info d-flex flex-wrap align-items-center gap-3">
+                            <i class="fa fa-info-circle fa-2x" aria-hidden="true"></i>
+                            <div class="flex-grow-1">
+                                <strong>{{ $t('admin.shop.options_after_save_title') }}</strong>
+                                <div>{{ $t('admin.shop.options_after_save_text') }}</div>
+                            </div>
+                            <button type="button" class="btn btn-primary" @click="add_product()" :disabled="is_loading">{{ $t('admin.shop.save_and_add_options_btn') }}</button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
 
@@ -311,25 +336,27 @@
             },
 
             add_product() {
-                // this.data.global_product.us_title_for_url_title = this.data.us_product.title
-
+                this.is_loading = true
+                this.errors = []
                 axios
-                .post('/set_product/add_product/', {        
+                .post('/set_product/add_product/', {
                     data: JSON.stringify(this.data),
                 })
-                .then((response)=> { 
-                    // if(confirm('Do you want send notification about editing article?')){
-                    //     this.sand_notification()
-                    // }
-                    // else{
-                        this.go_back(true)
-                    // }
+                .then((response)=> {
+                    // straight on to options, photos and stock: the edit page, "Options & stock" tab
+                    // (replace: Back from there returns to the products list, not to this empty form)
+                    const id = response.data && response.data.id
+                    if (id) this.$router.replace({ name: 'productEdit', params: { id }, query: { tab: '4' } })
+                    else this.go_back(true)
                 })
                 .catch(error =>{
-                    if (error.response.status == 422) {
+                    if (error.response && error.response.status == 422) {
                         this.errors = error.response.data.validation
+                        this.tab_num = 1
+                        window.scrollTo({ top: 0, behavior: 'smooth' })
+                    } else {
+                        console.log(error)
                     }
-                    this.is_loading = true
                 })
                 .finally(() => this.is_loading = false);
             },

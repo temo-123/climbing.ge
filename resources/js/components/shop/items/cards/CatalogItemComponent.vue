@@ -44,14 +44,16 @@
                     <button type="button" class="cg-pc__arrow is-next" :disabled="index === images.length - 1" :aria-label="$t('shop.product_card.next_photo')" @click.prevent="go(index + 1)"><i class="fa fa-chevron-right" aria-hidden="true"></i></button>
                 </template>
 
+                <!-- on phones only the −% badge stays on the photo; the text labels
+                     (big sale, new, outlet, out of stock) move under it (.cg-pc__tags) -->
                 <div class="cg-pc__badges">
                     <span v-if="hasDiscount" class="cg-pc__badge is-sale">-{{ maxDiscount }}%</span>
                     <!-- big sale name (docs/FUNCTIONS_DOCS/shop/sale_campaigns.md) -->
-                    <span v-if="saleCampaign" class="cg-pc__badge is-campaign" :style="saleCampaign.color ? { background: saleCampaign.color } : null" :title="saleCampaign.title">
+                    <span v-if="saleCampaign" class="cg-pc__badge is-campaign is-text" :style="saleCampaign.color ? { background: saleCampaign.color } : null" :title="saleCampaign.title">
                         <i class="fa fa-bolt" aria-hidden="true"></i> {{ saleCampaign.title }}
                     </span>
-                    <span v-if="g && g.new_flag" class="cg-pc__badge is-new">{{ $t('shop.product.new') }}</span>
-                    <span v-if="g && g.sale_type === 'outlet'" class="cg-pc__badge is-outlet">{{ $t('shop.product_card.outlet') }}</span>
+                    <span v-if="g && g.new_flag" class="cg-pc__badge is-new is-text">{{ $t('shop.product.new') }}</span>
+                    <span v-if="g && g.sale_type === 'outlet'" class="cg-pc__badge is-outlet is-text">{{ $t('shop.product_card.outlet') }}</span>
                 </div>
 
                 <favoriteProductButton v-if="g" :product_id="g.id" class="cg-pc__fav" />
@@ -75,6 +77,13 @@
             </div>
 
             <div class="cg-pc__body">
+                <!-- phones: the photo's labels, as small chips on a clean background -->
+                <div v-if="hasTags" class="cg-pc__tags">
+                    <span v-if="isOutOfStock" class="cg-pc__tag is-out">{{ $t('shop.product.out_of_stock') }}</span>
+                    <span v-if="saleCampaign" class="cg-pc__tag is-campaign" :style="saleCampaign.color ? { background: saleCampaign.color } : null"><i class="fa fa-bolt" aria-hidden="true"></i> {{ saleCampaign.title }}</span>
+                    <span v-if="g && g.new_flag" class="cg-pc__tag is-new">{{ $t('shop.product.new') }}</span>
+                    <span v-if="g && g.sale_type === 'outlet'" class="cg-pc__tag is-outlet">{{ $t('shop.product_card.outlet') }}</span>
+                </div>
                 <div class="cg-pc__meta">
                     <span v-if="g && g.made_in_georgia" class="cg-pc__geo"><span class="cg-pc__flag" aria-hidden="true"></span> {{ $t('shop.product.made_in_georgia') }}</span>
                     <span v-if="g && g.condition && g.condition !== 'new'" class="cg-pc__cond">{{ $t('shop.product.product_desc.condition_' + g.condition) }}</span>
@@ -116,6 +125,7 @@
             },
             images() { return this.product_data.product_images || []; },
             isOutOfStock() { return this.product_data.out_of_stock === true; },
+            hasTags() { return this.isOutOfStock || !!this.saleCampaign || !!(this.g && (this.g.new_flag || this.g.sale_type === 'outlet')); },
             hasDiscount() { return !!this.product_data.has_discount; },
             maxDiscount() { return this.product_data.max_discount || 0; },
             saleCampaign() { return this.product_data.sale_campaign || null; },
@@ -232,5 +242,43 @@
     .cg-pc__foot { display: flex; flex-wrap: wrap; gap: .3rem .75rem; color: var(--cg-stone); font-size: .78rem; font-weight: 700; }
     .cg-pc__foot:empty { display: none; }
     .cg-pc__foot .is-low { color: var(--cg-rope, #e0632a); }
+    /* chips under the photo: phones only (desktop keeps them on the photo) */
+    .cg-pc__tags { display: none; }
+    .cg-pc__tag { display: inline-flex; align-items: center; gap: .25rem; max-width: 100%; padding: .12rem .45rem; border-radius: .35rem; font-size: .68rem; font-weight: 800; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cg-pc__tag.is-out { background: var(--cg-chalk); color: var(--cg-stone); border: 1px solid var(--cg-line); }
+    .cg-pc__tag.is-campaign { background: var(--cg-accent); color: #fff; }
+    .cg-pc__tag.is-new { background: var(--cg-hold); color: var(--cg-ink); }
+    .cg-pc__tag.is-outlet { background: var(--cg-ink); color: #fff; }
+
+    /* ── Phones (two cards per row, ~170px wide): a clean, bigger photo with
+       only the discount and the heart on it; everything that is text sits
+       under the photo, where it reads on a plain background. ── */
+    @media (max-width: 767.98px) {
+        .cg-pc { border-radius: var(--cg-r); box-shadow: none; }
+        .cg-pc__img { aspect-ratio: 1 / 1; }
+        .cg-pc__badges { top: .4rem; left: .4rem; }
+        .cg-pc__badge { padding: .12rem .4rem; font-size: .7rem; border-radius: .3rem; }
+        .cg-pc__badge.is-text { display: none; }
+        .cg-pc__fav { top: .35rem; right: .35rem; }
+        .cg-pc__media .cg-pc__fav { width: 2rem; height: 2rem; font-size: .9rem; box-shadow: 0 1px 4px rgba(0, 0, 0, .15); }
+        .cg-pc__out, .cg-pc__quick { display: none; }
+        .is-out .cg-pc__track img { opacity: .6; filter: grayscale(.6); }
+        /* dots: small, bottom-left on a light pill so they show on any photo
+           (the watermark keeps the bottom-right corner, smaller than on big photos) */
+        .cg-pc__dots, .cg-pc:hover .cg-pc__dots { left: .35rem; right: auto; bottom: .35rem; justify-content: flex-start; padding: 0 .2rem; border-radius: 1rem; background: rgba(255, 255, 255, .8); }
+        .cg-pc__media .cg-pc__img::after { width: clamp(64px, 40%, 110px); opacity: .6; }
+        .cg-pc__dots button { width: .8rem; height: .8rem; }
+        .cg-pc__dots button::before { inset: .22rem; background: rgba(21, 33, 43, .35); }
+
+        .cg-pc__body { gap: .25rem; padding: .5rem .6rem .65rem; }
+        .cg-pc__tags { display: flex; flex-wrap: wrap; gap: .25rem; }
+        .cg-pc__geo, .cg-pc__cond { padding: .05rem .4rem; font-size: .66rem; }
+        .cg-pc__title { font-size: .86rem !important; line-height: 1.25; font-weight: 700; }
+        .cg-pc__price { gap: .3rem; padding-top: .15rem; }
+        .cg-pc__price strong { font-size: 1.12rem; }
+        .cg-pc__price s { font-size: .75rem; }
+        .cg-pc__foot { font-size: .7rem; gap: .2rem .5rem; }
+        .is-out .cg-pc__price strong { color: var(--cg-muted); }
+    }
     @media (prefers-reduced-motion: reduce) { .cg-pc, .cg-pc__track, .cg-pc__quick, .cg-pc__arrow { transition: none; } }
 </style>

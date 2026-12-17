@@ -114,8 +114,16 @@ class NotificationDispatchService
      * item's edit form passes true, to deliberately re-announce it even to users who
      * were already sent the original new_content email.
      */
-    public static function notifyNewContent(string $modelClass, int $id, bool $force = false): void
+    public static function notifyNewContent(string $modelClass, int $id, bool $force = false, bool $productReady = false): void
     {
+        // Products are announced only once they can be bought (option + photo + price +
+        // stock): publishing marks them pending, app:announce-new-products sends the mail
+        // and calls back here with $productReady. docs/FUNCTIONS_DOCS/shop/new_product_mail.md
+        if ($modelClass === Product::class && !$productReady) {
+            ProductAnnounceService::defer($id, $force);
+            return;
+        }
+
         $resolver = self::resolverFor($modelClass);
         if (!$resolver) {
             return;

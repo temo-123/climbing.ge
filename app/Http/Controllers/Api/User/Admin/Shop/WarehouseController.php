@@ -12,6 +12,8 @@ use App\Models\Shop\Product_option;
 use App\Models\Shop\ProductOptionCombination;
 
 use App\Services\PermissionService;
+use App\Services\WarehouseStockService;
+use App\Models\Shop\Product;
 
 class WarehouseController extends Controller
 {
@@ -133,6 +135,43 @@ class WarehouseController extends Controller
         );
 
         return response()->json($assignment);
+    }
+
+    // --- Stock screens (WarehouseStockService, docs/FUNCTIONS_DOCS/shop/warehouse_stock.md) ---
+
+    // GET get_warehouse/stock_overview/{id}?missing=1 — flat rows for the warehouse page
+    // (search / filters / sort run in the browser); missing=1 adds options not stocked here.
+    public function stock_overview(Request $request) {
+        if ($auth = PermissionService::authorize('warehouse', 'show')) return $auth;
+        $warehouse = Warehouse::find($request->id);
+        if (!$warehouse) return response()->json(['error' => 'Warehouse not found'], 404);
+
+        return response()->json([
+            'warehouse' => $warehouse->only(['id', 'name', 'general', 'is_sale_point']),
+            'rows'      => WarehouseStockService::overview($warehouse, (bool) $request->boolean('missing')),
+        ]);
+    }
+
+    // GET get_warehouse/product_stock/{product_id} — options × warehouses
+    public function product_stock(Request $request) {
+        if ($auth = PermissionService::authorize('warehouse', 'show')) return $auth;
+        $product = Product::find($request->product_id);
+        if (!$product) return response()->json(['error' => 'Product not found'], 404);
+        return response()->json(WarehouseStockService::product_matrix($product));
+    }
+
+    // POST set_warehouse/product_stock/{product_id} {mode: set|add, changes: [{option_id, warehouse_id, quantity}]}
+    public function save_product_stock(Request $request) {
+        if ($auth = PermissionService::authorize('warehouse', 'edit')) return $auth;
+        $product = Product::find($request->product_id);
+        if (!$product) return response()->json(['error' => 'Product not found'], 404);
+        $changes = $request->input('changes');
+        if (!is_array($changes) || !$changes || count($changes) > 500) return response()->json(['error' => 'Nothing to save'], 422);
+
+        $res = WarehouseStockService::save_product_stock($product, $changes, $request->input('mode') === 'add' ? 'add' : 'set');
+        if (!$res['ok']) return response()->json(['error' => $res['error']], 422);
+
+        return response()->json(['changed' => $res['changed']] + WarehouseStockService::product_matrix($product));
     }
 
     // --- Warehouse-ProductOption Relations ---

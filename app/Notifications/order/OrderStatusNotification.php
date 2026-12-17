@@ -62,9 +62,15 @@ class OrderStatusNotification extends Notification implements ShouldQueue
             $when = (string) $this->data_time;
         }
 
+        // the progress bar shows every step up to this one as done, so a skipped
+        // status ("Treatment" → "Delivered") still reads right (OrderStatusService)
+        $pickup = \App\Services\OrderStatusService::is_pickup($order);
+
         return (new MailMessage)
             ->markdown('emails.order.order_status_notification', [
-                'status'     => \App\Services\MailProductService::order_status_label($this->status, $loc),
+                'status'     => \App\Services\OrderStatusService::label($this->status, $loc),
+                'message'    => \App\Services\OrderStatusService::message($this->status, $loc, $pickup),
+                'tracker'    => \App\Services\OrderStatusService::tracker($this->status, $loc, $pickup),
                 'data_time'  => $when,
                 'order_id'   => $this->order_id,
                 'lines'      => \App\Services\MailProductService::order_lines($order, $loc),
@@ -81,7 +87,8 @@ class OrderStatusNotification extends Notification implements ShouldQueue
                     'team'     => $ka ? config('app.name') . '-ს გუნდი' : 'The ' . config('app.name') . ' team',
                 ],
             ])
-            ->subject($ka ? 'შეკვეთა #' . $this->order_id . ' — სტატუსი განახლდა 📦' : 'Your order #' . $this->order_id . ' has an update 📦');
+            // the new status in the subject: the inbox alone tells where the order is
+            ->subject(($ka ? 'შეკვეთა #' : 'Your order #') . $this->order_id . ': ' . \App\Services\OrderStatusService::label($this->status, $loc) . ' 📦');
     }
 
     /**

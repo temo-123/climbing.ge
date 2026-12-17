@@ -39,6 +39,7 @@ use App\Notifications\order\AdminOrderDeclorationNotification;
 use App\Notifications\order\OrderStatusNotification;
 use App\Notifications\order\OrderCompletedNotification;
 use App\Services\OrderReviewService;
+use App\Services\OrderStatusService;
 
 use App\Notifications\order\castam_prodaction\SelerCastamProdactionNotification;
 use App\Notifications\order\castam_prodaction\BuyerCastamProdactionNotification;
@@ -504,17 +505,31 @@ class OrderController extends Controller
         $order = Order::where("id", "=", $request->order_id)->first();
         if (!$order) return response()->json(['error' => 'Order not found'], 404);
 
-        $order['status'] = $request->status;
+        $status = trim((string) $request->status);
+        if ($status === '' || mb_strlen($status) > 100) {
+            return response()->json(['error' => 'Please select an order status'], 422);
+        }
+
+        // Saving the status the order already has mails nobody (it used to send the
+        // same "your order has an update" mail again). Any real change mails the
+        // buyer, also when statuses are skipped: the mail's progress bar shows every
+        // earlier step as done (OrderStatusService, docs/FUNCTIONS_DOCS/shop/order_status_mails.md).
+        $changed = !OrderStatusService::same($order->status, $status);
+
+        $order['status'] = $status;
         $order['status_updating_data'] = date("Y-m-d H:i:s");
         $order->update();
 
-        try {
-            (new static)->order_status_notification($request->status, date("Y-m-d H:i:s"), $order);
-        } catch (\Exception $e) {
-            \Log::warning('Order status mail failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+        $mailed = false;
+        if ($changed) {
+            try {
+                $mailed = (new static)->order_status_notification($status, date("Y-m-d H:i:s"), $order);
+            } catch (\Exception $e) {
+                \Log::warning('Order status mail failed', ['order_id' => $order->id, 'error' => $e->getMessage()]);
+            }
         }
 
-        return response()->json(['message' => 'Status updated', 'status' => $order->status]);
+        return response()->json(['message' => 'Status updated', 'status' => $order->status, 'mailed' => (bool) $mailed]);
     }
 
     // Mail goes to the order's buyer, never the admin changing the status:
@@ -524,11 +539,11 @@ class OrderController extends Controller
     {
         // "Order Complete": one mail only — thanks + review link — instead of the status mail,
         // and only the first time (review_requested_at). Docs: FUNCTIONS_DOCS/shop/order_review.md
-        if ($status === OrderReviewService::COMPLETE_STATUS) {
-            if ($order->review_requested_at) return;
+        if (OrderStatusService::same($status, OrderReviewService::COMPLETE_STATUS)) {
+            if ($order->review_requested_at) return false;
 
             $buyer = OrderReviewService::buyer($order);
-            if (!$buyer['email']) return;
+            if (!$buyer['email']) return false;
 
             $products = collect(OrderReviewService::products($order, $buyer['lang'] === 'ka' ? 'ka' : 'en', null))
                 ->map(fn ($p) => ['title' => $p['title'], 'options' => $p['options']])->all();
@@ -543,7 +558,7 @@ class OrderController extends Controller
             else Notification::route('mail', $buyer['email'])->notify($mail);
 
             $order->forceFill(['review_requested_at' => now()])->save();
-            return;
+            return true;
         }
 
         $order_status_info = array(
@@ -556,14 +571,17 @@ class OrderController extends Controller
             $buyer_email = optional($order->buyerAddress()->first())->email ?? $order->email;
             if ($buyer_email) {
                 Notification::route('mail', $buyer_email)->notify(new OrderStatusNotification($order_status_info));
+                return true;
             }
-            return;
+            return false;
         }
 
         $order_user = $order->user_id ? User::find($order->user_id) : null;
         if ($order_user && $order_user->email) {
             Notification::send($order_user, new OrderStatusNotification($order_status_info));
+            return true;
         }
+        return false;
     }
 
     public function get_activ_order(Request $request)

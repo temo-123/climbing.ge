@@ -72,7 +72,7 @@ Current keys:
 | `add_new_gym` | New indoor gym article (category `indoor`) |
 | `add_new_techtip` | New tech tip article (category `tech_tip`) |
 | `add_new_mount` | New mountain/peak |
-| `add_new_product` | New shop product |
+| `add_new_product` | New shop product — sent only once the product can be ordered, by `app:announce-new-products` ([new_product_mail.md](FUNCTIONS_DOCS/shop/new_product_mail.md)) |
 | `add_new_service` | New shop service |
 | `add_new_tour` | New shop tour |
 | `add_new_summit` | New summit |

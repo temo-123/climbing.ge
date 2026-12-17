@@ -241,6 +241,9 @@
                     </div>
                     
                     <div class="col-md-12">
+                        <div v-if="$route.query.tab == '4'" class="alert alert-success py-2">
+                            <i class="fa fa-check" aria-hidden="true"></i> {{ $t('admin.shop.product_created_next') }}
+                        </div>
                         <product-options-component></product-options-component>
                     </div>
                 </div>
@@ -312,6 +315,8 @@
             }
         },
         mounted() {
+            // ?tab=4: coming from "Add product" → straight to Options & stock
+            if (['1', '2', '3', '4'].includes(String(this.$route.query.tab))) this.tab_num = parseInt(this.$route.query.tab)
             this.loadAllData()
             document.querySelector('body').style.marginLeft = '0';
             document.querySelector('.admin_page_header_navbar').style.marginLeft = '0';

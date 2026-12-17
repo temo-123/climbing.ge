@@ -3,8 +3,13 @@
 
 {{ sprintf($l['intro'], $order_id) }}
 
+@include('emails.order.partials.status_tracker', ['tracker' => $tracker ?? null])
+
 @component('mail::panel')
 **{{ $l['status'] }}:** {{ $status }}<br>
+@if(!empty($message))
+{{ $message }}<br>
+@endif
 **{{ $l['updated'] }}:** {{ $data_time }}
 @endcomponent
 

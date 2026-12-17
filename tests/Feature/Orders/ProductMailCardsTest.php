@@ -95,7 +95,7 @@ class ProductMailCardsTest extends OrderTestCase
         $this->assertStringNotContainsString('Confirm my order', $html);
 
         $status = (new OrderStatusNotification(['status' => 'Delivered', 'data_time' => '2026-12-08 14:05:00', 'order_id' => $order->id]))->toMail($buyer);
-        $this->assertStringContainsString('სტატუსი განახლდა', $status->subject);
+        $this->assertStringContainsString('შეკვეთა #' . $order->id . ': მიწოდებულია', $status->subject);   // the new status is in the subject
         $html = (string) $status->render();
         $this->assertStringContainsString('მიწოდებულია', $html);
         $this->assertStringContainsString('08.12.2026 14:05', $html);
@@ -106,7 +106,7 @@ class ProductMailCardsTest extends OrderTestCase
 
         // a mail routed to the address only (custom order) finds the language through the order's buyer
         $routed = (new OrderStatusNotification(['status' => 'Delivered', 'data_time' => now(), 'order_id' => $order->id]))->toMail(null);
-        $this->assertStringContainsString('სტატუსი განახლდა', $routed->subject);
+        $this->assertStringContainsString('მიწოდებულია', $routed->subject);
 
         // an English buyer keeps the English mail
         $buyer->forceFill(['lang' => 'us'])->save();

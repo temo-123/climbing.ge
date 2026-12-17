@@ -39,6 +39,11 @@
                     <option value="Delivered">{{ $t('admin.orders.status_option_delivered') }}</option>
                     <option value="Order Complete">{{ $t('admin.orders.status_option_order_complete') }}</option>
                 </select>
+                <!-- what the buyer gets when this is saved (OrderController::edit_order_status) -->
+                <small v-if="selected_order_status" class="d-block mt-2" :class="status_changed ? 'text-success' : 'text-muted'">
+                    <i class="fa" :class="status_changed ? 'fa-envelope-o' : 'fa-info-circle'" aria-hidden="true"></i>
+                    {{ mail_hint }}
+                </small>
             </div>
             <div v-if="order_status_updating_loader" class="d-flex justify-content-center p-4">
                 <div class="spinner-border" role="status">
@@ -63,6 +68,19 @@ export default {
     },
     mounted() {
         //
+    },
+    computed: {
+        // same status (any case) = no mail; "Order Complete" = the thank-you + review mail
+        status_changed() {
+            const norm = v => String(v || '').trim().toLowerCase()
+            return norm(this.selected_order_status) !== norm(this.order_status.status)
+        },
+        mail_hint() {
+            if (!this.status_changed) return this.$t('admin.orders.status_mail_none')
+            return this.selected_order_status === 'Order Complete'
+                ? this.$t('admin.orders.status_mail_complete')
+                : this.$t('admin.orders.status_mail_update')
+        },
     },
     methods: {
         show_modal(order_id){

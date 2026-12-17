@@ -85,6 +85,53 @@ class OrderLifecycleTest extends OrderTestCase
         });
     }
 
+    public function test_same_status_again_sends_no_second_mail(): void
+    {
+        [$order, $buyer] = $this->website_order();
+        Sanctum::actingAs($this->admin());
+        $url = '/api/set_order/edit_order_status/' . $order->id;
+
+        $this->postJson($url, ['status' => 'Ready to ship'])->assertOk()->assertJson(['mailed' => true]);
+        $this->postJson($url, ['status' => 'Ready to ship'])->assertOk()->assertJson(['mailed' => false]);
+        $this->postJson($url, ['status' => ''])->assertStatus(422);
+
+        Notification::assertSentToTimes($buyer, OrderStatusNotification::class, 1);
+    }
+
+    public function test_skipped_statuses_still_mail_and_show_earlier_steps_done(): void
+    {
+        [$order, $buyer] = $this->website_order();
+        Sanctum::actingAs($this->admin());
+
+        // pending → straight to Delivered: one mail, every milestone done
+        $this->postJson('/api/set_order/edit_order_status/' . $order->id, ['status' => 'Delivered'])->assertOk()->assertJson(['mailed' => true]);
+        Notification::assertSentTo($buyer, OrderStatusNotification::class, function (OrderStatusNotification $n) use ($buyer) {
+            $html = (string) $n->toMail($buyer)->render();
+            return $n->status === 'Delivered' && substr_count($html, '✓') === 4;
+        });
+
+        // → Order Complete (skipping nothing more): the review mail, once
+        $this->postJson('/api/set_order/edit_order_status/' . $order->id, ['status' => 'Order Complete'])->assertOk()->assertJson(['mailed' => true]);
+        $this->postJson('/api/set_order/edit_order_status/' . $order->id, ['status' => 'Delivered'])->assertOk();
+        $this->postJson('/api/set_order/edit_order_status/' . $order->id, ['status' => 'Order Complete'])->assertOk()->assertJson(['mailed' => false]);
+        Notification::assertSentToTimes($buyer, \App\Notifications\order\OrderCompletedNotification::class, 1);
+    }
+
+    public function test_status_tracker_folds_every_status(): void
+    {
+        $s = \App\Services\OrderStatusService::class;
+        $this->assertSame(0, $s::stage_index('treatment'));
+        $this->assertSame(0, $s::stage_index('paid'));
+        $this->assertSame(1, $s::stage_index('Ready to ship'));
+        $this->assertSame(2, $s::stage_index('Ready to ship', true));        // pickup: ready to collect
+        $this->assertSame(2, $s::stage_index('Transferred to the delivery service'));
+        $this->assertSame(3, $s::stage_index('order complete'));
+        $this->assertSame(-1, $s::stage_index('cancelled'));
+        $this->assertNull($s::tracker('payment_failed'));
+        $this->assertSame(['done', 'done', 'current', 'todo'], array_column($s::tracker('Order has been sent'), 'state'));
+        $this->assertSame('მიწოდებულია', $s::label('delivered', 'ka'));
+    }
+
     public function test_plain_user_cannot_change_status(): void
     {
         [$order] = $this->website_order();

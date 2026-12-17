@@ -25,17 +25,14 @@
                 <i class="fa fa-exclamation-triangle"></i> {{ $t('user.orders.not_confirmed_warning') }}
             </div>
 
-            <!-- Status timeline -->
+            <!-- Status timeline: four buyer milestones; skipped statuses show as done (orderLabels.js) -->
             <div class="mb-3">
-                <div class="d-flex align-items-center" style="gap:8px">
-                    <span v-for="(step, i) in statusSteps" :key="step.key"
-                        class="d-flex align-items-center" style="gap:4px">
-                        <span :class="['badge', order.status === step.key || statusIndex >= i ? step.badge : 'badge-light border']">
-                            {{ step.label }}
-                        </span>
-                        <i v-if="i < statusSteps.length - 1" class="fa fa-arrow-right text-muted" style="font-size:10px"></i>
-                    </span>
-                </div>
+                <ol v-if="statusSteps.length" class="cg-os-steps">
+                    <li v-for="step in statusSteps" :key="step.key" :class="'is-' + step.state">
+                        <span class="cg-os-steps__dot"><i v-if="step.state === 'done'" class="fa fa-check" aria-hidden="true"></i></span>
+                        <span class="cg-os-steps__label">{{ step.label }}</span>
+                    </li>
+                </ol>
                 <small class="text-muted" v-if="order.status_updating_data">
                     {{ $t('user.orders.last_updated', { date: order.status_updating_data }) }}
                 </small>
@@ -77,7 +74,7 @@
 <script>
 import { is_made_to_order } from '../../../../../services/shop/saleTypes.js'
 import { deliveryDays } from '../../../../../services/coefficients.js'
-import { payment_method_label } from '../../../../../services/shop/orderLabels.js'
+import { payment_method_label, order_stage, order_stage_steps, order_status_label } from '../../../../../services/shop/orderLabels.js'
 import OrderDeliveryCard from './assets/OrderDeliveryCard.vue'
 import OrderItemsTable from './assets/OrderItemsTable.vue'
 import OrderInvoiceButton from './assets/OrderInvoiceButton.vue'
@@ -98,24 +95,19 @@ export default {
         }
     },
     computed: {
-        statusSteps() {
-            return [
-                { key: 'pending',    label: this.$t('user.orders.status.pending'),   badge: 'badge-warning' },
-                { key: 'treatment',  label: this.$t('user.orders.status.treatment'), badge: 'badge-info' },
-                { key: 'shipped',    label: this.$t('user.orders.status.shipped'),   badge: 'badge-primary' },
-                { key: 'delivered',  label: this.$t('user.orders.status.delivered'), badge: 'badge-success' },
-            ]
+        is_pickup() {
+            return this.delivery ? this.delivery.method === 'self_delivery' : false
         },
-        statusIndex() {
-            return this.statusSteps.findIndex(s => s.key === this.order?.status)
+        statusSteps() {
+            return order_stage_steps(this.$t, this.order?.status, this.is_pickup)
         },
         statusLabel() {
-            const step = this.statusSteps.find(s => s.key === this.order?.status)
-            return step ? step.label : this.order?.status || '—'
+            return order_status_label(this.$t, this.order?.status)
         },
         statusBadgeClass() {
-            const step = this.statusSteps.find(s => s.key === this.order?.status)
-            return step ? `badge ${step.badge}` : 'badge badge-secondary'
+            const stage = order_stage(this.order?.status, this.is_pickup)
+            const map = { received: 'text-bg-warning', preparing: 'text-bg-info', on_the_way: 'text-bg-primary', delivered: 'text-bg-success', cancelled: 'text-bg-secondary', failed: 'text-bg-danger' }
+            return 'badge ' + (map[stage] || 'text-bg-secondary')
         },
         paymentLabel() {
             return payment_method_label(this.$t, this.payment_method)
@@ -155,3 +147,16 @@ export default {
     }
 }
 </script>
+
+<style scoped>
+/* order progress: dots on a line, done = green check, current = accent ring */
+.cg-os-steps { display: flex; list-style: none; margin: 0 0 .4rem; padding: 0; }
+.cg-os-steps li { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: .3rem; text-align: center; min-width: 0; }
+.cg-os-steps li:not(:last-child)::after { content: ""; position: absolute; top: .7rem; left: calc(50% + .9rem); right: calc(-50% + .9rem); height: 2px; background: var(--cg-line, #e3ded4); }
+.cg-os-steps li.is-done:not(:last-child)::after { background: var(--bs-success, #1f7a4d); }
+.cg-os-steps__dot { width: 1.4rem; height: 1.4rem; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid var(--cg-line, #e3ded4); background: #fff; color: #fff; font-size: .7rem; }
+.is-done .cg-os-steps__dot { background: var(--bs-success, #1f7a4d); border-color: var(--bs-success, #1f7a4d); }
+.is-current .cg-os-steps__dot { border-color: var(--cg-accent); box-shadow: 0 0 0 3px rgba(var(--cg-accent-rgb), .2); }
+.cg-os-steps__label { font-size: .75rem; line-height: 1.2; color: var(--cg-muted, #87939b); }
+.is-done .cg-os-steps__label, .is-current .cg-os-steps__label { color: var(--cg-ink); font-weight: 700; }
+</style>

@@ -36,6 +36,9 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Product reviews: rating summary, star breakdown, write-review modal | [shop/product_reviews.md](shop/product_reviews.md) |
 | Shop header Products mega menu: full-width panel with every category + subcategory, counts, cover photos, category search; accordion on phones | [shop/products_mega_menu.md](shop/products_mega_menu.md) |
 | Order complete mail + order review page (delivery review for admins, product reviews) | [shop/order_review.md](shop/order_review.md) |
+| Order status mails: no mail for the same status, skipped statuses shown as done (4-milestone progress bar in the mail + buyer order modal) | [shop/order_status_mails.md](shop/order_status_mails.md) |
+| "New product" mail waits until the product can be ordered (option + photo + price + stock); admin state on the Options page | [shop/new_product_mail.md](shop/new_product_mail.md) |
+| Warehouse page (search, filters, sort, tiles, CSV, add missing options inline), product "Stock in warehouses" modal (set / add a delivery), starting stock on new options, add product → options & stock | [shop/warehouse_stock.md](shop/warehouse_stock.md) |
 | Admin orders: buyer info in list & details modal | [shop/admin_order_buyer_info.md](shop/admin_order_buyer_info.md) |
 | Order details: price breakdown, delivery card, invoice PDF | [shop/order_details_invoice.md](shop/order_details_invoice.md) |
 | Training app: post-session feedback → deterministic adaptive next session (readiness, progression, pain safety, plan days), admin Planner & Feedback tabs | [training/adaptive_planner.md](training/adaptive_planner.md) |

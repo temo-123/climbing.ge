@@ -58,6 +58,8 @@ class ProductController extends Controller
         
         if (!array_key_exists('validation', $product_adding->original)) {
             $this->create_product_user_relations($product_adding->original['global_product_id']);
+            // the add form continues on the edit page's "Options & stock" tab
+            return response()->json(['id' => (int) $product_adding->original['global_product_id']]);
         }
         else {
             return $product_adding;
@@ -308,7 +310,11 @@ class ProductController extends Controller
             'ids.*' => 'integer',
         ]);
 
+        // drafts going live are new products: their mail waits until they can be
+        // ordered (ProductAnnounceService), same as publishing one by one
+        $going_live = Product::whereIn('id', $request->ids)->where(fn ($q) => $q->where('published', '!=', 1)->orWhereNull('published'))->pluck('id');
         Product::whereIn('id', $request->ids)->update(['published' => 1]);
+        foreach ($going_live as $id) \App\Services\ProductAnnounceService::defer((int) $id);
 
         return response()->json(['success' => true, 'count' => count($request->ids)]);
     }

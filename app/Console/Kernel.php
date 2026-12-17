@@ -35,6 +35,8 @@ class Kernel extends ConsoleKernel
         // Search Console URL Inspection: index status of sitemap URLs for the SEO dashboard (docs/FUNCTIONS_DOCS/user/seo_dashboard.md)
         $schedule->command('app:inspect-search-console')->dailyAt('06:00')->withoutOverlapping();
         $schedule->command('app:send-back-in-stock')->hourly();
+        // "new product" mail once the product can be ordered (docs/FUNCTIONS_DOCS/shop/new_product_mail.md)
+        $schedule->command('app:announce-new-products')->everyFiveMinutes()->withoutOverlapping();
         $schedule->command('app:announce-sale-campaigns')->hourly()->withoutOverlapping();   // big sales: "sale is coming" mail
         // gear rental: due-back / overdue mails, ID photo clean-up (docs/FUNCTIONS_DOCS/shop/gear_rental.md#scheduled-jobs)
         $schedule->command('app:gear-rental-tasks')->hourlyAt(5)->withoutOverlapping();

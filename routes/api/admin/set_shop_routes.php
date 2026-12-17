@@ -152,7 +152,9 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
         Route::get('/get_activ_warehouse/{id}', 'get_activ_warehouse');
         Route::get('/get_warehouse_product_options/{id}', 'get_warehouse_product_options');
         Route::get('/get_warehouse_product_options_grouped/{id}', 'get_warehouse_product_options_grouped_by_product');
-        Route::get('/get_warehouse_combinations/{id}', 'get_warehouse_combinations');   // option combinations: sets this warehouse can make
+        Route::get('/get_warehouse_combinations/{id}', 'get_warehouse_combinations');
+        Route::get('/stock_overview/{id}', 'stock_overview');               // warehouse page rows (docs/FUNCTIONS_DOCS/shop/warehouse_stock.md)
+        Route::get('/product_stock/{product_id}', 'product_stock');         // one product: options × warehouses   // option combinations: sets this warehouse can make
         Route::get('/get_product_option_details/{id}/{product_option_id}', 'get_product_option_details');
         Route::get('/get_sale_point_warehouses', 'get_sale_point_warehouses');
         Route::get('/get_user_warehouse/{user_id}', 'get_user_warehouse');
@@ -169,6 +171,7 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
         Route::delete('/delete_product_option_from_warehouse/{id}/{product_option_id}', 'delete_product_option_from_warehouse');
         Route::post('/migrate_product_option/{id}/{product_option_id}', 'migrate_product_option');
         Route::post('/scan_barcode/{id}', 'scan_barcode_to_warehouse');
+        Route::post('/product_stock/{product_id}', 'save_product_stock');   // set / add stock for a product's options
         Route::post('/assign_user_warehouse/{user_id}', 'assign_user_warehouse');
     });
     

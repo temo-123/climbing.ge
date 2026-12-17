@@ -9,6 +9,7 @@
                 <th>{{ $t('admin.shop.price_label') }}</th>
                 <th>{{ $t('admin.shop.discount_col') }}</th>
                 <th>{{ $t('admin.shop.barcode_label') }}</th>
+                <th v-if="show_stock">{{ $t('admin.shop.stock_col') }}</th>
                 <th>{{ $t('common.edit') }}</th>
                 <th>{{ $t('common.delete') }}</th>
             </tr>
@@ -37,6 +38,16 @@
                     <span v-else class="text-muted">—</span>
                 </td>
 
+                <!-- stock: total + per warehouse; click = the stock modal on this option -->
+                <td v-if="show_stock">
+                    <button type="button" class="btn btn-sm stock-btn" :class="stock_total(option) > 0 ? 'btn-outline-success' : 'btn-outline-danger'" @click="$emit('stock', option.id)" :title="$t('admin.shop.stock_btn')">
+                        <i class="fa fa-cubes" aria-hidden="true"></i> {{ stock_total(option) }}
+                    </button>
+                    <div v-for="w in (option.warehouse || []).filter(w => Number(w.pivot && w.pivot.quantity) > 0)" :key="w.id" class="stock-line">
+                        {{ w.name }}: {{ w.pivot.quantity }}
+                    </div>
+                </td>
+
                 <td>
                     <button v-if="!is_loading_editing_modal" type="submit" class="btn btn-primary" @click="$emit('edit_option_modal', option.id)">{{ $t('common.edit') }}</button>
                     <img loading="eager" decoding="async" v-if="is_loading_editing_modal" :src="'/images/site_img/loading.gif'" alt="loading" style="width: 20%;">
@@ -48,7 +59,7 @@
         </tbody>
         <tbody v-else>
             <tr>
-                <td colspan="8" class="text-center">{{ $t('admin.shop.no_options_available') }}</td>
+                <td :colspan="show_stock ? 9 : 8" class="text-center">{{ $t('admin.shop.no_options_available') }}</td>
             </tr>
         </tbody>
     </table>
@@ -76,8 +87,10 @@ export default {
         is_loading_editing_modal: {
             type: Boolean,
             default: false
-        }
+        },
+        show_stock: { type: Boolean, default: false },
     },
+    emits: ['edit_option_modal', 'del_option', 'stock'],
     data() {
         return {
             open_img: false,
@@ -86,6 +99,9 @@ export default {
         }
     },
     methods: {
+        stock_total(option) {
+            return (option.warehouse || []).reduce((s, w) => s + (Number(w.pivot && w.pivot.quantity) || 0), 0)
+        },
         open_image(images, index) {
             this.active_images = images
             this.active_index = index
@@ -118,6 +134,8 @@ export default {
 </script>
 
 <style scoped>
+.stock-btn { font-weight: 700; white-space: nowrap; }
+.stock-line { font-size: .72rem; color: var(--cg-muted, #87939b); white-space: nowrap; }
 .lb-overlay {
     position: fixed; top: 0; right: 0; bottom: 0; left: 0;
     z-index: 9999; background: #000000d9;

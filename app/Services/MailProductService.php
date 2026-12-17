@@ -39,22 +39,10 @@ class MailProductService
         return $lang === 'ka' ? 'ka' : 'us';
     }
 
-    /** an order status (the admin status select's values) in the mail's language */
+    /** an order status in the mail's language (any spelling / case — OrderStatusService::label) */
     public static function order_status_label(?string $status, string $loc = 'us'): string
     {
-        $status = (string) $status;
-        $ka = [
-            'pending' => 'მოლოდინში',
-            'Treatment' => 'დამუშავება',
-            'Preparation for shipment' => 'გაგზავნისთვის მომზადება',
-            'Ready to ship' => 'მზადაა გასაგზავნად',
-            'Order has been sent' => 'შეკვეთა გაიგზავნა',
-            'Transferred to the delivery service' => 'გადაცემულია მიწოდების სამსახურზე',
-            'Delivered' => 'მიწოდებულია',
-            'Order Complete' => 'შეკვეთა დასრულებულია',
-        ];
-        if ($loc === 'ka' && isset($ka[$status])) return $ka[$status];
-        return ucfirst(str_replace('_', ' ', $status));
+        return OrderStatusService::label($status, $loc);
     }
 
     /** https://shop.climbing.ge (+ /ka) */

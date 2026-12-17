@@ -50,6 +50,18 @@
                                 </div>
                                 <barcode-image :code="local_adding_data.barcode" class="mt-2" />
                             </div>
+
+                            <!-- starting stock: saved into the warehouse right after the option (warehouse › edit) -->
+                            <div v-if="warehouses.length" class="border rounded p-3 bg-light">
+                                <label class="form-label"><i class="fa fa-cubes" aria-hidden="true"></i> {{ $t('admin.shop.starting_stock_label') }}</label>
+                                <div class="d-flex gap-2">
+                                    <input type="number" min="0" v-model.number="adding_stock.quantity" class="form-control" style="max-width: 110px;" :aria-label="$t('admin.warehouses.col_quantity')">
+                                    <select v-model="adding_stock.warehouse_id" class="form-select" :aria-label="$t('admin.shop.starting_stock_warehouse')">
+                                        <option v-for="w in warehouses" :key="w.id" :value="w.id">{{ w.name }}{{ w.general ? ' — ' + $t('admin.shop.stock_general') : '' }}</option>
+                                    </select>
+                                </div>
+                                <small class="text-muted">{{ $t('admin.shop.starting_stock_hint') }}</small>
+                            </div>
                         </form>
                     </div>
 
@@ -78,7 +90,10 @@ export default {
             type: Object,
             default: () => ({ name: '', price: 0, currency: '₾', discount: 0, barcode: '' })
         },
-        is_loading: { type: Boolean, default: false }
+        is_loading: { type: Boolean, default: false },
+        // starting stock (ProductOptionsComponent): [] hides the block
+        warehouses: { type: Array, default: () => [] },
+        adding_stock: { type: Object, default: () => ({ quantity: 0, warehouse_id: null }) },
     },
     data() {
         return { barcode_input: '' }
