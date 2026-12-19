@@ -335,6 +335,10 @@ Route::group(['namespace'=>'Api\User\Admin\Shop', 'middleware'=>['auth:sanctum',
         // store()/exportInvoicePdf() re-resolve this themselves server-side
         // rather than trust whatever this preview returned.
         Route::get('/check_partner_discount', 'check_partner_discount');
+        // Partner organizations for the "For an organization" picker (id, name, discount).
+        Route::get('/get_organizations', 'get_organizations');
+        // Companies that ordered before (name / ID code) — fills the organization fields.
+        Route::get('/search_organizations', 'search_organizations');
     });
 
     // stock alerts + pick list (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md)

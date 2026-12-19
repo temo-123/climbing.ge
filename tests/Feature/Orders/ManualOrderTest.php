@@ -237,6 +237,253 @@ class ManualOrderTest extends OrderTestCase
         $this->assertEquals(12, (float) Order::find($res->json('order_id'))->discount);
     }
 
+    // ───── staff pricing (line price, discount %, offer price) ─────
+
+    public function test_staff_line_price_is_snapshotted_with_its_discount(): void
+    {
+        $p = $this->product(100, 10, 'online_order', [], 10);   // sale price 90
+
+        $line = $this->manual_line($p, 2) + ['unit_price' => 75];
+        $res = $this->manual($this->admin(), [$line]);
+
+        $res->assertCreated();
+        $row = DB::table('order_products')->where('order_id', $res->json('order_id'))->first();
+        $this->assertEquals(75, (float) $row->item_price);
+        $this->assertEquals(100, (float) $row->list_price);
+        $this->assertEquals(25, (float) $row->item_discount, '% re-worked from the regular price');
+        $this->assertEquals(150, (float) $row->total_price);
+        $res->assertJsonPath('total', 150);
+    }
+
+    public function test_staff_line_price_equal_to_sale_price_changes_nothing(): void
+    {
+        $p = $this->product(100, 10, 'online_order', [], 10);
+
+        $res = $this->manual($this->admin(), [$this->manual_line($p, 1) + ['unit_price' => 90]]);
+
+        $row = DB::table('order_products')->where('order_id', $res->json('order_id'))->first();
+        $this->assertEquals(90, (float) $row->item_price);
+        $this->assertEquals(10, (float) $row->item_discount);
+    }
+
+    public function test_staff_discount_percent_replaces_partner_discount(): void
+    {
+        $this->partner(20, null, ['email' => 'club@example.test']);
+        $p = $this->product(100, 10);
+
+        $res = $this->manual($this->admin(), [$this->manual_line($p, 2)], ['email' => 'club@example.test', 'discount_percent' => 5]);
+
+        $order = Order::find($res->json('order_id'));
+        $this->assertEquals(5, (float) $order->discount);
+        $this->assertEquals(190, OrderService::totals($order)['total']);
+    }
+
+    public function test_offer_price_sets_the_exact_total(): void
+    {
+        $p = $this->product(33.33, 10);
+
+        // 3 × 33.33 = 99.99 → offer 77.77
+        $res = $this->manual($this->admin(), [$this->manual_line($p, 3)], ['offer_total' => 77.77, 'discount_percent' => 50]);
+
+        $res->assertCreated();
+        $order = Order::find($res->json('order_id'));
+        $totals = OrderService::totals($order);
+        $this->assertEquals(77.77, $totals['total'], 'offer wins over a % sent with it');
+        $this->assertEquals(22.22, $totals['discount_amount']);
+        $this->assertEquals(22.22, $totals['discount_percent'], 'shown rounded');
+    }
+
+    public function test_offer_price_above_products_total_is_rejected(): void
+    {
+        $p = $this->product(50, 10);
+        $before = $this->order_count();
+
+        $this->manual($this->admin(), [$this->manual_line($p, 1)], ['offer_total' => 60])
+            ->assertStatus(422)->assertJsonPath('code', 'invalid_offer');
+        $this->assertSame($before, $this->order_count());
+        $this->assertSame(10, $this->stock($p['option_id']));
+    }
+
+    public function test_same_option_twice_with_different_prices_is_rejected(): void
+    {
+        $p = $this->product(50, 10);
+
+        $this->manual($this->admin(), [
+            $this->manual_line($p, 1) + ['unit_price' => 40],
+            $this->manual_line($p, 1),
+        ])->assertStatus(422)->assertJsonPath('code', 'duplicate_line_price');
+    }
+
+    public function test_discount_over_100_is_rejected(): void
+    {
+        $p = $this->product(50, 10);
+        $this->manual($this->admin(), [$this->manual_line($p, 1)], ['discount_percent' => 120])->assertStatus(422);
+    }
+
+    public function test_website_checkout_ignores_a_sent_unit_price(): void
+    {
+        $buyer = $this->user();
+        $region = $this->region(10, null, null);
+        $p = $this->product(100, 10);
+        $line = $this->cart_line($p, 1) + ['unit_price' => 1];
+
+        $this->checkout($buyer, $this->address($buyer, $region), [$line])->assertSuccessful();
+
+        $row = DB::table('order_products')->where('order_id', $this->latest_order()->id)->first();
+        $this->assertEquals(100, (float) $row->item_price);
+    }
+
+    // ───── order for an organization ─────
+
+    public function test_order_for_an_organization_stores_it_and_shows_it(): void
+    {
+        $p = $this->product(100, 10);
+
+        $res = $this->manual($this->admin(), [$this->manual_line($p, 1)], [
+            'is_organization' => true, 'organization_name' => 'Alpine Club LLC', 'organization_code' => '404123456',
+        ]);
+
+        $res->assertCreated();
+        $order = Order::find($res->json('order_id'));
+        $buyer = $order->buyerAddress()->first();
+        $this->assertSame('Alpine Club LLC', $buyer->organization_name);
+        $this->assertSame('404123456', $buyer->organization_code);
+        $this->assertSame('Walk', $buyer->name, 'name/surname = contact person');
+        $this->assertSame('Alpine Club LLC', OrderService::delivery($order)['organization']);
+        $this->assertEquals(0, (float) $order->discount);
+    }
+
+    public function test_picked_partner_organization_gives_its_discount(): void
+    {
+        $org = $this->partner(15);
+        $p = $this->product(100, 10);
+
+        $res = $this->manual($this->admin(), [$this->manual_line($p, 2)], [
+            'is_organization' => true, 'organization_name' => '', 'partner_organization_id' => $org,
+        ]);
+
+        $res->assertCreated();
+        $order = Order::find($res->json('order_id'));
+        $this->assertEquals(15, (float) $order->discount);
+        $this->assertEquals(170, OrderService::totals($order)['total']);
+        $buyer = $order->buyerAddress()->first();
+        $this->assertEquals($org, $buyer->partner_organization_id);
+        $this->assertNotEmpty($buyer->organization_name, 'falls back to the partner organization name');
+    }
+
+    public function test_organization_name_required_when_ordering_for_one(): void
+    {
+        $p = $this->product(100, 10);
+        $this->manual($this->admin(), [$this->manual_line($p, 1)], ['is_organization' => true])
+            ->assertStatus(422)->assertJsonValidationErrors('organization_name');
+    }
+
+    public function test_organization_fields_ignored_when_switch_is_off(): void
+    {
+        $org = $this->partner(30);
+        $p = $this->product(100, 10);
+
+        $res = $this->manual($this->admin(), [$this->manual_line($p, 1)], [
+            'organization_name' => 'Leftover', 'partner_organization_id' => $org,
+        ]);
+
+        $order = Order::find($res->json('order_id'));
+        $this->assertNull($order->buyerAddress()->first()->organization_name);
+        $this->assertEquals(0, (float) $order->discount);
+    }
+
+    public function test_preview_invoice_uses_staff_prices_offer_and_organization(): void
+    {
+        $p = $this->product(100, 10);
+        Sanctum::actingAs($this->admin());
+
+        $res = $this->post('/api/custom_order/export_invoice_pdf', [
+            'name' => 'Walk', 'surname' => 'In', 'locale' => 'en',
+            'is_organization' => true, 'organization_name' => 'Alpine Club LLC', 'organization_code' => '404123456',
+            'order_product_list' => [$this->manual_line($p, 2) + ['unit_price' => 80]],
+            'offer_total' => 150,
+        ]);
+        $res->assertOk();
+        $this->assertStringContainsString('pdf', strtolower($res->headers->get('content-type')));
+
+        Sanctum::actingAs($this->admin());
+        $this->postJson('/api/custom_order/export_invoice_pdf', [
+            'name' => 'Walk', 'surname' => 'In',
+            'order_product_list' => [$this->manual_line($p, 2) + ['unit_price' => 80]],
+            'offer_total' => 170,   // above 160
+        ])->assertStatus(422)->assertJsonPath('code', 'invalid_offer');
+    }
+
+    public function test_out_of_stock_lines_are_sold_without_reserving_stock(): void
+    {
+        $ok = $this->product(30, 10);
+        $short = $this->product(40, 1);
+        $none = $this->product(50, 0);
+
+        $res = $this->manual($this->admin(), [
+            $this->manual_line($ok, 2), $this->manual_line($short, 3), $this->manual_line($none, 1),
+        ], ['allow_out_of_stock' => true]);
+
+        $res->assertCreated();
+        $this->assertSame(8, $this->stock($ok['option_id']), 'lines with stock still take it');
+        $this->assertSame(1, $this->stock($short['option_id']), 'a short line takes nothing');
+        $this->assertSame(0, $this->stock($none['option_id']));
+        $lines = DB::table('order_products')->where('order_id', $res->json('order_id'))->get()->keyBy('product_option_id');
+        $this->assertEquals($this->general_wh, $lines[$ok['option_id']]->stock_warehouse_id);
+        $this->assertNull($lines[$short['option_id']]->stock_warehouse_id);
+        $this->assertNull($lines[$none['option_id']]->stock_warehouse_id);
+        $this->assertCount(2, $res->json('without_stock'));
+        $this->assertEquals(60 + 120 + 50, $res->json('total'));
+    }
+
+    public function test_out_of_stock_options_are_in_the_catalog(): void
+    {
+        $none = $this->product(50, 0);
+        Sanctum::actingAs($this->admin());
+
+        $products = collect($this->getJson('/api/custom_order/get_products')->assertOk()->json());
+        $option = collect($products->firstWhere('id', $none['product_id'])['options'] ?? [])->firstWhere('id', $none['option_id']);
+        $this->assertNotNull($option);
+        $this->assertSame(0, $option['quantity']);
+    }
+
+    public function test_company_details_are_stored_and_found_again(): void
+    {
+        $p = $this->product(100, 10);
+        $code = 'X' . random_int(100000000, 999999999);
+
+        $this->manual($this->admin(), [$this->manual_line($p, 1)], [
+            'is_organization' => true, 'organization_name' => 'Rock Gear LLC', 'organization_code' => $code,
+            'organization_address' => 'Tbilisi, Rustaveli 1', 'organization_bank_account' => 'GE29TB0000000000000001',
+            'phone' => '555000111',
+        ])->assertCreated();
+
+        $order = $this->latest_order();
+        $d = OrderService::delivery($order);
+        $this->assertSame('Tbilisi, Rustaveli 1', $d['organization_address']);
+        $this->assertSame('GE29TB0000000000000001', $d['organization_bank_account']);
+
+        Sanctum::actingAs($this->admin());
+        $this->getJson('/api/custom_order/search_organizations?q=' . $code)->assertOk()
+            ->assertJsonCount(1)
+            ->assertJsonPath('0.organization_name', 'Rock Gear LLC')
+            ->assertJsonPath('0.organization_address', 'Tbilisi, Rustaveli 1')
+            ->assertJsonPath('0.phone', '555000111');
+
+        Sanctum::actingAs($this->user());
+        $this->getJson('/api/custom_order/search_organizations?q=' . $code)->assertForbidden();
+    }
+
+    public function test_organization_list_for_the_picker(): void
+    {
+        $org = $this->partner(10);
+        Sanctum::actingAs($this->admin());
+        $this->getJson('/api/custom_order/get_organizations')->assertOk()->assertJsonFragment(['id' => $org]);
+
+        Sanctum::actingAs($this->user());
+        $this->getJson('/api/custom_order/get_organizations')->assertForbidden();
+    }
+
     // ───── account linking ─────
 
     public function test_picked_account_is_linked(): void

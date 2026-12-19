@@ -193,7 +193,8 @@ class OrderService
         return [
             'items_count'      => array_sum(array_column($items, 'quantity')),
             'subtotal'         => $subtotal,
-            'discount_percent' => $discount_percent,
+            // Shown rounded; a staff offer price stores e.g. 33.333333 so the amount is exact.
+            'discount_percent' => round($discount_percent, 2),
             'discount_amount'  => $discount_amount,
             'shipping'         => $shipping,
             'total'            => round($subtotal - $discount_amount + $shipping, 2),
@@ -226,6 +227,10 @@ class OrderService
             'map'         => null,
             'label'       => null,  // the address' own name ("Home", "Office")
             'pickup_from' => null,  // warehouse name for self_delivery
+            'organization'      => null,  // manual order for an organization: its name
+            'organization_code' => null,  // … and tax / identification code
+            'organization_address' => null,      // … legal address
+            'organization_bank_account' => null, // … bank account (IBAN)
         ];
 
         if ($order->is_custom) {
@@ -240,6 +245,10 @@ class OrderService
                 $out['zip']       = $a->zip;
                 $out['map']       = $a->map;
                 $out['region']    = $a->region->region ?? null;
+                $out['organization']      = $a->organization_name;
+                $out['organization_code'] = $a->organization_code;
+                $out['organization_address'] = $a->organization_address;
+                $out['organization_bank_account'] = $a->organization_bank_account;
             }
             if ($method === 'self_delivery' && $order->warehouse_id) {
                 $out['pickup_from'] = Warehouse::where('id', $order->warehouse_id)->value('name');
@@ -336,6 +345,10 @@ class OrderService
                 'phone'   => $delivery['phone'],
                 'address' => $address_line ?: null,
                 'city'    => null,
+                'organization_name' => $delivery['organization'],
+                'organization_code' => $delivery['organization_code'],
+                'organization_address' => $delivery['organization_address'],
+                'organization_bank_account' => $delivery['organization_bank_account'],
             ],
             'company'          => self::company(),
             'labels'           => $labels,
@@ -378,6 +391,9 @@ class OrderService
                 'seller'           => 'გამყიდველი',
                 'billed_to'        => 'მყიდველი',
                 'tax_id'           => 'საიდ. კოდი',
+                'contact_person'   => 'საკონტაქტო პირი',
+                'legal_address'    => 'იურიდიული მისამართი',
+                'bank_account'     => 'ანგარიშის ნომერი',
                 'phone'            => 'ტელეფონი',
                 'email'            => 'ელ. ფოსტა',
                 'product'          => 'პროდუქტი',
@@ -421,6 +437,9 @@ class OrderService
             'seller'           => 'Seller',
             'billed_to'        => 'Billed to',
             'tax_id'           => 'Tax ID',
+            'contact_person'   => 'Contact person',
+            'legal_address'    => 'Legal address',
+            'bank_account'     => 'Bank account',
             'phone'            => 'Phone',
             'email'            => 'Email',
             'product'          => 'Product',

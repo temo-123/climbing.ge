@@ -20,11 +20,22 @@ class CustomOrderAddress extends Model
         'address',
         'map',
         'region_id',
+        // order for an organization (custom-order modal); name/surname = its contact person
+        'organization_name',
+        'organization_code',
+        'organization_address',
+        'organization_bank_account',
+        'partner_organization_id',
     ];
 
     public function orders()
     {
         return $this->belongsToMany(Order::class, 'custom_order_addresses_order', 'custom_order_address_id', 'order_id');
+    }
+
+    public function partner_organization()
+    {
+        return $this->belongsTo(\App\Models\PartnerOrganization\PartnerOrganization::class, 'partner_organization_id');
     }
 
     public function region()

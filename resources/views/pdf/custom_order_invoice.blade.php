@@ -207,7 +207,15 @@
     <td class="info-box">
         <h6>{{ $labels['billed_to'] }}</h6>
         <p>
+            @if(!empty($buyer['organization_name']))
+            <span class="party-name">{{ $buyer['organization_name'] }}</span>
+            @if(!empty($buyer['organization_code'])) {{ $labels['tax_id'] }}: {{ $buyer['organization_code'] }}<br> @endif
+            @if(!empty($buyer['organization_address'])) {{ $labels['legal_address'] }}: {{ $buyer['organization_address'] }}<br> @endif
+            @if(!empty($buyer['organization_bank_account'])) {{ $labels['bank_account'] }}: {{ $buyer['organization_bank_account'] }}<br> @endif
+            {{ $labels['contact_person'] }}: {{ $buyer['name'] ?? '' }} {{ $buyer['surname'] ?? '' }}<br>
+            @else
             <span class="party-name">{{ $buyer['name'] ?? '' }} {{ $buyer['surname'] ?? '' }}</span>
+            @endif
             @if(!empty($buyer['address'])) {{ $buyer['address'] }}@if(!empty($buyer['city'])), {{ $buyer['city'] }}@endif<br> @endif
             @if(!empty($buyer['phone'])) {{ $labels['phone'] }}: {{ $buyer['phone'] }}<br> @endif
             @if(!empty($buyer['email'])) {{ $labels['email'] }}: {{ $buyer['email'] }}<br> @endif

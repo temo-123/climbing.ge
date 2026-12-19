@@ -190,7 +190,7 @@ The "new product" mail to subscribers waits until the product can be ordered (op
 
 ### Custom Orders
 
-Manual orders created by admin for special requests. Uses `custom_orders` + `CustomOrderAddress` model.
+Manual orders created by staff (orders page, shop dashboard, Quick Sale) in the full-screen custom-order modal: product catalog with photos and barcode search, per-line custom price / %, order discount % ⇄ offer price, orders for an organization (name, ID code, partner organization). Buyer stored in `custom_order_addresses`. Full doc: [FUNCTIONS_DOCS/shop/custom_order_modal.md](FUNCTIONS_DOCS/shop/custom_order_modal.md).
 
 ### Shipping Regions — checkout shipping rules
 

@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\PartnerOrganization\PartnerOrganization;
 use App\Models\PartnerOrganization\PartnerOrganizationMember;
 use App\Models\Shop\CustomOrderAddress;
 use App\Models\Shop\Order;
@@ -95,9 +96,18 @@ class OrderPlacementService
     /**
      * Staff-created order (admin panel / sale point / quick sale).
      *
-     * @param array $buyer   name, surname, email, phone, address, city, country, map, region_id
+     * @param array $buyer   name, surname, email, phone, address, city, country, map, region_id,
+     *                       organization_name, organization_code, organization_address,
+     *                       organization_bank_account, partner_organization_id (an order
+     *                       for a company; if it's also a partner organization, its discount applies)
      * @param array $options delivery_method, payment, items, warehouse_id, skip_stock,
-     *                       delivery_price (manual override or null), linked_user_id
+     *                       delivery_price (manual override or null), linked_user_id,
+     *                       discount_percent (staff-set order discount %, replaces the
+     *                       partner one; null = automatic), offer_total (staff-set
+     *                       products total after discount — the % is worked out from it).
+     *                       Items may carry unit_price: a staff-set price for that line.
+     *                       allow_out_of_stock: a line without enough stock is still sold,
+     *                       it just reserves nothing (the others take stock as usual).
      * @return array{order: Order, linked_users: \Illuminate\Support\Collection, partner: ?array}
      */
     public static function place_manual(array $buyer, array $options): array
@@ -142,6 +152,25 @@ class OrderPlacementService
             }
         }
 
+        // Order for a picked partner organization → its discount (and name, if none typed).
+        if (!empty($buyer['partner_organization_id'])) {
+            $org = PartnerOrganization::find($buyer['partner_organization_id']);
+            if (!$org) {
+                throw new OrderPlacementException('Partner organization not found', 'organization_not_found');
+            }
+            $partner = ['discount' => (float) $org->discount, 'organization_name' => $org->name];
+            if (empty($buyer['organization_name'])) $buyer['organization_name'] = $org->name;
+        }
+
+        // A discount / offer price the staff member typed wins over the partner one.
+        $discount = (float) ($partner['discount'] ?? 0);
+        if (isset($options['discount_percent']) && $options['discount_percent'] !== '') {
+            if (!is_numeric($options['discount_percent']) || $options['discount_percent'] < 0 || $options['discount_percent'] > 100) {
+                throw new OrderPlacementException('Discount must be between 0 and 100%', 'invalid_discount');
+            }
+            $discount = (float) $options['discount_percent'];
+        }
+
         $order = self::place([
             'kind'            => self::KIND_MANUAL,
             'user_id'         => null,
@@ -152,8 +181,10 @@ class OrderPlacementService
             'items'           => $options['items'] ?? [],
             'warehouse_id'    => $options['warehouse_id'] ?? null,
             'skip_stock'      => !empty($options['skip_stock']),
+            'allow_out_of_stock' => !empty($options['allow_out_of_stock']),
             'delivery_price'  => $options['delivery_price'] ?? null,
-            'discount'        => (float) ($partner['discount'] ?? 0),
+            'discount'        => $discount,
+            'offer_total'     => $options['offer_total'] ?? null,
             'status'          => $payment === 'online_payment' ? 'Order Complete' : 'pending',
             'confirm'         => 1,
             'link_user_ids'   => self::accounts_to_link($buyer, $linked_user),
@@ -169,13 +200,15 @@ class OrderPlacementService
     /**
      * Shared core. $d keys: kind, user_id, adres_id, buyer, delivery_method,
      * region, payment, items, warehouse_id, skip_stock, made_to_order_without_stock,
-     * delivery_price, discount, status, confirm, sale_code, link_user_ids.
+     * delivery_price, discount, offer_total (manual only), status, confirm,
+     * sale_code, link_user_ids. Manual lines may carry unit_price (staff price).
      */
     public static function place(array $d): Order
     {
         $lines = self::normalise_items($d['items'] ?? []);
+        $is_website = $d['kind'] === self::KIND_WEBSITE;
 
-        return DB::transaction(function () use ($d, $lines) {
+        return DB::transaction(function () use ($d, $lines, $is_website) {
             // Options + prices from the DB, never from the client.
             $options = Product_option::with(['warehouse', 'product'])
                 ->whereIn('id', array_filter(array_column($lines, 'product_option_id')))
@@ -200,6 +233,8 @@ class OrderPlacementService
                     $lines[$i]['list_price']    = round((float) $combo->price, 2);
                     $lines[$i]['item_discount'] = ProductService::option_discount_percent($combo);
                     $lines[$i]['sale_campaign_id'] = ProductService::option_sale_campaign_id($combo);   // big sale that priced it
+                    if (!$is_website) self::apply_staff_price($lines[$i]);
+                    $price = $lines[$i]['item_price'];
                     $lines[$i]['total_price']   = round($price * $line['quantity'], 2);
                     $subtotal += $lines[$i]['total_price'];
                     continue;
@@ -220,11 +255,17 @@ class OrderPlacementService
                 $lines[$i]['list_price']    = round((float) $option->price, 2);
                 $lines[$i]['item_discount'] = ProductService::option_discount_percent($option);
                 $lines[$i]['sale_campaign_id'] = ProductService::option_sale_campaign_id($option);
+                // Staff orders: a price the staff member set for this line (never on website orders).
+                if (!$is_website) self::apply_staff_price($lines[$i]);
+                $price = $lines[$i]['item_price'];
                 $lines[$i]['total_price']   = round($price * $line['quantity'], 2);
                 $subtotal += $lines[$i]['total_price'];
             }
 
-            $is_website = $d['kind'] === self::KIND_WEBSITE;
+            // Staff offer price for the products → the order discount % that gives it.
+            if (!$is_website && isset($d['offer_total']) && $d['offer_total'] !== '' && $d['offer_total'] !== null) {
+                $d['discount'] = self::discount_for_offer($subtotal, $d['offer_total']);
+            }
 
             // Shipping: region rule (minimum order / free above threshold).
             $shipping = 0.0;
@@ -258,6 +299,10 @@ class OrderPlacementService
                 if ($line['combination_id']) {
                     $combo = $combos->get($line['combination_id']);
                     $made_to_order = ProductService::is_made_to_order(optional($combo->product)->sale_type);
+                    // Staff selling without stock: a combination is taken whole or not at all.
+                    if (!empty($d['allow_out_of_stock']) && !self::combination_in_stock($combo, $warehouse_id, $line['quantity'])) {
+                        continue;
+                    }
                     $taken = [];
                     foreach ($combo->options as $component) {
                         if (!empty($d['made_to_order_without_stock']) && $made_to_order
@@ -286,6 +331,9 @@ class OrderPlacementService
                 }
 
                 if (!$warehouse_id || !self::take_stock($warehouse_id, $option->id, $line['quantity'])) {
+                    // Staff selling without stock (custom-order modal): the line is sold
+                    // but reserves nothing (stock_warehouse_id stays NULL).
+                    if (!empty($d['allow_out_of_stock'])) continue;
                     throw new OrderPlacementException('Not enough stock for: ' . ($option->name ?: $option->id), 'out_of_stock');
                 }
                 $lines[$i]['stock_warehouse_id'] = $warehouse_id;
@@ -302,7 +350,7 @@ class OrderPlacementService
                 'shiping'              => $is_website ? $shipping : $d['delivery_method'],
                 'delivery_price'       => $is_website ? null : ($d['delivery_method'] === 'delivery' ? $shipping : null),
                 'payment'              => $d['payment'],
-                'discount'             => $d['discount'] ?? 0,
+                'discount'             => self::discount_string($d['discount'] ?? 0),
                 'status'               => $d['status'] ?? 'pending',
                 'confirm'              => $d['confirm'] ?? 0,
                 'status_updating_data' => now(),
@@ -339,6 +387,11 @@ class OrderPlacementService
                     'country'   => $b['country'] ?? null,
                     'map'       => $b['map'] ?? null,
                     'region_id' => $d['delivery_method'] === 'delivery' ? ($d['region']->id ?? null) : null,
+                    'organization_name'       => ($b['organization_name'] ?? null) ?: null,
+                    'organization_code'       => ($b['organization_code'] ?? null) ?: null,
+                    'organization_address'    => ($b['organization_address'] ?? null) ?: null,
+                    'organization_bank_account' => ($b['organization_bank_account'] ?? null) ?: null,
+                    'partner_organization_id' => ($b['partner_organization_id'] ?? null) ?: null,
                 ]);
                 $order->buyerAddress()->attach($address->id);
             }
@@ -585,9 +638,20 @@ class OrderPlacementService
                 throw new OrderPlacementException('Quantity must be a whole number of at least 1', 'invalid_quantity');
             }
 
+            // Staff-set unit price (manual orders only — place() ignores it on website orders).
+            $unit_price = $item['unit_price'] ?? null;
+            if ($unit_price === '') $unit_price = null;
+            if ($unit_price !== null && (!is_numeric($unit_price) || $unit_price < 0)) {
+                throw new OrderPlacementException('Price must be a number of at least 0', 'invalid_price');
+            }
+            $unit_price = $unit_price !== null ? round((float) $unit_price, 2) : null;
+
             [$kind, $id] = $variant;
             $key = ($kind === 'combination' ? 'c' : 'o') . $id;
             if (isset($merged[$key])) {
+                if ($merged[$key]['unit_price'] !== $unit_price) {
+                    throw new OrderPlacementException('The same option is listed twice with different prices — merge the lines', 'duplicate_line_price');
+                }
                 $merged[$key]['quantity'] += (int) $quantity;
             } else {
                 $merged[$key] = [
@@ -595,6 +659,7 @@ class OrderPlacementService
                     'product_option_id' => $kind === 'option' ? $id : null,
                     'combination_id'    => $kind === 'combination' ? $id : null,
                     'quantity'          => (int) $quantity,
+                    'unit_price'        => $unit_price,
                 ];
             }
         }
@@ -602,6 +667,59 @@ class OrderPlacementService
             throw new OrderPlacementException('Cart is empty', 'empty');
         }
         return array_values($merged);
+    }
+
+    /**
+     * A staff-set unit price on a manual order line ($line['unit_price']): it
+     * becomes item_price, and item_discount is re-worked from the regular price
+     * so the order still shows "was X, −Y%". A price equal to the normal sale
+     * price changes nothing; any other price isn't the big sale's, so
+     * sale_campaign_id is dropped. Expects item_price / list_price set.
+     */
+    public static function apply_staff_price(array &$line): void
+    {
+        $unit = $line['unit_price'] ?? null;
+        if ($unit === null || round((float) $unit, 2) === round((float) $line['item_price'], 2)) return;
+
+        $unit = round((float) $unit, 2);
+        $list = (float) $line['list_price'];
+        $line['item_price']       = $unit;
+        $line['item_discount']    = $list > 0 && $unit < $list ? round(($list - $unit) / $list * 100, 2) : 0.0;
+        $line['sale_campaign_id'] = null;
+    }
+
+    /**
+     * Order discount % that turns $subtotal into the staff's offer price for the
+     * products. Kept with 6 decimals so subtotal × % gives the offer to the cent.
+     */
+    public static function discount_for_offer(float $subtotal, $offer): float
+    {
+        if (!is_numeric($offer) || $offer < 0) {
+            throw new OrderPlacementException('Offer price must be a number of at least 0', 'invalid_offer');
+        }
+        $offer = round((float) $offer, 2);
+        if ($offer > round($subtotal, 2)) {
+            throw new OrderPlacementException('The offer price can\'t be higher than the products total (' . number_format($subtotal, 2, '.', '') . ')', 'invalid_offer');
+        }
+        return $subtotal > 0 ? round(($subtotal - $offer) / $subtotal * 100, 6) : 0.0;
+    }
+
+    /** orders.discount is a string column: "10", "12.5", "33.333333". */
+    public static function discount_string($percent): string
+    {
+        $percent = round(max(0, min(100, (float) $percent)), 6);
+        return rtrim(rtrim(number_format($percent, 6, '.', ''), '0'), '.') ?: '0';
+    }
+
+    /** Every component of the combination has enough stock for $quantity units. */
+    private static function combination_in_stock(ProductOptionCombination $combo, ?int $warehouse_id, int $quantity): bool
+    {
+        if (!$warehouse_id) return false;
+        foreach ($combo->options as $component) {
+            $need = $quantity * ProductOptionCombination::per_unit($component);
+            if (ProductService::get_option_stock_quantity_for_warehouse($component, $warehouse_id) < $need) return false;
+        }
+        return true;
     }
 
     private static function take_stock(int $warehouse_id, int $option_id, int $quantity): bool

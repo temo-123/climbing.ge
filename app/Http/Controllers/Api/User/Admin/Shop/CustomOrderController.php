@@ -17,6 +17,7 @@ use App\Models\Shop\CustomOrderAddress;
 use App\Models\Shop\Product_option;
 use App\Models\Shop\Product;
 use App\Models\Shop\Shiped_region;
+use App\Models\PartnerOrganization\PartnerOrganization;
 use App\Models\PartnerOrganization\PartnerOrganizationMember;
 use App\Services\ProductService;
 
@@ -42,10 +43,23 @@ class CustomOrderController extends Controller
             'region_id'          => ['nullable', 'integer', 'exists:shiped_regions,id', Rule::requiredIf($needsAddress)],
             'delivery_price'     => 'nullable|numeric|min:0',
             'linked_user_id'     => 'nullable|integer|exists:users,id',
+            // Order for an organization: name required, tax code + partner link optional.
+            'is_organization'    => 'nullable|boolean',
+            // a picked partner organization gives the name when none is typed
+            'organization_name'  => ['nullable', 'string', 'max:191', Rule::requiredIf(fn () => $request->boolean('is_organization') && !$request->partner_organization_id)],
+            'organization_code'  => 'nullable|string|max:50',
+            'organization_address' => 'nullable|string|max:255',
+            'organization_bank_account' => 'nullable|string|max:64',
+            'partner_organization_id' => 'nullable|integer|exists:partner_organizations,id',
             'order_product_list' => 'required|array|min:1',
             'order_product_list.*.product_option_id' => 'required|integer|exists:product_options,id',
             'order_product_list.*.product_id'        => 'required|integer|exists:products,id',
             'order_product_list.*.quantity'          => 'required|integer|min:1',
+            // Staff pricing (docs/FUNCTIONS_DOCS/shop/custom_order_modal.md): a line's own
+            // unit price, and the order discount as % or as the products' offer price.
+            'order_product_list.*.unit_price'        => 'nullable|numeric|min:0|max:1000000',
+            'discount_percent'   => 'nullable|numeric|min:0|max:100',
+            'offer_total'        => 'nullable|numeric|min:0|max:100000000',
         ]);
 
         $user = auth()->user();
@@ -72,14 +86,18 @@ class CustomOrderController extends Controller
                 'country'   => $request->country,
                 'map'       => $request->map,
                 'region_id' => $request->region_id,
-            ], [
+            ] + $this->organization_fields($request), [
                 'delivery_method' => $request->delivery_type,
                 'payment'         => $request->payment_type,
                 'items'           => $request->order_product_list,
                 'warehouse_id'    => $warehouseId,
                 'skip_stock'      => (bool) $request->create_production_task,
+                // Out-of-stock options may be sold; such lines reserve no stock.
+                'allow_out_of_stock' => $request->boolean('allow_out_of_stock'),
                 'delivery_price'  => $request->boolean('delivery_price_manual') ? $request->delivery_price : null,
                 'linked_user_id'  => $request->linked_user_id,
+                'discount_percent' => $request->offer_total === null ? $request->discount_percent : null,
+                'offer_total'     => $request->offer_total,
             ]);
         } catch (OrderPlacementException $e) {
             return $e->response();
@@ -88,6 +106,11 @@ class CustomOrderController extends Controller
         return response()->json([
             'message'          => 'Custom order created successfully',
             'order_id'         => $result['order']->id,
+            'total'            => OrderService::totals($result['order'])['total'],
+            // Lines sold without stock (nothing reserved) — the modal lists them.
+            'without_stock'    => $request->boolean('create_production_task') ? [] : $result['order']->orderProducts()
+                ->whereNull('stock_warehouse_id')->get(['product_title', 'option_name', 'quantity'])
+                ->map(fn($l) => ['product' => $l->product_title, 'option' => $l->option_name, 'quantity' => (int) $l->quantity])->values(),
             'matched_users'    => $result['linked_users']->values(),
             'partner_discount' => $result['partner'],
         ], 201);
@@ -148,6 +171,59 @@ class CustomOrderController extends Controller
             'email'             => $user->email ?? $member?->email,
             'phone'             => $user->phone_number ?? $member?->phone_number,
         ]);
+    }
+
+    // The organization part of the buyer — empty unless "For an organization" is on.
+    private function organization_fields(Request $request): array
+    {
+        if (!$request->boolean('is_organization')) return [];
+        return [
+            'organization_name'       => $request->organization_name,
+            'organization_code'       => $request->organization_code,
+            'organization_address'    => $request->organization_address,
+            'organization_bank_account' => $request->organization_bank_account,
+            'partner_organization_id' => $request->partner_organization_id,
+        ];
+    }
+
+    /**
+     * Companies that ordered before (GET custom_order/search_organizations?q=),
+     * by name or identification code — the newest order's data per company, so
+     * a returning LLC is filled in with one click. Staff-entered order data only.
+     */
+    public function search_organizations(Request $request)
+    {
+        if ($auth = PermissionService::authorizeAny([['order', 'add'], ['warehouse', 'sell_own']])) return $auth;
+
+        $q = trim((string) $request->q);
+        if (mb_strlen($q) < 2) return response()->json([]);
+        $like = '%' . addcslashes($q, '%_\\') . '%';
+
+        $rows = CustomOrderAddress::whereNotNull('organization_name')
+            ->where(fn($w) => $w->where('organization_name', 'like', $like)->orWhere('organization_code', 'like', $like))
+            ->orderByDesc('id')
+            ->limit(60)
+            ->get(['id', 'organization_name', 'organization_code', 'organization_address', 'organization_bank_account',
+                   'partner_organization_id', 'name', 'surname', 'email', 'phone']);
+
+        // one per company: identification code, else the name
+        return response()->json($rows
+            ->unique(fn($r) => $r->organization_code ? 'c:' . mb_strtolower(trim($r->organization_code)) : 'n:' . mb_strtolower(trim($r->organization_name)))
+            ->take(8)
+            ->map(fn($r) => $r->only(['organization_name', 'organization_code', 'organization_address', 'organization_bank_account',
+                                      'partner_organization_id', 'name', 'surname', 'email', 'phone']))
+            ->values());
+    }
+
+    /**
+     * Partner organizations for the modal's "For an organization" picker
+     * (GET custom_order/get_organizations): id, name, discount only.
+     */
+    public function get_organizations()
+    {
+        if ($auth = PermissionService::authorizeAny([['order', 'add'], ['warehouse', 'sell_own']])) return $auth;
+
+        return response()->json(PartnerOrganization::orderBy('name')->get(['id', 'name', 'discount']));
     }
 
     // Partner lookup by buyer contact — shared with order placement.
@@ -256,6 +332,17 @@ class CustomOrderController extends Controller
             'order_product_list.*.product_option_id' => 'required|integer|exists:product_options,id',
             'order_product_list.*.product_id'        => 'required|integer|exists:products,id',
             'order_product_list.*.quantity'          => 'required|integer|min:1',
+            'order_product_list.*.unit_price'        => 'nullable|numeric|min:0|max:1000000',
+            'discount_percent'   => 'nullable|numeric|min:0|max:100',
+            'offer_total'        => 'nullable|numeric|min:0|max:100000000',
+            'delivery_price'     => 'nullable|numeric|min:0',
+            'is_organization'    => 'nullable|boolean',
+            // a picked partner organization gives the name when none is typed
+            'organization_name'  => ['nullable', 'string', 'max:191', Rule::requiredIf(fn () => $request->boolean('is_organization') && !$request->partner_organization_id)],
+            'organization_code'  => 'nullable|string|max:50',
+            'organization_address' => 'nullable|string|max:255',
+            'organization_bank_account' => 'nullable|string|max:64',
+            'partner_organization_id' => 'nullable|integer|exists:partner_organizations,id',
         ]);
 
         $locale = $request->input('locale', 'ka');
@@ -273,10 +360,18 @@ class CustomOrderController extends Controller
                 : ($product?->us_product?->title ?: $product?->ka_product?->title);
             $title = $title ?: $product?->url_title ?: '—';
 
-            // Same sale price the order will be charged (option's own discount applied).
-            $unit_price = ProductService::option_sale_price($option);
+            // Same price the order will be charged: the option's sale price, or
+            // the staff member's own price for this line (OrderPlacementService).
+            $priced = [
+                'item_price'    => ProductService::option_sale_price($option),
+                'list_price'    => round((float) $option->price, 2),
+                'item_discount' => ProductService::option_discount_percent($option),
+                'unit_price'    => isset($item['unit_price']) && $item['unit_price'] !== '' ? (float) $item['unit_price'] : null,
+            ];
+            OrderPlacementService::apply_staff_price($priced);
+            $unit_price = $priced['item_price'];
             $quantity   = (int) $item['quantity'];
-            $line_total = $unit_price * $quantity;
+            $line_total = round($unit_price * $quantity, 2);
             $total += $line_total;
 
             $line_items[] = [
@@ -284,8 +379,8 @@ class CustomOrderController extends Controller
                 'option'     => $option->name,
                 'quantity'   => $quantity,
                 'unit_price' => $unit_price,
-                'list_price' => round((float) $option->price, 2),
-                'item_discount' => ProductService::option_discount_percent($option),
+                'list_price' => $priced['list_price'],
+                'item_discount' => $priced['item_discount'],
                 'line_total' => $line_total,
                 'currency'   => $option->currency ?: '₾',
             ];
@@ -297,9 +392,41 @@ class CustomOrderController extends Controller
 
         $subtotal = $total;
         $partner = $this->resolve_partner_discount($request->email, $request->name, $request->surname, $request->phone);
+        $org = $this->organization_fields($request);
+        if (!empty($org['partner_organization_id'])) {
+            $p_org = PartnerOrganization::find($org['partner_organization_id']);
+            $partner = ['discount' => (float) $p_org->discount, 'organization_name' => $p_org->name];
+            $org['organization_name'] = $org['organization_name'] ?: $p_org->name;
+        }
         $discount_percent = $partner['discount'] ?? 0;
+        // Staff discount / offer price wins over the partner one (same as store()).
+        try {
+            if ($request->offer_total !== null) {
+                $discount_percent = OrderPlacementService::discount_for_offer($subtotal, $request->offer_total);
+                $partner = null;
+            } elseif ($request->discount_percent !== null) {
+                $discount_percent = (float) $request->discount_percent;
+                $partner = null;
+            }
+        } catch (OrderPlacementException $e) {
+            return $e->response();
+        }
         $discount_amount = $discount_percent > 0 ? round($subtotal * $discount_percent / 100, 2) : 0;
-        $total = $subtotal - $discount_amount;
+
+        // Delivery on the invoice, priced like store(): the region rule, or the
+        // staff member's own delivery price.
+        $show_shipping = false;
+        $shipping = 0.0;
+        if ($request->delivery_type === 'delivery' && $request->payment_type !== 'online_payment' && $request->region_id) {
+            $region = Shiped_region::find($request->region_id);
+            if ($region) {
+                $show_shipping = true;
+                $shipping = $request->boolean('delivery_price_manual') && $request->delivery_price !== null
+                    ? round((float) $request->delivery_price, 2)
+                    : OrderService::region_shipping($region, $subtotal)['cost'];
+            }
+        }
+        $total = $subtotal - $discount_amount + $shipping;
 
         $invoiceNumber = 'INV-' . now()->format('Ymd-His');
 
@@ -315,6 +442,10 @@ class CustomOrderController extends Controller
                 'phone'   => $request->phone,
                 'address' => $request->address,
                 'city'    => $request->city,
+                'organization_name' => $org['organization_name'] ?? null,
+                'organization_code' => $org['organization_code'] ?? null,
+                'organization_address' => $org['organization_address'] ?? null,
+                'organization_bank_account' => $org['organization_bank_account'] ?? null,
             ],
             'company'          => $company,
             'labels'           => $labels,
@@ -325,6 +456,8 @@ class CustomOrderController extends Controller
             'discount_percent' => $discount_percent,
             'discount_amount'  => $discount_amount,
             'partner_name'     => $partner['organization_name'] ?? null,
+            'show_shipping'    => $show_shipping,
+            'shipping'         => $shipping,
             'total'            => $total,
             'invoice_date'     => now()->format('Y-m-d'),
         ]);
@@ -337,13 +470,12 @@ class CustomOrderController extends Controller
         return OrderService::invoice_labels($locale);
     }
 
-    // Warehouse-scoped product list for the custom-order modal — mirrors
-    // Api\Shop\ProductController::get_current_products()'s response shape
-    // exactly, but sourced from ProductService::resolveEffectiveWarehouseId()
-    // instead of always returning every published product. A restricted
-    // 'warehouse'/'sell_own' user only sees products actually stocked in
-    // their own warehouse; everyone else sees the same general-warehouse
-    // list as before (just through this endpoint instead of the public one).
+    // Warehouse-scoped product catalog for the custom-order modal. A restricted
+    // 'warehouse'/'sell_own' user only sees products stocked in their own
+    // warehouse; everyone else the general warehouse. Each option carries what
+    // the modal's picker shows and searches: photo, price (sale price — what
+    // the order charges), list price + discount, stock, barcode; each product
+    // its English + Georgian title, a photo and its category.
     public function get_products_for_order()
     {
         if ($auth = PermissionService::authorizeAny([['order', 'add'], ['warehouse', 'sell_own']])) return $auth;
@@ -351,34 +483,58 @@ class CustomOrderController extends Controller
         $warehouseId = ProductService::resolveEffectiveWarehouseId(auth()->user());
         if (!$warehouseId) return response()->json([]);
 
+        // Out-of-stock options are listed too (stock 0) — they can be sold without
+        // stock. A sale-point seller still only sees products their warehouse carries.
+        $user = auth()->user();
+        $own_only = $user->hasPermissionFor('warehouse', 'sell_own') && !$user->hasPermissionFor('order', 'add');
         $products = Product::where('published', 1)
-            ->whereHas('product_options.warehouse', fn($q) => $q->where('warehouses.id', $warehouseId))
-            ->with(['product_options.warehouse' => fn($q) => $q->where('warehouses.id', $warehouseId), 'product_options.images'])
+            ->whereHas('product_options')
+            // donation products only when stocked here (as before) — they have their own flow
+            ->where(fn($q) => $q->withoutDonations()->orWhereHas('product_options.warehouse', fn($w) => $w->where('warehouses.id', $warehouseId)))
+            ->when($own_only, fn($q) => $q->whereHas('product_options.warehouse', fn($w) => $w->where('warehouses.id', $warehouseId)))
+            ->with([
+                'us_product:id,title', 'ka_product:id,title',
+                'product_subcategory.category',
+                'product_options.warehouse' => fn($q) => $q->where('warehouses.id', $warehouseId),
+                'product_options.images',
+            ])
             ->get();
 
         return response()->json($products->map(function ($product) use ($warehouseId) {
-            $locale_product = ProductService::get_locale_product_in_page_use_locale($product, 'en');
-            return [
-                'id'    => $product->id,
-                'title' => $locale_product['locale_product']->title ?? 'No title',
-                'options' => $product->product_options
-                    ->filter(fn($option) => $option->warehouse->isNotEmpty())
-                    ->values()
-                    ->map(fn($option) => [
-                        'id'     => $option->id,
-                        'name'   => $option->name ?? 'Option ' . $option->id,
-                        // `price` is what the order charges (sale price); list_price + discount for display.
-                        'price'      => ProductService::option_sale_price($option),
-                        'list_price' => round((float) $option->price, 2),
-                        'discount'   => ProductService::option_discount_percent($option),
-                        'quantity' => ProductService::get_option_stock_quantity_for_warehouse($option, $warehouseId),
-                        'images' => $option->images->map(fn($image) => [
-                            'id'    => $image->id,
-                            'image' => $image->image,
-                        ]),
+            $options = $product->product_options
+                ->sortBy(fn($option) => [(float) $option->price, $option->id])
+                ->values()
+                ->map(fn($option) => [
+                    'id'     => $option->id,
+                    'name'   => $option->name ?? 'Option ' . $option->id,
+                    // `price` is what the order charges (sale price); list_price + discount for display.
+                    'price'      => ProductService::option_sale_price($option),
+                    'list_price' => round((float) $option->price, 2),
+                    'discount'   => ProductService::option_discount_percent($option),
+                    'currency'   => $option->currency ?: '₾',
+                    'barcode'    => $option->barcode,
+                    'quantity' => ProductService::get_option_stock_quantity_for_warehouse($option, $warehouseId),
+                    'image'    => $option->images->first()->image ?? null,
+                    'images' => $option->images->map(fn($image) => [
+                        'id'    => $image->id,
+                        'image' => $image->image,
                     ]),
+                ]);
+
+            $category = $product->product_subcategory?->category;
+            $us_title = $product->us_product?->title;
+            $ka_title = $product->ka_product?->title;
+
+            return [
+                'id'       => $product->id,
+                'title'    => $us_title ?: $ka_title ?: ($product->url_title ?: 'No title'),
+                'ka_title' => $ka_title ?: $us_title,
+                'sale_type' => $product->sale_type,
+                'image'    => $options->pluck('image')->filter()->first(),
+                'category' => $category ? ['id' => $category->id, 'us_name' => $category->us_name, 'ka_name' => $category->ka_name] : null,
+                'options'  => $options,
             ];
-        })->values());
+        })->sortBy(fn($p) => mb_strtolower($p['title']))->values());
     }
 
     // Warehouse-scoped option list for a single product — mirrors

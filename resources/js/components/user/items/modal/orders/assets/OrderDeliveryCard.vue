@@ -21,7 +21,15 @@
             <!-- Recipient -->
             <div class="order-delivery__col">
                 <div class="order-delivery__label">{{ $t('user.order_view.recipient') }}</div>
-                <div class="order-delivery__value fw-semibold">{{ delivery.recipient || '—' }}</div>
+                <div v-if="delivery.organization" class="order-delivery__value fw-semibold">
+                    <i class="fa fa-building-o text-muted"></i> {{ delivery.organization }}
+                    <span v-if="delivery.organization_code" class="text-muted fw-normal small">· {{ $t('admin.orders.org_code_short') }} {{ delivery.organization_code }}</span>
+                </div>
+                <div v-if="delivery.organization && delivery.organization_address" class="order-delivery__value small text-muted">{{ delivery.organization_address }}</div>
+                <div v-if="delivery.organization && delivery.organization_bank_account" class="order-delivery__value small text-muted text-break">
+                    <i class="fa fa-university"></i> {{ delivery.organization_bank_account }}
+                </div>
+                <div class="order-delivery__value" :class="{ 'fw-semibold': !delivery.organization }">{{ delivery.recipient || '—' }}</div>
                 <div v-if="delivery.phone" class="order-delivery__value">
                     <i class="fa fa-phone text-muted"></i> <a :href="'tel:' + delivery.phone">{{ delivery.phone }}</a>
                 </div>
