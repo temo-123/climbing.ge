@@ -20,8 +20,8 @@ class OrderPaymentController extends Controller
 {
     private const CHANNEL = 'shop';
 
-    // POST /api/payment/shop/initiate/{order_id}
-    public function initiate(int $order_id)
+    // POST /api/payment/shop/initiate/{order_id}  {lang?: ka|en — language of TBC's payment page}
+    public function initiate(Request $request, int $order_id)
     {
         $gateway = PaymentGateways::active(self::CHANNEL);
 
@@ -49,7 +49,7 @@ class OrderPaymentController extends Controller
                 'reference'    => (string) $order_id,
                 'return_url'   => $userBase . '/payment/success?order_id=' . $order_id,
                 'callback_url' => url('/api/payment/shop/callback'),
-                'language'     => 'KA',
+                'language'     => PaymentGateways::language($request->input('lang'), 'KA'),
             ]);
         } catch (\RuntimeException $e) {
             Log::error('Shop payment initiate failed', ['gateway' => $gateway->name(), 'order_id' => $order_id, 'error' => $e->getMessage()]);

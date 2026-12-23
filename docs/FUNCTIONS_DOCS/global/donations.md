@@ -62,7 +62,7 @@ The header shows `$siteData.data.donation_description`.
    - Guest → optional **Log in** button + fields: name, surname, email, phone, country, age. All optional on the backend (email is starred in the UI but not enforced).
 2. **Amount** — quick buttons `5 · 10 · 20 · 50 · 100 · 200` GEL, or a custom amount (picking one clears the other). "Selected: N GEL" summary. The Donate button is disabled while the amount is `0`.
 3. **Comment** — optional, max 1000 chars.
-4. **Donate N GEL** → `POST set_donation/process` → on success `window.location.href = checkout_url` (the gateway's payment page). An error message from the API is shown in the modal.
+4. **Donate N GEL** → `POST set_donation/process` (with `lang`, the page language for TBC's payment page) → on success `window.location.href = checkout_url` (the gateway's payment page). An error message from the API is shown in the modal.
 5. Note under the button: "By donating you agree to the [Donation terms]" → guidebook `/donation_terms` (`/ka/donation_terms` in Georgian). The link always points at the guidebook host, because the modal also opens in the user panel.
 
 #### Optional login (guests)
@@ -92,7 +92,7 @@ Nothing is recorded for bank transfers — no `donations` row is created and not
    - return URL `https://<SITE_URL>/donation-success?donation_id=<id>`
    - callback `url('/api/set_donation/callback')`
    - reference `donation_<id>` (TBC `merchantPaymentId`)
-   - language `KA` when the app locale is `ka`, else `EN`
+   - language from the `lang` the modal sends (its `$i18n.locale`: `ka` → `KA`, `en` → `EN`); without it, `KA` when the app locale is `ka`, else `EN`
 6. The gateway returned a payment URL → save `payment_gateway`, `tbc_pay_id` (gateway pay id) + `tbc_pay_status`, return `{ success: true, checkout_url, donation_id, donator, donation }`.
 7. No redirect link / exception → row set to `failed`, `502 "Could not start the payment…"`.
 

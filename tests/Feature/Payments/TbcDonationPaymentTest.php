@@ -54,6 +54,15 @@ class TbcDonationPaymentTest extends TestCase
         $this->assertSame(Donation::STATUS_PAID, $d->fresh()->status);
     }
 
+    public function test_payment_page_follows_the_donor_language(): void
+    {
+        $this->postJson('/api/set_donation/process', ['amount' => 5, 'lang' => 'ka'])->assertOk();
+        $this->postJson('/api/set_donation/process', ['amount' => 5, 'lang' => 'en'])->assertOk();
+        $this->postJson('/api/set_donation/process', ['amount' => 5])->assertOk();   // no lang → app locale (en)
+
+        $this->assertSame(['KA', 'EN', 'EN'], array_column($this->created, 'language'));
+    }
+
     public function test_tbc_expired_donation_via_status_poll(): void
     {
         $d = Donation::find($this->postJson('/api/set_donation/process', ['amount' => 15])->json('donation_id'));

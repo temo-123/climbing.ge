@@ -405,6 +405,8 @@ export default {
             if (!this.authUser) {
                 Object.assign(payload, this.donator);
             }
+            // TBC's payment page opens in the donor's language
+            payload.lang = this.$i18n.locale === 'ka' ? 'ka' : 'en';
 
             axios.post('set_donation/process', payload)
                 .then(response => {

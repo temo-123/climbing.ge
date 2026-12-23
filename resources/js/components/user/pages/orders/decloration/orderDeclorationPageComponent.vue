@@ -265,7 +265,8 @@ export default {
                 const orderId = response.data && response.data.order_id
                 this.$bus.$emit('cart-updated')
                 if (this.is_online && orderId) {
-                    return axios.post('payment/shop/initiate/' + orderId).then(payRes => {
+                    // lang: TBC's payment page opens in the buyer's language
+                    return axios.post('payment/shop/initiate/' + orderId, { lang: this.$i18n.locale === 'ka' ? 'ka' : 'en' }).then(payRes => {
                         window.location.href = payRes.data.payment_url
                     })
                 }

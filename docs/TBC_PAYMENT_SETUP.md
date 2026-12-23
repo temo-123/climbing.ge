@@ -433,7 +433,7 @@ Base `TBC_PAY_BASE_URL` (`https://api.tbcbank.ge/v1/tpay`). Every request sends 
 | Call | Request | Notes |
 |---|---|---|
 | Token | `POST /access-token` (form: `client_id`, `client_secret`) | TBC tokens last 1 day; we cache 270 s per channel (`tbc_pay_token_<channel>`) so new credentials apply quickly |
-| Create | `POST /payments` `{amount: {currency: "GEL", total}, returnurl, callbackUrl, merchantPaymentId, language: KA\|EN, description?}` | Response `payId`, `status: Created`, `links[]`; we redirect to the `REDIRECT` link. `description` is cut to 30 characters (TBC's maximum) |
+| Create | `POST /payments` `{amount: {currency: "GEL", total}, returnurl, callbackUrl, merchantPaymentId, language: KA\|EN, description?}` | Response `payId`, `status: Created`, `links[]`; we redirect to the `REDIRECT` link. `language` follows the buyer's page language (the frontend sends `lang`; `PaymentGateways::language()`). `description` is cut to 30 characters (TBC's maximum) |
 | Status | `GET /payments/{payId}` | `status` |
 | Cancel | `POST /payments/{payId}/cancel` | |
 

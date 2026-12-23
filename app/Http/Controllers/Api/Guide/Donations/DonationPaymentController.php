@@ -73,7 +73,7 @@ class DonationPaymentController extends Controller
             'user_id'      => $userId,
         ]);
 
-        $checkoutUrl = $this->initiatePayment($gateway, $donation);
+        $checkoutUrl = $this->initiatePayment($gateway, $donation, PaymentGateways::language($request->input('lang'), app()->getLocale() === 'ka' ? 'KA' : 'EN'));
 
         if ($checkoutUrl) {
             return response()->json([
@@ -96,7 +96,7 @@ class DonationPaymentController extends Controller
         ], 502);
     }
 
-    private function initiatePayment(PaymentGateway $gateway, Donation $donation): ?string
+    private function initiatePayment(PaymentGateway $gateway, Donation $donation, string $language): ?string
     {
         $siteBase = rtrim(config('app.app_ssh', 'http://') . config('app.site_url', 'climbing.ge'), '/');
 
@@ -108,7 +108,7 @@ class DonationPaymentController extends Controller
                 'return_url'   => $siteBase . '/donation-success?donation_id=' . $donation->id,
                 'callback_url' => url('/api/set_donation/callback'),
                 'description'  => 'Donation',
-                'language'     => app()->getLocale() === 'ka' ? 'KA' : 'EN',
+                'language'     => $language,   // KA / EN — the donor's page language
             ]);
 
             $donation->update([

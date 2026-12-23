@@ -75,7 +75,7 @@ The chosen value is passed in the route params to the review page.
 `place_order()`:
 
 1. `POST set_order/create_order` → `OrderController::create_order` → `OrderPlacementService::place_website()` — creates the order with `status = pending`, `confirm = 0`, reserves stock, clears the cart. **No confirmation e-mail** is sent for `online payment` (it is for cash on delivery).
-2. If online: `POST payment/shop/initiate/{order_id}` → `window.location.href = payment_url` (the gateway's payment page).
+2. If online: `POST payment/shop/initiate/{order_id}` with `{lang: 'ka'|'en'}` (the page's `$i18n.locale`) → `window.location.href = payment_url` (the gateway's payment page).
 3. Otherwise: go to the placed-order page (`confirmOrder`).
 
 ### 3. Initiate the payment
@@ -86,7 +86,7 @@ The chosen value is passed in the route params to the review page.
 2. Order must belong to the logged-in user → else `404`.
 3. Order already has a `tbc_pay_id` → `400 "Payment already initiated for this order"` (one gateway payment per order).
 4. Amount = sum of `order_products.total_price` (snapshot; falls back to the option's current sale price × quantity for old rows) + `orders.shiping`, then `orders.discount` % off, rounded to 2 decimals.
-5. `PaymentGateways::active('shop')->createPayment()` with amount, return URL `https://<USER_PAGE_URL>/payment/success?order_id=<id>`, callback `url('/api/payment/shop/callback')`, reference `<order id>`, language `KA`. TBC: `merchantPaymentId = <order id>`; Keepz: a new UUID `integratorOrderId`, the return URL as both success and fail redirect.
+5. `PaymentGateways::active('shop')->createPayment()` with amount, return URL `https://<USER_PAGE_URL>/payment/success?order_id=<id>`, callback `url('/api/payment/shop/callback')`, reference `<order id>`, language from `lang` (`ka` → `KA`, `en` → `EN`, missing → `KA`; `PaymentGateways::language()`), so TBC's page opens in the buyer's language. TBC: `merchantPaymentId = <order id>`; Keepz: a new UUID `integratorOrderId`, the return URL as both success and fail redirect.
 6. Save `payment_gateway`, `tbc_pay_id` (gateway pay id), `tbc_pay_status`, `payment_amount` on the order → return `{ payment_url, pay_id, gateway }`. Gateway error / no payment URL → `502`, nothing saved, so the buyer can retry.
 
 ### 4. Callback
@@ -163,6 +163,5 @@ Routes: `routes/api/get_shop_routes.php`. Code: `app/Services/Payment/*` (gatewa
 
 - **Initiate failure leaves an unpaid order.** If `create_order` succeeds but `initiate` fails (gateway down), the order stays `pending` with stock reserved and the cart already cleared; the buyer only sees an error. Nothing releases it automatically. (A retry of `initiate` is allowed — no pay id is saved on failure.)
 - **Abandoned payments.** A buyer who closes the payment page leaves the order `pending` until the gateway reports `Expired` through the callback (or someone opens the return page) — stock stays reserved meanwhile.
-- `initiate` always sends `language: KA`, even for English-speaking buyers.
 - Refunds are done in the gateway's dashboard; a refunded order stays `paid` here.
 - The return page checks once; a slow `Processing` status needs a manual reload.

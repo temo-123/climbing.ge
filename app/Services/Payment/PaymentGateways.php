@@ -41,6 +41,18 @@ class PaymentGateways
         return new TbcGateway($channel);
     }
 
+    /**
+     * Language of the gateway's payment page (`KA` / `EN`) from the `lang` the
+     * frontend sends (`ka` / `en`, the page's language); $default when missing.
+     */
+    public static function language(?string $lang, string $default = 'EN'): string
+    {
+        $lang = strtolower(trim((string) $lang));
+        if ($lang === 'ka') return 'KA';
+        if ($lang === 'en') return 'EN';
+        return $default;
+    }
+
     /** The gateway's pay id in a callback request, or null when it isn't one. */
     public static function payIdFromCallback(Request $request, string $channel): ?string
     {

@@ -76,6 +76,25 @@ class OnlinePaymentTest extends OrderTestCase
         $this->postJson('/api/payment/shop/initiate/' . $order->id)->assertStatus(400);   // only once
     }
 
+    public function test_payment_page_follows_the_buyer_language(): void
+    {
+        $buyer = $this->user();
+        $address = $this->address($buyer, $this->region(10, 50, 150));
+        $p = $this->product(60, 10);
+
+        $languages = [];
+        foreach (['en' => 'EN', 'ka' => 'KA', null => 'KA'] as $lang => $expected) {   // no lang → Georgian, as before
+            $order_id = $this->checkout($buyer, $address, [$this->cart_line($p, 1)], 'online payment')->json('order_id');
+            $this->postJson('/api/payment/shop/initiate/' . $order_id, $lang ? ['lang' => $lang] : [])->assertOk();
+            $languages[] = $expected;
+        }
+
+        $sent = collect(Http::recorded())
+            ->filter(fn ($pair) => str_ends_with($pair[0]->url(), '/payments') && $pair[0]->method() === 'POST')
+            ->map(fn ($pair) => $pair[0]->data()['language'])->values()->all();
+        $this->assertSame($languages, $sent);
+    }
+
     public function test_only_the_buyer_can_initiate(): void
     {
         $p = $this->product(60, 10);
