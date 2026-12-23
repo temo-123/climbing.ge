@@ -13,9 +13,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Online payment of shop orders through the configured gateway (TBC / Keepz —
- * PaymentGateways). tbc_pay_id / tbc_pay_status hold the id / raw status of
- * whichever gateway is stored in orders.payment_gateway.
+ * Online payment of shop orders through TBC Pay (PaymentGateways). tbc_pay_id /
+ * tbc_pay_status hold the gateway's payment id / raw status.
  */
 class OrderPaymentController extends Controller
 {

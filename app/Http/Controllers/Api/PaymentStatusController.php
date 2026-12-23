@@ -8,7 +8,7 @@ use App\Services\Payment\PaymentGateways;
 class PaymentStatusController extends Controller
 {
     // GET /api/payment/status — public, tells the frontend whether the online
-    // payment gateway picked for each channel (PAYMENT_GATEWAY → TBC / Keepz)
+    // payment gateway (TBC Pay) for each channel
     // is actually configured, so it can hide the donation form / online
     // checkout option instead of offering a payment path that will fail.
     // donation_enabled is true when either card payment or bank transfer

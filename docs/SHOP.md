@@ -168,7 +168,7 @@ orders
 ├── payment, confirm, discount, shiping   # shiping = cost (website) or method (manual) — see FUNCTIONS_DOCS/shop/order_details_invoice.md
 ├── is_custom, delivery_price, payment_amount, warehouse_id
 │   (created only by OrderPlacementService — FUNCTIONS_DOCS/shop/order_placement.md)
-├── payment_gateway, tbc_pay_id, tbc_pay_status   # tbc / keepz + that gateway's pay id / raw status — FUNCTIONS_DOCS/shop/online_payment.md
+├── payment_gateway, tbc_pay_id, tbc_pay_status   # tbc + TBC's pay id / raw status — FUNCTIONS_DOCS/shop/online_payment.md
 └── order_products (pivot)
     ├── product_id, product_option_id, quantity
     ├── item_price, total_price   # price snapshot at placement (sale price: option discount applied)
@@ -408,20 +408,15 @@ The `ProductPage.vue` variant selector receives combinations mixed into `product
 
 ## Payment
 
-**Gateway:** Flitt
+**Gateway:** TBC Pay (the only one): shop orders, donations and training-app web checkout.
 
 Payment flow:
-1. Checkout form → `POST /api/set_donation/create` or order create endpoint
-2. Redirect to Flitt payment page
-3. Flitt POSTs callback to `/api/set_donation/callback`
-4. Order status updated on success
+1. Checkout → `POST /api/payment/shop/initiate/{order_id}`
+2. Redirect to TBC's payment page
+3. TBC POSTs the result to `/api/payment/shop/callback`; the return page `/payment/success` also re-checks the status
+4. The order becomes `paid` and the seller is notified
 
-**Environment variables:**
-```env
-FLITT_MERCHANT_ID=...
-FLITT_SECRET_KEY=...
-FLITT_API_VERSION=1.0
-```
+Setup and `.env` (`TBC_PAY_*`): [TBC_PAYMENT_SETUP.md](TBC_PAYMENT_SETUP.md). How it behaves: [FUNCTIONS_DOCS/shop/online_payment.md](FUNCTIONS_DOCS/shop/online_payment.md).
 
 ---
 

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a08a87553305dfdca8fb0116eec8d365",
+    "content-hash": "fbb204455810959229356b92948873c8",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -1232,51 +1232,6 @@
                 "source": "https://github.com/firebase/php-jwt/tree/v7.0.3"
             },
             "time": "2026-02-25T22:16:40+00:00"
-        },
-        {
-            "name": "flittpayments/php-sdk",
-            "version": "1.0.1",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/flittpayments/php-sdk.git",
-                "reference": "2f4c0fc1522abcea4b3d5fc2a6299de34c6acc6a"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/flittpayments/php-sdk/zipball/2f4c0fc1522abcea4b3d5fc2a6299de34c6acc6a",
-                "reference": "2f4c0fc1522abcea4b3d5fc2a6299de34c6acc6a",
-                "shasum": ""
-            },
-            "require": {
-                "ext-curl": "*",
-                "ext-json": "*",
-                "php": "^5.4|^7.0|^8.0"
-            },
-            "require-dev": {
-                "phpunit/phpunit": "~5|~8|~9"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "Flitt\\": "lib/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Dmitriy",
-                    "email": "dmmatrix222@gmail.com"
-                }
-            ],
-            "description": "flittpayments php sdk",
-            "support": {
-                "issues": "https://github.com/flittpayments/php-sdk/issues",
-                "source": "https://github.com/flittpayments/php-sdk/tree/1.0.1"
-            },
-            "time": "2025-07-21T15:52:56+00:00"
         },
         {
             "name": "fruitcake/php-cors",

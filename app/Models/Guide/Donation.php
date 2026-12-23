@@ -17,9 +17,6 @@ class Donation extends Model
         'amount',
         'currency',
         'status',
-        'flitt_order_id',
-        'response_url',
-        'server_callback_url',
         'user_id',
         'payment_gateway',
         'tbc_pay_id',
@@ -37,14 +34,6 @@ class Donation extends Model
     public const STATUS_FAILED = 'failed';
     public const STATUS_EXPIRED = 'expired';
     public const STATUS_DECLINED = 'declined';
-
-    /**
-     * Convert amount to cents for Flitt payment
-     */
-    public function getAmountInCents(): int
-    {
-        return (int) ($this->amount * 100);
-    }
 
     /**
      * Check if payment is approved

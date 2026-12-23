@@ -1,6 +1,6 @@
 # Training app: paid categories (Pro / Elite)
 
-Trainings can belong to a paid **category group** (Pro, Elite…). Free trainings stay open to everyone; paid ones come back **locked** (`isLocked: true`, no `steps`) until the user holds that group — bought on the web (TBC / Keepz), bought in the app (Google Play), or on a free trial.
+Trainings can belong to a paid **category group** (Pro, Elite…). Free trainings stay open to everyone; paid ones come back **locked** (`isLocked: true`, no `steps`) until the user holds that group — bought on the web (TBC Pay), bought in the app (Google Play), or on a free trial.
 
 Code: `app/Services/Training/TrainingEntitlementService.php` (who can open what), `TrainingPaymentService.php` (checkout, activation, trial, Google Play), `app/Http/Controllers/Api/User/Training/TrainingSubscriptionController.php`, `app/Http/Controllers/Api/Training/TrainingCategoryGroupController.php`. Seed + examples: `docs/BACKEND/sql-imports/training_category_groups_seed.sql`. Gateways: [KEEPZ_PAYMENT_SETUP.md](../../KEEPZ_PAYMENT_SETUP.md), [TBC_PAYMENT_SETUP.md](../../TBC_PAYMENT_SETUP.md).
 
@@ -46,7 +46,7 @@ Where it's enforced:
 | GET | `/api/user_training/payments/{id}/status` | sanctum (own) | Re-checks the gateway → `{payment, …entitlements body}` — the app polls this after the browser returns (extension of the contract) |
 | POST | `/api/user_training/payments/google_play/verify` | sanctum (open for unverified e-mail — the store already charged) | `{categoryGroupId, period, productId, purchaseToken}` → **the entitlements body**; `501` not configured; `422 unknown_product / product_mismatch / invalid_purchase`; `409 purchase_owned` |
 | POST | `/api/user_training/payments/google_play/rtdn` | — (Cloud Pub/Sub push, OIDC / shared secret) | Real-time Developer Notifications: renewals, cancel, hold, expiry, refunds — see [Google Play](#real-time-developer-notifications-webhook) |
-| POST | `/api/user_training/payments/callback` | — (TBC / Keepz server) | Finds the payment, re-reads its status from the gateway |
+| POST | `/api/user_training/payments/callback` | — (TBC server) | Finds the payment, re-reads its status from the gateway |
 | GET | `/api/user_training/payments/return?payment_id=&token=` | — (the payer's browser) | Small HTML page: paid / processing / not completed + "Back to the app" deep link |
 
 payment (in `subscriptions`) = `{id, categoryGroupId, period, status, provider, amount, currency, startsAt, expiresAt, autoRenew}`. Request bodies accept camelCase or snake_case. Refusals: `{message: "<machine code>", code, error: "<human text>"}` — the app switches on `message`, like the contract's `trial_already_used` / `subscription_required`.
@@ -59,14 +59,14 @@ payment (in `subscriptions`) = `{id, categoryGroupId, period, status, provider, 
 
 Once per user per group (any status counts as used), `period = trial`, `amount 0`, `provider = trial`, `status = paid`, `expires_at = now + trial_days`. Length is `training_category_groups.trial_days` — change it with SQL, no app update. Unverified e-mail → `403 email_not_verified` (closed by default against throwaway-account trial abuse).
 
-### Web checkout (TBC / Keepz)
+### Web checkout (TBC Pay)
 
-1. `checkout` creates a `pending` row (price snapshot) and starts a payment on the gateway for channel **`training`** — `PaymentGateways::active('training')`: `PAYMENT_GATEWAY_TRAINING` ?: `PAYMENT_GATEWAY`. Credentials default to the **shop** merchant (`TBC_PAY_TRAINING_*` ?: `TBC_PAY_SHOP_*`, `KEEPZ_TRAINING_RECEIVER_ID` ?: `KEEPZ_SHOP_RECEIVER_ID`). TBC reference: `training_<id>`.
+1. `checkout` creates a `pending` row (price snapshot) and starts a payment on the gateway for channel **`training`** — `PaymentGateways::active('training')` (TBC). Credentials default to the **shop** merchant (`TBC_PAY_TRAINING_*` ?: `TBC_PAY_SHOP_*`). TBC reference: `training_<id>`.
 2. The app opens `paymentUrl`. After paying, the browser lands on `/api/user_training/payments/return` (token-checked), which re-checks the status and offers a deep link: the app's `returnUrl` if its scheme is in `TRAINING_APP_RETURN_SCHEMES` (default `climbingtrainer`), else `TRAINING_APP_DEEP_LINK`, with `?paymentId=&status=` appended. Arbitrary web `returnUrl`s are ignored.
 3. The gateway callback and the app's status poll both call `refresh()` → paid → `activate()`, failed / expired → `failed`.
 4. **Activation stacks renewals:** a new month starts when the user's current access to the same group ends, not today. `expires_at` = start + 1 / 3 / 12 months (no day overflow), lifetime = `NULL`.
 
-Check the setup: `php artisan app:payment-check training [--gateway=keepz] [--create]`.
+Check the setup: `php artisan app:payment-check training [--create]`.
 
 ### Google Play
 
@@ -129,7 +129,7 @@ Migration `2026_11_15_150000_create_training_category_groups_table.php`:
 | `training_category_groups` | slug, names / descriptions / features (us / ka), `tier`, `includes_lower_tiers`, colour, icon, currency, `price_month/quarter/year/lifetime` (NULL = not offered), `store_product_ids`, `trial_days`, `sort_order`, `is_published` |
 | `training_category_group_training`, `training_category_group_training_plan` | the paid categories of each workout / plan (several allowed); `CASCADE` with the workout / plan, `RESTRICT` on the category |
 | `trainings.category_group_id`, `training_plans.category_group_id` | mirror = lowest-tier linked category (older app builds); FK `ON DELETE RESTRICT` |
-| `user_training_payments` | one row per purchase / renewal / trial (`purchase_token`: Google Play purchase the row belongs to — migration `2026_11_16_120000`): `period`, `amount` (snapshot), `status` (pending / paid / failed / canceled / refunded), `provider` (tbc / keepz / google_play / app_store / manual / trial), `provider_payment_id` (unique with provider), `starts_at`, `expires_at` (NULL only for lifetime — CHECK), `meta` (return token / URL, gateway status, raw store payload) |
+| `user_training_payments` | one row per purchase / renewal / trial (`purchase_token`: Google Play purchase the row belongs to — migration `2026_11_16_120000`): `period`, `amount` (snapshot), `status` (pending / paid / failed / canceled / refunded), `provider` (tbc / google_play / app_store / manual / trial), `provider_payment_id` (unique with provider), `starts_at`, `expires_at` (NULL only for lifetime — CHECK), `meta` (return token / URL, gateway status, raw store payload) |
 
 ## Admin
 

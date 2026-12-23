@@ -5,9 +5,9 @@ namespace App\Services\Payment;
 use Illuminate\Http\Request;
 
 /**
- * One online-payment provider (TBC, Keepz…) for one channel (shop / donation).
- * Controllers only talk to this interface — see PaymentGateways for which
- * implementation is picked, and docs/KEEPZ_PAYMENT_SETUP.md#switching-gateways.
+ * One online-payment provider (today only TBC Pay) for one channel
+ * (shop / donation / training). Controllers only talk to this interface — see
+ * PaymentGateways for which implementation is picked.
  */
 interface PaymentGateway
 {
@@ -18,10 +18,10 @@ interface PaymentGateway
     public const STATE_EXPIRED  = 'expired';
     public const STATE_REFUNDED = 'refunded';
 
-    /** `tbc` / `keepz` — stored on the order / donation row (`payment_gateway`). */
+    /** `tbc` — stored on the order / donation row (`payment_gateway`). */
     public function name(): string;
 
-    /** Shown to buyers next to "Pay online" (e.g. "TBC", "Keepz"). */
+    /** Shown to buyers next to "Pay online" (e.g. "TBC"). */
     public function label(): string;
 
     /** All credentials for this channel are present. */

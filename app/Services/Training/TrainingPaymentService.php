@@ -14,7 +14,7 @@ use Illuminate\Support\Str;
 
 /**
  * Buying access to paid training category groups:
- *  - web checkout through the active gateway (TBC / Keepz, channel `training`),
+ *  - web checkout through the TBC Pay (channel `training`),
  *  - free trials (once per user per group),
  *  - Google Play in-app purchases (GooglePlayBillingService: verify + RTDN webhook).
  * Access itself is computed by TrainingEntitlementService from the `paid` rows.
@@ -26,7 +26,7 @@ class TrainingPaymentService
 
     public const PERIOD_MONTHS = ['month' => 1, 'quarter' => 3, 'year' => 12];
 
-    // ───────────── web checkout (TBC / Keepz) ─────────────
+    // ───────────── web checkout (TBC Pay) ─────────────
 
     /**
      * @return array{payment: UserTrainingPayment, payment_url: string}

@@ -28,7 +28,6 @@ class TrainingPaidCategoriesTest extends TestCase
         $this->isolateTrainingLibrary();
 
         config([
-            'services.payment.gateway' => 'tbc', 'services.payment.training_gateway' => null,
             'services.tbc_pay.base_url' => 'https://tbc.test/v1/tpay',
             'services.tbc_pay.training.client_id' => 'id', 'services.tbc_pay.training.client_secret' => 'secret',
             'services.tbc_pay.training.api_key' => 'key',

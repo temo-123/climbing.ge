@@ -3,60 +3,45 @@
 namespace App\Services\Payment;
 
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
 
 /**
- * Picks the payment gateway.
+ * Picks the payment gateway. TBC Pay is the only gateway (docs/TBC_PAYMENT_SETUP.md).
  *
- * - New payments: PAYMENT_GATEWAY_{SHOP|DONATION} ?: PAYMENT_GATEWAY (`tbc` default).
- * - Existing payments: the gateway stored on the row (`payment_gateway`, NULL =
- *   tbc for rows from before the switch), so flipping the setting never strands
- *   a payment that was started on the other gateway.
+ * Controllers still go through this class and the PaymentGateway interface, so a
+ * second provider can be added later without touching them: add its name to ALL
+ * and a branch to make(). Each order / donation / training payment stores the
+ * gateway it was started with (`payment_gateway` / `provider`, NULL = tbc).
  */
 class PaymentGateways
 {
-    public const TBC   = 'tbc';
-    public const KEEPZ = 'keepz';
+    public const TBC = 'tbc';
 
-    public const ALL = [self::TBC, self::KEEPZ];
+    public const ALL = [self::TBC];
 
-    /** Gateway name configured for new payments on a channel. */
+    /** Gateway name for new payments on a channel. */
     public static function activeName(string $channel): string
     {
-        $name = strtolower(trim((string) (
-            config("services.payment.{$channel}_gateway") ?: config('services.payment.gateway', self::TBC)
-        )));
-
-        if (!in_array($name, self::ALL, true)) {
-            Log::warning("Payment: unknown gateway '{$name}' for {$channel}, falling back to tbc");
-            return self::TBC;
-        }
-
-        return $name;
+        return self::TBC;
     }
 
-    /** Gateway for new payments on a channel (`shop` / `donation`). */
+    /** Gateway for new payments on a channel (`shop` / `donation` / `training`). */
     public static function active(string $channel): PaymentGateway
     {
         return self::make(self::activeName($channel), $channel);
     }
 
-    /** Gateway a stored payment was started with (NULL = tbc, the only gateway before). */
+    /** Gateway a stored payment was started with (NULL or unknown = tbc). */
     public static function forRecord(?string $storedName, string $channel): PaymentGateway
     {
-        $name = $storedName && in_array($storedName, self::ALL, true) ? $storedName : self::TBC;
-        return self::make($name, $channel);
+        return self::make(self::TBC, $channel);
     }
 
     public static function make(string $name, string $channel): PaymentGateway
     {
-        return match ($name) {
-            self::KEEPZ => new KeepzGateway($channel),
-            default     => new TbcGateway($channel),
-        };
+        return new TbcGateway($channel);
     }
 
-    /** First gateway that recognises this callback request → its pay id. */
+    /** The gateway's pay id in a callback request, or null when it isn't one. */
     public static function payIdFromCallback(Request $request, string $channel): ?string
     {
         foreach (self::ALL as $name) {

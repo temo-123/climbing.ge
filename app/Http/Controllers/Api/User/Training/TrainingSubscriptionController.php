@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Training app: paid categories — entitlements, web checkout (TBC / Keepz), free
+ * Training app: paid categories — entitlements, web checkout (TBC Pay), free
  * trial, Google Play verification. Docs: docs/FUNCTIONS_DOCS/training/paid_categories.md
  */
 class TrainingSubscriptionController extends Controller
@@ -158,7 +158,7 @@ class TrainingSubscriptionController extends Controller
         return response()->json(['ok' => true, 'outcome' => $outcome]);
     }
 
-    // POST /api/user_training/payments/callback  (public — TBC / Keepz server). Status is always re-read from the gateway.
+    // POST /api/user_training/payments/callback  (public — TBC server). Status is always re-read from the gateway.
     public function callback(Request $request)
     {
         $p = TrainingPaymentService::findForCallback($request);

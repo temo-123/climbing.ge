@@ -10,7 +10,6 @@ use App\Models\Sanctum\PersonalAccessToken;
 use Laravel\Sanctum\Sanctum;
 
 use LanguageDetection\Language;
-use Flitt\Configuration;
 
 // use View;
 // use URL;
@@ -68,9 +67,5 @@ class AppServiceProvider extends ServiceProvider
                     'expire_seconds' => (int) config('auth.passwords.' . config('auth.defaults.passwords') . '.expire', 1) * 60,
                 ]);
         });
-
-        Configuration::setMerchantId(config('flitt.merchant_id'));
-        Configuration::setSecretKey(config('flitt.secret_key'));
-        Configuration::setApiVersion(config('flitt.api_version'));
     }
 }

@@ -20,8 +20,8 @@ export function fetch_quote(cart, { adres = null, sale_code = null, locale = 'en
     }).then(r => r.data)
 }
 
-// Online payment for the shop: is it switched on, and through which gateway
-// (PAYMENT_GATEWAY — TBC or Keepz). The label goes next to "Pay online".
+// Online payment for the shop (TBC Pay): is it switched on. The gateway label
+// goes next to "Pay online".
 export function online_payment_info() {
     return axios.get('payment/status')
         .then(r => ({

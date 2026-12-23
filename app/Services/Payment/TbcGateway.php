@@ -40,7 +40,8 @@ class TbcGateway implements PaymentGateway
             'merchantPaymentId' => (string) $params['reference'],
             'language'          => strtoupper($params['language'] ?? 'KA') === 'EN' ? 'EN' : 'KA',
         ];
-        if (!empty($params['description'])) $body['description'] = $params['description'];
+        // TBC: max 30 characters, shown on its checkout page
+        if (!empty($params['description'])) $body['description'] = mb_substr(trim((string) $params['description']), 0, 30);
 
         $result = $this->tbc->createOrder($body);
 

@@ -49,7 +49,8 @@ class TbcPaymentService
         return Http::timeout($timeout)->withHeaders(['apikey' => $this->apiKey()]);
     }
 
-    // Cache token per channel; TBC tokens typically last 5 min, we refresh at 4.5 min
+    // Cache token per channel. TBC tokens last 1 day (`expires_in` 86400); we still
+    // refresh every 4.5 min so changed credentials take effect quickly
     private function getAccessToken(): string
     {
         $cacheKey = "tbc_pay_token_{$this->channel}";

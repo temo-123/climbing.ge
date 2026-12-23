@@ -200,7 +200,7 @@ The Season & duration endpoints (`get/save_tour_schedule`) carry `daily_capacity
 
 ## Online prepayment (evaluated, not built)
 
-Tours could take a deposit through the active gateway (TBC / Keepz, [online_payment.md](online_payment.md)). Not built yet, because it needs decisions only the business can make:
+Tours could take a deposit through TBC Pay ([online_payment.md](online_payment.md)). Not built yet, because it needs decisions only the business can make:
 
 - deposit % vs full price;
 - the refund policy on cancel / change;

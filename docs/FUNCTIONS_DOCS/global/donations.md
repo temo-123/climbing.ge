@@ -1,8 +1,8 @@
-# Donations (online payment via TBC / Keepz + bank transfer)
+# Donations (online payment via TBC + bank transfer)
 
-Visitors support climbing.ge with a one-off donation: **online** through the active gateway — TBC Pay (default) or Keepz (`PAYMENT_GATEWAY` / `PAYMENT_GATEWAY_DONATION`), or (Georgian visitors only) by **manual bank transfer** to the TBC account. Guests can donate without an account. Admins see every donation in the user panel.
+Visitors support climbing.ge with a one-off donation: **online** through TBC Pay, or (Georgian visitors only) by **manual bank transfer** to the TBC account. Guests can donate without an account. Admins see every donation in the user panel.
 
-Setting up TBC: [TBC_PAYMENT_SETUP.md](../../TBC_PAYMENT_SETUP.md). Keepz and switching gateways: [KEEPZ_PAYMENT_SETUP.md](../../KEEPZ_PAYMENT_SETUP.md). This page describes how the function behaves.
+Setting up TBC: [TBC_PAYMENT_SETUP.md](../../TBC_PAYMENT_SETUP.md). This page describes how the function behaves.
 
 ---
 
@@ -89,16 +89,16 @@ Nothing is recorded for bank transfers — no `donations` row is created and not
 4. Create the `donations` row: `status = pending`, `currency = GEL`.
 5. `PaymentGateways::active('donation')->createPayment()` with
    - amount (GEL)
-   - return URL `https://<SITE_URL>/donation-success?donation_id=<id>` (Keepz: as both success and fail redirect)
+   - return URL `https://<SITE_URL>/donation-success?donation_id=<id>`
    - callback `url('/api/set_donation/callback')`
-   - reference `donation_<id>` (TBC `merchantPaymentId`; Keepz gets a new UUID `integratorOrderId` and the donation receiver `KEEPZ_DONATION_RECEIVER_ID`)
+   - reference `donation_<id>` (TBC `merchantPaymentId`)
    - language `KA` when the app locale is `ka`, else `EN`
 6. The gateway returned a payment URL → save `payment_gateway`, `tbc_pay_id` (gateway pay id) + `tbc_pay_status`, return `{ success: true, checkout_url, donation_id, donator, donation }`.
 7. No redirect link / exception → row set to `failed`, `502 "Could not start the payment…"`.
 
 ### 4. Paying and coming back
 
-After paying, failing or cancelling, the browser always returns to the same page (TBC has no cancel URL; Keepz's fail redirect is set to the same page).
+After paying, failing or cancelling, the browser always returns to the same page (TBC has no cancel URL).
 
 `guide/pages/DonationSuccessPage.vue` (`/donation-success`) calls `GET set_donation/status/{donation_id}` **once** on load:
 
@@ -114,9 +114,9 @@ The status endpoint re-checks the stored gateway itself whenever the row has a `
 
 ### 5. Callback
 
-`POST /api/set_donation/callback` (no auth, called server-to-server by TBC or Keepz):
+`POST /api/set_donation/callback` (no auth, called server-to-server by TBC):
 
-1. Find the donation by `MerchantPaymentId` (`donation_<id>`, TBC), falling back to the gateway pay id → `tbc_pay_id` (TBC `PaymentId`, Keepz `integratorOrderId`). Not found → `404` + warning log.
+1. Find the donation by `MerchantPaymentId` (`donation_<id>`, TBC), falling back to the gateway pay id → `tbc_pay_id` (TBC `PaymentId`). Not found → `404` + warning log.
 2. Re-fetch the status from the donation's gateway (`getStatus`). Fails → `500` (the gateway retries).
 3. Store `tbc_pay_status` and map it (see below). A `paid` donation is never changed back. Return `{ ok: true }`.
 
@@ -130,18 +130,18 @@ The status endpoint re-checks the stored gateway itself whenever the row has a `
 |---|---|
 | `pending` | Row created, waiting for the gateway |
 | `processing` | Only set by an admin by hand |
-| `paid` | TBC `Succeeded` / Keepz `SUCCESS` |
-| `declined` | TBC `Failed` / `Rejected` / `Cancelled` — Keepz `FAILED` / `CANCELED` |
-| `expired` | TBC `Expired` / Keepz `EXPIRED` |
+| `paid` | TBC `Succeeded` |
+| `declined` | TBC `Failed` / `Rejected` / `Cancelled` |
+| `expired` | TBC `Expired` |
 | `failed` | The gateway never gave a payment page (step 3.7) |
 
-Raw statuses go through the gateway's `state()` (`TbcGateway` compares case-insensitively). Any other status (TBC `Created`, `Processing`; Keepz `INITIAL`, `PROCESSING`; refunds) only updates `tbc_pay_status`. `isPaid()` / `isFailed()` on the model are what the status endpoint uses to decide whether to ask the gateway again.
+Raw statuses go through the gateway's `state()` (`TbcGateway` compares case-insensitively). Any other status (TBC `Created`, `Processing`; refunds) only updates `tbc_pay_status`. `isPaid()` / `isFailed()` on the model are what the status endpoint uses to decide whether to ask the gateway again.
 
 ---
 
 ## Data
 
-Table `donations` — `name, surname, country, age, email, phone_number, comment, amount, currency, status, user_id, payment_gateway, tbc_pay_id, tbc_pay_status` (+ legacy `flitt_order_id, response_url, server_callback_url` from the old Flitt gateway; `getAmountInCents()` is also a Flitt leftover). Gateway columns: `2026_06_15_000002_add_tbc_pay_columns_to_donations_table.php`, `2026_11_15_120000_add_payment_gateway_to_orders_and_donations.php` (`payment_gateway` = `tbc` / `keepz`, NULL = tbc). `tbc_pay_id` / `tbc_pay_status` hold whichever gateway's id / raw status.
+Table `donations` — `name, surname, country, age, email, phone_number, comment, amount, currency, status, user_id, payment_gateway, tbc_pay_id, tbc_pay_status` (+ legacy `flitt_order_id, response_url, server_callback_url` from the old Flitt gateway, removed 2026-12-19: the columns stay for old rows but are no longer in `$fillable`). Gateway columns: `2026_06_15_000002_add_tbc_pay_columns_to_donations_table.php`, `2026_11_15_120000_add_payment_gateway_to_orders_and_donations.php` (`payment_gateway` = `tbc`, NULL = tbc). `tbc_pay_id` / `tbc_pay_status` hold TBC's pay id / raw status.
 
 `User::donations()` — used by My donations.
 
@@ -171,7 +171,7 @@ A manual status change does **not** talk to TBC — use it to record bank transf
 | GET | `/api/payment/status` | — | `donation_enabled`, `donation_card_enabled`, `donation_bank_enabled`, `donation_gateway`, `donation_gateway_label`, `shop_*` |
 | POST | `/api/set_donation/process` | guest or user (`auth('sanctum')`) | Create donation, start the payment on the active gateway, return `checkout_url` |
 | GET | `/api/set_donation/status/{id}` | — | Status for the return page — amount, currency, status, `is_paid` only, never donor details (re-checks the stored gateway) |
-| POST | `/api/set_donation/callback` | — (TBC / Keepz) | Server-to-server result |
+| POST | `/api/set_donation/callback` | — (TBC) | Server-to-server result |
 | GET | `/api/get_donation/tbc_info` | — | Bank-transfer details, Georgian IPs only |
 
 Routes: `routes/api/get_guide_routes.php` (`set_donation`, `get_donation` prefixes), `routes/api/general.php` (`payment/status`).
@@ -181,7 +181,7 @@ Routes: `routes/api/get_guide_routes.php` (`set_donation`, `get_donation` prefix
 ## Rules
 
 - Currency is always **GEL**; minimum amount **1**.
-- Card tab needs the active gateway configured for donations — TBC: `TBC_PAY_API_KEY` (or `TBC_PAY_DONATION_API_KEY`) + `TBC_PAY_DONATION_CLIENT_ID` + `TBC_PAY_DONATION_CLIENT_SECRET`; Keepz: `KEEPZ_INTEGRATOR_ID` + `KEEPZ_DONATION_RECEIVER_ID` + keys. Check with `php artisan app:payment-check donation`. Bank tab needs `DONATION_TBC_IBAN`. Re-run `php artisan config:cache` after changing them in production.
+- Card tab needs TBC configured for donations: `TBC_PAY_API_KEY` (or `TBC_PAY_DONATION_API_KEY`) + `TBC_PAY_DONATION_CLIENT_ID` + `TBC_PAY_DONATION_CLIENT_SECRET`. Check with `php artisan app:payment-check donation`. Bank tab needs `DONATION_TBC_IBAN`. Re-run `php artisan config:cache` after changing them in production.
 - Bank details are never sent to non-Georgian IPs.
 - A donation is paid only when its gateway says so on a server-side status check.
 - New strings go into `resources/lang/i18n/{en,ka}.json` under `guide.donation.*` (admin: `admin.donations.*`).

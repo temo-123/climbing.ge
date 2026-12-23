@@ -64,7 +64,7 @@ export default {
             this.loading = true
             axios.get('payment/shop/status/' + this.orderId)
                 .then(res => {
-                    // payment_state is normalised server-side for every gateway (TBC / Keepz)
+                    // payment_state is normalised server-side from the gateway's raw status
                     const s = res.data.payment_state
                     this.paid   = s === 'paid'
                     this.failed = s === 'failed' || s === 'expired'

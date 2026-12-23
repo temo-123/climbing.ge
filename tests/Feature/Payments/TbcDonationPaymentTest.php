@@ -20,8 +20,6 @@ class TbcDonationPaymentTest extends TestCase
     {
         parent::setUp();
         config([
-            'services.payment.gateway'                => 'tbc',
-            'services.payment.donation_gateway'       => null,
             'services.tbc_pay.base_url'               => 'https://tbc.test/v1/tpay',
             'services.tbc_pay.donation.client_id'     => 'id',
             'services.tbc_pay.donation.client_secret' => 'secret',
