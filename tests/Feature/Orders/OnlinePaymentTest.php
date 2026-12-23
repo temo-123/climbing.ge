@@ -95,6 +95,19 @@ class OnlinePaymentTest extends OrderTestCase
         $this->assertSame($languages, $sent);
     }
 
+    public function test_online_payment_order_is_refused_when_the_shop_gateway_is_off(): void
+    {
+        config(['services.tbc_pay.shop.client_id' => '']);
+        $buyer = $this->user();
+        $p = $this->product(60, 10);
+
+        $this->checkout($buyer, $this->address($buyer, $this->region(10, 50, 150)), [$this->cart_line($p, 1)], 'online payment')
+            ->assertStatus(400)->assertJsonPath('code', 'online_payment_unavailable');
+        $this->assertSame(10, $this->stock($p['option_id']), 'no stock reserved');
+
+        $this->getJson('/api/payment/status')->assertJsonPath('shop_enabled', false);
+    }
+
     public function test_only_the_buyer_can_initiate(): void
     {
         $p = $this->product(60, 10);

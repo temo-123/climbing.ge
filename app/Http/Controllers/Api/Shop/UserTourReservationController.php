@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Api\Shop;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\RateLimiter;
 use App\Http\Requests\TourReservationRequest;
 
 use App\Services\ReCaptchaV3Service;
@@ -20,12 +22,39 @@ use App\Models\Shop\Tour_reservation;
  */
 class UserTourReservationController extends Controller
 {
+    // Visitors whose reCAPTCHA check fails (script blocked by an ad blocker / privacy
+    // browser, low score on a VPN…) may still reserve, within these limits — every
+    // reservation must be confirmed from its e-mail anyway. Bots are stopped by the
+    // limits, the bot-trap field and the e-mail confirmation.
+    // docs/FUNCTIONS_DOCS/shop/tour_reservation_verification.md#recaptcha
+    const UNVERIFIED_PER_IP_HOUR    = 3;
+    const UNVERIFIED_PER_EMAIL_DAY  = 3;
+    const UNVERIFIED_SITE_PER_HOUR  = 20;
+
     function create_reservation(TourReservationRequest $request){
         $captcha = app(ReCaptchaV3Service::class); // container, so tests can fake it
+        $passed = true;
         if ($captcha->isConfigured()) {
             $token = $request->input('recaptcha_token');
-            if (!$token || !$captcha->verify($token, $request->ip(), 0.5)) {
-                return response()->json(['message' => 'reCAPTCHA verification failed. Please try again.'], 422);
+            $passed = $token && $captcha->verify($token, $request->ip(), 0.5);
+        }
+        // bot trap (hidden "website" field): a person never fills it; with a passed
+        // reCAPTCHA it is ignored (browser autofill), otherwise the request is refused
+        $trap = trim((string) $request->input('website', '')) !== '';
+
+        if (!$passed) {
+            $refused = $trap ? 'bot_trap' : $this->unverified_limit($request);
+            Log::warning('Tour reservation without a passed reCAPTCHA', [
+                'tour_id' => (int) $request->route('tour_id'),
+                'client_reason' => substr((string) $request->input('recaptcha_reason', ''), 0, 30) ?: null,
+                'had_token' => (bool) $request->input('recaptcha_token'),
+                'result' => $refused ?: 'allowed',
+            ]);
+            if ($refused) {
+                return response()->json([
+                    'code' => 'captcha_required',
+                    'message' => 'We could not verify that you are not a robot. Please turn off ad blockers or VPN for this page, reload it and try again.',
+                ], 422);
             }
         }
 
@@ -53,6 +82,10 @@ class UserTourReservationController extends Controller
         $user = auth('sanctum')->user();
 
         $reservation = TourReservationService::create($validated['form_data'], $tour->id, $user ?: null);
+        if (!$passed) {
+            $this->count_unverified($request);
+            Log::info('Tour reservation created without a passed reCAPTCHA', ['reservation_id' => $reservation->id]);
+        }
 
         return response()->json([
             'status' => 'verify_email',
@@ -68,6 +101,37 @@ class UserTourReservationController extends Controller
             ],
             'message' => 'The reservation has been received! Please open the email we sent to ' . $reservation->email . ' and confirm the reservation.',
         ]);
+    }
+
+    /**
+     * Limits for reservations without a passed reCAPTCHA: per IP / hour, per e-mail / day,
+     * whole site / hour. [name => [cache key, max, seconds]]
+     */
+    private function unverified_limits(Request $request): array
+    {
+        $email = strtolower(trim((string) $request->input('form_data.email', '')));
+        return [
+            'ip'    => ['tour_res_unverified:ip:' . $request->ip(), self::UNVERIFIED_PER_IP_HOUR, 3600],
+            'email' => ['tour_res_unverified:email:' . sha1($email), self::UNVERIFIED_PER_EMAIL_DAY, 86400],
+            'site'  => ['tour_res_unverified:site', self::UNVERIFIED_SITE_PER_HOUR, 3600],
+        ];
+    }
+
+    /** null = one more unverified reservation is allowed, else the limit that is used up. */
+    private function unverified_limit(Request $request): ?string
+    {
+        foreach ($this->unverified_limits($request) as $name => [$key, $max]) {
+            if (RateLimiter::tooManyAttempts($key, $max)) return 'limit_' . $name;
+        }
+        return null;
+    }
+
+    /** Counts a created unverified reservation (only created ones, not refused attempts). */
+    private function count_unverified(Request $request): void
+    {
+        foreach ($this->unverified_limits($request) as [$key, , $decay]) {
+            RateLimiter::hit($key, $decay);
+        }
     }
 
     /** Confirmation page: what is being confirmed (and is it already done). */

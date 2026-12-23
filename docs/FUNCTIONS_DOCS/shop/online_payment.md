@@ -47,7 +47,7 @@ Delivery prices, free-shipping thresholds and minimum order per region (`shiped_
 
 ## Design concept
 
-- **Hide what can't work.** No shop credentials → the "Pay online · TBC" option isn't rendered, and a stale `online payment` choice carried in the URL falls back to cash on delivery.
+- **Hide what can't work.** No shop credentials → the "Pay online · TBC" option isn't rendered, and a stale `online payment` choice carried in the URL falls back to cash on delivery. The server refuses it too: `OrderPlacementService::place_website()` answers `400 online_payment_unavailable` for an `online payment` order while the shop channel isn't configured (no order, no stock reserved); the checkout then switches to cash on delivery and shows `user.checkout.online_payment_unavailable`. Shop and donations are switched on separately: shop credentials only → only the shop offers card payment, donation credentials only → only the donation modal does.
 - **Paying is confirming.** Cash-on-delivery orders need the buyer's e-mail confirmation; an online order is confirmed by the successful payment itself, and the seller is notified at that moment.
 - **The server decides the amount.** The total sent to the gateway is recomputed from the price snapshot stored with the order lines, not from the browser.
 - **The gateway is the source of truth.** Callback and status endpoints both re-fetch the payment from the gateway it was started on before changing the order.

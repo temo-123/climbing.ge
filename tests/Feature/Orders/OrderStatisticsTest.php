@@ -236,6 +236,8 @@ class OrderStatisticsTest extends OrderTestCase
         DB::table('orders')->where('id', $confirmed)->update(['confirm' => 1]);
         $this->postJson('/api/set_order/resend_order_confirm/' . $confirmed)->assertStatus(400)->assertJsonPath('code', 'already_confirmed');
 
+        // online orders need the shop's gateway configured
+        config(['services.tbc_pay.shop.client_id' => 'id', 'services.tbc_pay.shop.client_secret' => 'secret', 'services.tbc_pay.shop.api_key' => 'key']);
         $online = $this->checkout($buyer, $address, [$this->cart_line($p, 1)], 'online payment')->json('order_id');
         $this->postJson('/api/set_order/resend_order_confirm/' . $online)->assertStatus(400)->assertJsonPath('code', 'not_cash_order');
 

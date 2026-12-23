@@ -24,9 +24,113 @@ use Illuminate\Support\Facades\Queue;
  */
 class ProductMailCardsTest extends OrderTestCase
 {
-    private function photo(int $option_id, string $file): void
+    /** test photo files put on disk (mails skip a photo whose file is gone) — removed in tearDown */
+    private array $photo_files = [];
+
+    private function photo(int $option_id, string $file, bool $on_disk = true): void
     {
         DB::table('option_images')->insert(['option_id' => $option_id, 'image' => $file, 'created_at' => now(), 'updated_at' => now()]);
+        if ($on_disk) {
+            $path = public_path('images/product_option_img/' . $file);
+            if (!is_file($path)) { file_put_contents($path, 'x'); $this->photo_files[] = $path; }
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        foreach ($this->photo_files as $path) @unlink($path);
+        $this->photo_files = [];
+        parent::tearDown();
+    }
+
+    /** an order line → its mail photo file name (or null) */
+    private function line_photo(Order $order, int $i = 0): ?string
+    {
+        $img = MailProductService::order_lines($order)['items'][$i]['image'] ?? null;
+        return $img ? rawurldecode(basename($img)) : null;
+    }
+
+    public function test_order_mail_photo_is_the_ordered_options_own_photo(): void
+    {
+        Notification::fake();
+        $buyer = $this->user();
+        $a = $this->product(30, 10);   // cheapest option → the product's first photo
+        $b = ['product_id' => $a['product_id'], 'option_id' => DB::table('product_options')->insertGetId([
+            'name' => 'Big', 'price' => 50, 'currency' => '₾', 'product_id' => $a['product_id'], 'created_at' => now(), 'updated_at' => now(),
+        ])];
+        DB::table('warehouses_product_options')->insert(['warehouse_id' => $this->general_wh, 'product_option_id' => $b['option_id'], 'quantity' => 5, 'created_at' => now(), 'updated_at' => now()]);
+        $this->photo($a['option_id'], 'mail-opt-a.jpg');
+        $this->photo($b['option_id'], 'mail-opt-b-gone.jpg', false);   // its first row's file is gone
+        $this->photo($b['option_id'], 'mail-opt-b.jpg');
+
+        $order = Order::find($this->checkout($buyer, $this->address($buyer, $this->region(10, null, null)), [$this->cart_line($b, 1)])->assertOk()->json('order_id'));
+        $this->assertSame('mail-opt-b.jpg', $this->line_photo($order), "the ordered option's own (existing) photo, not the product's first");
+
+        // the ordered option has no photo on disk → the product's photo, never a broken one
+        DB::table('option_images')->where('image', 'mail-opt-b.jpg')->delete();
+        $this->assertSame('mail-opt-a.jpg', $this->line_photo($order));
+
+        // no photo at all → no image (the 🧗 tile)
+        DB::table('option_images')->where('image', 'mail-opt-a.jpg')->delete();
+        $this->assertNull($this->line_photo($order));
+        $html = $this->render(new OrderConfirm(['name' => 'N', 'surname' => 'B', 'user_id' => $buyer->id, 'order_id' => $order->id]), $buyer);
+        $this->assertStringNotContainsString('product_option_img', $html);
+        $this->assertStringContainsString('🧗', $html);
+    }
+
+    public function test_order_mail_photo_of_a_combination(): void
+    {
+        Notification::fake();
+        $buyer = $this->user();
+        $a = $this->product(30, 10);
+        $order = Order::find($this->checkout($buyer, $this->address($buyer, $this->region(10, null, null)), [$this->cart_line($a, 1)])->assertOk()->json('order_id'));
+
+        // a combination of two other products' options, ordered on the same order
+        $p1 = $this->product(40, 5);
+        $p2 = $this->product(35, 5);
+        $combo_product = $this->product(60, 0);
+        $combo_id = DB::table('product_option_combinations')->insertGetId([
+            'product_id' => $combo_product['product_id'], 'name' => 'Set', 'price' => 60, 'currency' => '₾', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('product_option_combination_items')->insert([
+            ['combination_id' => $combo_id, 'product_option_id' => $p1['option_id'], 'quantity' => 1],
+            ['combination_id' => $combo_id, 'product_option_id' => $p2['option_id'], 'quantity' => 1],
+        ]);
+        DB::table('order_products')->insert([
+            'order_id' => $order->id, 'product_id' => $combo_product['product_id'], 'product_option_id' => null, 'combination_id' => $combo_id,
+            'combination_options' => json_encode([['id' => $p1['option_id'], 'qty' => 1], ['id' => $p2['option_id'], 'qty' => 1]]),
+            'quantity' => 1, 'item_price' => 60, 'total_price' => 60, 'product_title' => 'Set', 'option_name' => 'Set', 'currency' => '₾',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->photo($p2['option_id'], 'mail-part-2.jpg');
+        $this->photo($combo_product['option_id'], 'mail-combo-product.jpg');
+
+        // no own photo → its first part with a photo
+        $this->assertSame('mail-part-2.jpg', $this->line_photo($order, 1));
+
+        // its own photo first
+        DB::table('combinate_product_option_images')->insert(['combination_id' => $combo_id, 'image' => 'mail-combo-own.jpg', 'created_at' => now(), 'updated_at' => now()]);
+        file_put_contents(public_path('images/product_option_img/mail-combo-own.jpg'), 'x');
+        $this->photo_files[] = public_path('images/product_option_img/mail-combo-own.jpg');
+        $this->assertSame('mail-combo-own.jpg', $this->line_photo($order, 1));
+
+        // the combination is gone (own photos + parts) → the parts the order took
+        DB::table('combinate_product_option_images')->where('combination_id', $combo_id)->delete();
+        DB::table('product_option_combination_items')->where('combination_id', $combo_id)->delete();
+        DB::table('product_option_combinations')->where('id', $combo_id)->delete();
+        $this->assertSame('mail-part-2.jpg', $this->line_photo($order, 1));
+
+        // the first line (a plain option) is unaffected
+        $this->assertNull($this->line_photo($order, 0));
+    }
+
+    public function test_a_photo_whose_file_is_gone_is_skipped(): void
+    {
+        $a = $this->product(30, 10);
+        $this->photo($a['option_id'], 'mail-card-gone.jpg', false);
+        $this->assertSame([], MailProductService::option_photos([$a['option_id']]), 'no file → no broken image');
+        $this->photo($a['option_id'], 'mail-card-c.jpg');
+        $this->assertSame([$a['option_id'] => 'mail-card-c.jpg'], MailProductService::option_photos([$a['option_id']]), 'the next photo that exists');
     }
 
     private function render($notification, $notifiable = null): string
@@ -61,6 +165,7 @@ class ProductMailCardsTest extends OrderTestCase
             'status' => $this->render(new OrderStatusNotification(['status' => 'shipped', 'data_time' => now(), 'order_id' => $order->id]), $buyer),
             'completed' => $this->render(new OrderCompletedNotification($order->id, 'Nino', [], '#'), $buyer),
             'admin' => $this->render(new AdminOrderDeclorationNotification($info)),
+            'auto_cancelled' => $this->render(new \App\Notifications\shop\OrderAutoCancelledNotification($order->id), $buyer),
         ];
         foreach ($mails as $k => $html) {
             $this->assertStringContainsString('mail-card-a.jpg', $html, $k);

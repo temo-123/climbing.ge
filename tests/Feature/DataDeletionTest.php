@@ -338,7 +338,7 @@ class DataDeletionTest extends TestCase
         $this->assertFalse($quote['can_place']);
 
         try {
-            \App\Services\OrderPlacementService::place_website($buyer, $addr, [], 'online payment');
+            \App\Services\OrderPlacementService::place_website($buyer, $addr, [], 'deliverd payment');
             $this->fail('order placed without a shipping region');
         } catch (\App\Services\OrderPlacementException $e) {
             $this->assertSame('address_region_missing', $e->reason);

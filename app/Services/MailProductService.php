@@ -65,8 +65,14 @@ class MailProductService
         return $file ? self::shop_url('us') . '/images/product_option_img/' . rawurlencode($file) : null;
     }
 
+    /** the photo file is on disk — a row whose file is gone would put a broken image in the mail */
+    public static function photo_exists(?string $file): bool
+    {
+        return $file !== null && $file !== '' && is_file(public_path('images/product_option_img/' . $file));
+    }
+
     /**
-     * First photo per product (photos are on the options — Product::photo_urls),
+     * First photo per product whose file exists (photos are on the options — Product::photo_urls),
      * a given option's own photo first when $prefer_options is set.
      * @return array<int, string> product_id => file
      */
@@ -77,7 +83,8 @@ class MailProductService
         $rows = DB::table('option_images as i')->join('product_options as o', 'o.id', '=', 'i.option_id')
             ->whereIn('o.product_id', $product_ids)->whereNotNull('i.image')->where('i.image', '!=', '')
             ->orderBy('o.price')->orderBy('o.id')->orderBy('i.id')
-            ->get(['o.product_id', 'o.id as option_id', 'i.image']);
+            ->get(['o.product_id', 'o.id as option_id', 'i.image'])
+            ->filter(fn ($r) => self::photo_exists($r->image));
         $out = [];
         foreach ($rows->groupBy('product_id') as $pid => $g) {
             $want = $prefer_options[$pid] ?? null;
@@ -87,13 +94,23 @@ class MailProductService
         return $out;
     }
 
-    /** each option's first photo: option_id => file */
+    /** each option's first photo whose file exists: option_id => file */
     public static function option_photos(array $option_ids): array
     {
         $option_ids = array_values(array_unique(array_filter(array_map('intval', $option_ids))));
         if (!$option_ids) return [];
         return DB::table('option_images')->whereIn('option_id', $option_ids)->whereNotNull('image')->where('image', '!=', '')
-            ->orderBy('id')->get(['option_id', 'image'])->groupBy('option_id')
+            ->orderBy('id')->get(['option_id', 'image'])->filter(fn ($r) => self::photo_exists($r->image))->groupBy('option_id')
+            ->map(fn ($g) => $g->first()->image)->all();
+    }
+
+    /** each combination's own first photo whose file exists (combinate_product_option_images): combination_id => file */
+    public static function combination_photos(array $combination_ids): array
+    {
+        $combination_ids = array_values(array_unique(array_filter(array_map('intval', $combination_ids))));
+        if (!$combination_ids) return [];
+        return DB::table('combinate_product_option_images')->whereIn('combination_id', $combination_ids)->whereNotNull('image')->where('image', '!=', '')
+            ->orderBy('id')->get(['combination_id', 'image'])->filter(fn ($r) => self::photo_exists($r->image))->groupBy('combination_id')
             ->map(fn ($g) => $g->first()->image)->all();
     }
 
@@ -143,7 +160,8 @@ class MailProductService
      * the order screens). Prices are the order's snapshot, not today's prices.
      * @return array{items: array, totals: array}
      *   items:  [{title, variant, parts, made_to_order, url, image, quantity, price, old_price, percent, total}]
-     *   image = the ordered option's own photo (a combination: its first part with one), else the product's
+     *   image = the ordered option's own photo (a combination: its own photo, else its first part with
+     *   one, else a part the order took), else the product's first — only photos whose file exists
      *   totals: {subtotal, discount, discount_percent, shipping, total} (formatted; discount / shipping null when 0)
      *   labels: {products, discount, delivery, total} in the mail's language
      */
@@ -156,31 +174,52 @@ class MailProductService
         $lines = OrderService::line_items($order, $loc === 'ka' ? 'ka' : 'en');
         if (!$lines) return ['items' => [], 'totals' => null, 'labels' => $labels];
 
+        // the order's own rows: the ordered option / combination and, for a combination,
+        // the parts it took (combination_options snapshot — survives a later edit / delete)
+        $rows = DB::table('order_products')->where('order_id', $order->id)
+            ->get(['id', 'product_option_id', 'combination_id', 'combination_options'])->keyBy('id');
+        $row_of = fn ($l) => $rows->get($l['id'] ?? 0);
+        // a deleted combination NULLs combination_id (FK SET NULL); its parts snapshot stays
+        $is_combo = fn ($l) => !empty($l['is_combination']) || !empty(optional($row_of($l))->combination_id)
+            || (!optional($row_of($l))->product_option_id && !empty(json_decode((string) optional($row_of($l))->combination_options, true)));
+        $option_of = fn ($l) => (int) (optional($row_of($l))->product_option_id ?: (empty($l['is_combination']) ? ($l['option']['id'] ?? 0) : 0));
+        $combo_of = fn ($l) => (int) (optional($row_of($l))->combination_id ?: ($l['option']['combination_id'] ?? 0));
+
         $prefer = [];
         foreach ($lines as $l) {
-            if (!empty($l['product']['id']) && !empty($l['option']['id']) && empty($l['is_combination'])) $prefer[$l['product']['id']] ??= $l['option']['id'];
+            if (!empty($l['product']['id']) && !$is_combo($l) && $option_of($l)) $prefer[$l['product']['id']] ??= $option_of($l);
         }
         $photos = self::photos(array_map(fn ($l) => $l['product']['id'] ?? 0, $lines), $prefer);
 
-        // combinations: their parts (names + photos), from the live combination
-        $combo_ids = array_values(array_filter(array_map(fn ($l) => !empty($l['is_combination']) ? ($l['option']['combination_id'] ?? null) : null, $lines)));
+        // combinations: their own photos, their parts (names + photos) from the live combination
+        $combo_ids = array_values(array_unique(array_filter(array_map(fn ($l) => $is_combo($l) ? $combo_of($l) : 0, $lines))));
+        $combo_photos = self::combination_photos($combo_ids);
         $parts = $combo_ids ? DB::table('product_option_combination_items as ci')->join('product_options as o', 'o.id', '=', 'ci.product_option_id')
             ->whereIn('ci.combination_id', $combo_ids)->orderBy('ci.id')->get(['ci.combination_id', 'o.id', 'o.name', 'ci.quantity'])->groupBy('combination_id') : collect();
-        // each ordered option's own first photo
+        // the parts the order took (snapshot): option ids
+        $taken = fn ($l) => collect(json_decode((string) optional($row_of($l))->combination_options, true) ?: [])
+            ->map(fn ($t) => (int) (is_array($t) ? ($t['id'] ?? 0) : $t))->filter()->values()->all();
+        // each ordered option's (and each part's) own first photo
         $option_ids = array_merge(
-            array_map(fn ($l) => empty($l['is_combination']) ? (int) ($l['option']['id'] ?? 0) : 0, $lines),
-            $parts->flatten(1)->pluck('id')->map(fn ($id) => (int) $id)->all()
+            array_map(fn ($l) => $is_combo($l) ? 0 : $option_of($l), $lines),
+            $parts->flatten(1)->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            ...array_map(fn ($l) => $is_combo($l) ? $taken($l) : [], $lines)
         );
         $option_photos = self::option_photos($option_ids);
 
-        $items = array_map(function ($l) use ($photos, $option_photos, $parts, $loc) {
+        $items = array_map(function ($l) use ($photos, $option_photos, $combo_photos, $parts, $loc, $is_combo, $option_of, $combo_of, $taken) {
             $pid = $l['product']['id'] ?? null;
             $cur = $l['currency'] ?? '₾';
             $was = $l['list_price'] !== null && $l['list_price'] > $l['item_price'] ? $l['list_price'] : null;
-            $combo_parts = !empty($l['is_combination']) ? $parts->get($l['option']['combination_id'] ?? 0, collect()) : collect();
-            $file = !empty($l['is_combination'])
-                ? $combo_parts->map(fn ($p) => $option_photos[(int) $p->id] ?? null)->filter()->first()
-                : ($option_photos[(int) ($l['option']['id'] ?? 0)] ?? null);
+            $combo = $is_combo($l);
+            $combo_parts = $combo ? $parts->get($combo_of($l), collect()) : collect();
+            // photo: the ordered option's own → (a combination: its own → its parts' → the
+            // parts the order took) → the product's first; only files that exist
+            $file = $combo
+                ? ($combo_photos[$combo_of($l)]
+                    ?? $combo_parts->map(fn ($p) => $option_photos[(int) $p->id] ?? null)->filter()->first()
+                    ?? collect($taken($l))->map(fn ($id) => $option_photos[$id] ?? null)->filter()->first())
+                : ($option_photos[$option_of($l)] ?? null);
             $file = $file ?: ($pid ? ($photos[$pid] ?? null) : null);
             return [
                 'title'     => $l['title'],
@@ -188,7 +227,7 @@ class MailProductService
                 // "Rope ×2" when one combination holds more than one of a part
                 'parts'     => $combo_parts->filter(fn ($p) => $p->name)->map(fn ($p) => $p->name . ((int) $p->quantity > 1 ? ' ×' . (int) $p->quantity : ''))->values()->all(),
                 'made_to_order' => ($l['product']['sale_type'] ?? null) === 'custom_production',
-                'url'       => ($pid && !empty($l['product']['url_title'])) ? self::product_url($l['product']['url_title'], $loc, null, (empty($l['is_combination']) && !empty($l['option']['id'])) ? (int) $l['option']['id'] : null) : null,
+                'url'       => ($pid && !empty($l['product']['url_title'])) ? self::product_url($l['product']['url_title'], $loc, null, (!$combo && !empty($l['option']['id'])) ? (int) $l['option']['id'] : null) : null,
                 'image'     => self::image_url($file),
                 'quantity'  => (int) $l['quantity'],
                 'price'     => self::money($l['item_price'], $cur),

@@ -48,7 +48,7 @@ Subjects follow the same style.
 | Confirm account email | `emails/auth/verify_email` (`App\Notifications\VerifyEmail::toMail`) | Please confirm your email ✉️ |
 | Password reset | `emails/auth/reset_password` (`ResetPassword::toMailUsing` in `AppServiceProvider`) | Reset your climbing.ge password 🔑 |
 | Comment: confirm email | `emails/comment/comment_email_varification` | One click to publish your comment ✍️ |
-| Comment: reply | `emails/comment/comment_answer_notificatione` | 💬 Someone replied to your comment |
+| Comment: reply | `emails/comment/comment_answer_notificatione` | 💬 Someone replied to your comment (KA: 💬 შენს კომენტარს უპასუხეს, for `lang = ka` authors) |
 | Comment: hidden | `emails/comment/hide_comment_notification` | Your comment was hidden |
 | Comment: report decision | `emails/comment/comment_complaint_decision_to_decisione_notification` | We looked at your report ✅ |
 | Comment reported (admin) | `emails/comment/admin_complaint_notification` | 🚩 A comment was reported |
@@ -77,10 +77,10 @@ Every mail about products shows them like a shop, not as plain text (`app/Servic
 |---|---|---|
 | `product_grid` | 3 per row: photo, red "−N%" pill, name (link), **sale price** + ~~old price~~; optional heading and "and N more →" link | "Sale is coming" ([shop/sale_campaigns.md](../shop/sale_campaigns.md)) |
 | `product_card` | one big card: photo left, name, variant, price + ~~old price~~ + "−N%", "View product →" | Back in stock ("Back in stock 🎉", the awaited variant, link opens it with `?option=`), new product / favourite product alerts (`NotificationDispatchService::sendOnce` for a `Product`), custom-production request to the seller (the variant the buyer picked) |
-| `order_lines` | the order's items: **the ordered option's own photo** (a combination: its first part with a photo; no option photo → the product's), name (link, opens the ordered option with `?option=`) + variant chip, "Includes: A + B" for a combination, "🛠 Made to order" for custom-production products, "2 × 30 ₾" + ~~old price~~ + "−N%" pill, line total; then Products / Discount (N%) / Delivery / **Total** | Order confirm, order status update, order complete, order auto-cancelled, new order (admin) |
+| `order_lines` | the order's items: **the ordered option's own photo** (a combination: its own photo (`combinate_product_option_images`) → its first part with a photo → a part the order took (`order_products.combination_options`, survives a deleted combination); no photo → the product's first; only files on disk), name (link, opens the ordered option with `?option=`) + variant chip, "Includes: A + B" for a combination, "🛠 Made to order" for custom-production products, "2 × 30 ₾" + ~~old price~~ + "−N%" pill, line total; then Products / Discount (N%) / Delivery / **Total** | Order confirm, order status update, order complete, order auto-cancelled, new order (admin) |
 
 - **Prices:** cards use today's shop price (own discount or a running big sale, never stacked, `ProductService::option_sale_price`). Order lines use the order's snapshot (`OrderService::line_items` / `totals`, the same numbers as the order screens), so a later price change never alters an order mail.
-- **Photos:** the first option photo (the mail's variant first), absolute URL on the shop host (`/images/product_option_img/…`); no photo → a 🧗 tile.
+- **Photos:** the first option photo (the mail's variant first), absolute URL on the shop host (`/images/product_option_img/…`). Only photos whose file is on disk count (`MailProductService::photo_exists`): an `option_images` row whose file is gone is skipped, so the mail falls back to the option's next photo, then the product's other options, and never embeds a broken image. No photo → a 🧗 tile.
 - **Money:** `MailProductService::money()`: "175 ₾", "17.50 ₾", "1 000 ₾".
 - **Language:** product names in the mail's language (KA → EN fallback); the order mails are English.
 - **Old queued jobs:** `UserNotifications` takes an optional 5th argument `['product' => card, 'heading' => …, 'product_cta' => …]`; jobs queued before it render the plain mail. The admin "new order" mail without an order id renders without the list.

@@ -56,6 +56,11 @@
                     </div>
 
                     <form v-else class="cg-res-form" novalidate @submit.prevent="create_reservation">
+                        <!-- bot trap: hidden from people, bots fill every field (UserTourReservationController) -->
+                        <div class="cg-hp" aria-hidden="true">
+                            <label for="res_website">Website</label>
+                            <input v-model="hp_website" id="res_website" type="text" name="website" tabindex="-1" autocomplete="off">
+                        </div>
                         <p class="cg-res-form__hint">
                             <span class="cg-req" aria-hidden="true">*</span> {{ $t('shop.tour.message.all_required') }}
                         </p>
@@ -389,7 +394,7 @@
                             <div v-else class="form-text text-end">{{ (form_data.text || '').length }} / 1000</div>
                         </div>
 
-                        <div v-if="captcha_error" class="alert alert-warning mt-3 mb-0">
+                        <div v-if="captcha_error" class="alert alert-warning mt-3 mb-0" role="alert">
                             <i class="fa fa-exclamation-triangle" aria-hidden="true"></i>
                             {{ $t('shop.tour.message.captcha_failed') }}
                         </div>
@@ -409,7 +414,7 @@
                                     {{ $t('shop.tour.message.verify_notice') }}
                                 </p>
                             </div>
-                            <button type="submit" class="btn btn-success btn-lg cg-res-form__submit" :disabled="is_submitting || captcha_error">
+                            <button type="submit" class="btn btn-success btn-lg cg-res-form__submit" :disabled="is_submitting">
                                 <span v-if="is_submitting" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
                                 <i v-else class="fa fa-calendar-check-o me-2" aria-hidden="true"></i>
                                 {{ current_quote ? $t('shop.tour.reserve.btn_price', { price: money(current_quote.total + (gear_quote.total || 0)) }) : $t('shop.tour.reserve.btn') }}
@@ -427,6 +432,7 @@
     import { quote_price, money, persons_range, gear_price } from '../../../../services/shop/tourPrice.js'
     import { start_problem, places_left, parse_ymd } from '../../../../services/shop/tourSchedule.js'
     import TourDatePicker from './TourDatePickerComponent.vue'
+    import { load_recaptcha, get_recaptcha_token } from '../../../../services/recaptcha.js'
 
     // climbing_experience starts at "first time"; transfer must be chosen (TourReservationRequest)
     const EMPTY = () => ({ name: '', email: '', phone: '', country: '', city: '', check_in: '', persons: 1, days: '', tour_language: '', climbing_experience: 'first_time', gear: {}, gear_choice: '', transfer: '', text: '', emergency_name: '', emergency_phone: '', health_notes: '' });
@@ -453,6 +459,7 @@
                 is_loading: false,
                 is_submitting: false,
                 captcha_error: false,
+                hp_website: '',
                 server_error: '',
                 errors: {},
                 // email the confirmation link went to (shows the "confirm your email" panel)
@@ -538,14 +545,8 @@
         mounted() {
             this.get_user_info()
             this.get_prices()
-            if (!window.grecaptcha) {
-                const key = process.env.MIX_GOOGLE_CAPTCHA_V3_SITE_KEY
-                if (key) {
-                    const s = document.createElement('script')
-                    s.src = `https://www.google.com/recaptcha/api.js?render=${key}`
-                    document.head.appendChild(s)
-                }
-            }
+            // start loading early, so the token is quick on submit (a failure here is retried on submit)
+            load_recaptcha().catch(() => {})
         },
         methods: {
             get_prices() {
@@ -575,16 +576,6 @@
             goTo(page = '/'){
                 window.open(process.env.MIX_APP_SSH + 'user.' + process.env.MIX_SITE_URL + page) ;
             },
-            async get_recaptcha_token(action = 'reservation') {
-                const key = process.env.MIX_GOOGLE_CAPTCHA_V3_SITE_KEY
-                if (!key) return 'no-captcha'   // not configured → the server skips the check too
-                if (!window.grecaptcha) return null
-                try {
-                    await new Promise(resolve => window.grecaptcha.ready(resolve))
-                    return await window.grecaptcha.execute(key, { action })
-                } catch { return null }
-            },
-
             // same rules as TourReservationRequest, so most mistakes never reach the server
             validate() {
                 const f = this.form_data, e = {}, t = k => this.$t('shop.tour.message.err_' + k);
@@ -626,14 +617,18 @@
                 if (!this.validate()) { this.focus_first_error(); return; }
 
                 this.is_submitting = true;
-                const recaptcha_token = await this.get_recaptcha_token('reservation')
-                // no token (blocked script / broken key): send anyway — the server decides (ReCaptchaV3Service::isConfigured)
+                this.captcha_error = false;
+                // never blocks: no token (ad blocker, privacy browser, slow network) is sent as
+                // null with the reason, and the server decides (UserTourReservationController)
+                const captcha = await get_recaptcha_token('reservation')
 
                 axios
                 .post('/set_user_reservation/create_reservation/' + this.tour_id_prop, {
                     // lang: the guest's site language → trip reminder / review mails (TourTripService)
                     form_data: { ...this.form_data, gear: this.gear_payload(), lang: this.$i18n.locale === 'ka' ? 'ka' : 'us' },
-                    recaptcha_token: recaptcha_token === 'no-captcha' ? null : recaptcha_token,
+                    recaptcha_token: captcha.token,
+                    recaptcha_reason: captcha.reason,
+                    website: this.hp_website,
                 })
                 .then(response => {
                     this.sent_email = (response.data && response.data.email) || this.form_data.email;
@@ -653,8 +648,11 @@
                         Object.keys(data.errors).forEach(key => { e[key.replace('form_data.', '').replace(/\.\d+$/, '')] = data.errors[key][0]; });
                         this.errors = e;
                         this.focus_first_error();
-                    } else if (error.response && error.response.status === 422 && String(data.message || '').toLowerCase().includes('recaptcha')) {
+                    } else if (data.code === 'captcha_required' || (error.response && error.response.status === 422 && String(data.message || '').toLowerCase().includes('recaptcha'))) {
+                        // couldn't verify and the unverified allowance is used up: say what helps; the button stays usable
                         this.captcha_error = true;
+                    } else if (error.response && error.response.status === 429) {
+                        this.server_error = this.$t('shop.tour.message.err_too_many');
                     } else {
                         this.server_error = data.message || this.$t('shop.tour.message.err_server');
                     }
@@ -693,6 +691,8 @@
 <style scoped>
 .cg-calc__gear { display: flex; align-items: center; gap: .35rem; margin-top: .25rem; font-weight: 600; color: var(--cg-accent-dark, var(--cg-accent)); }
 .cg-res-loading { padding: 2rem 0; text-align: center; color: var(--cg-stone); }
+/* bot trap: off-screen, not display:none (some bots skip hidden fields) */
+.cg-hp { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
 
 .cg-res-form {
     padding: 1.5rem;

@@ -106,6 +106,63 @@ class ArticleCommentAnswerTest extends TestCase
         Notification::assertSentOnDemand(CommentAnswerNotification::class, fn ($n, $ch, $to) => ($to->routes['mail'] ?? null) === $b->email);
     }
 
+    public function test_guest_reply_to_a_reply_mails_the_answered_person_after_confirmation(): void
+    {
+        Notification::fake();
+        $a = $this->user();
+        $b = $this->user();
+        $this->post_comment($a, 'top')->assertOk();
+        $top = Comment::where('email', $a->email)->latest('id')->first();
+        $this->post_comment($b, 'first reply', ['answer' => true, 'comment_id' => $top->id])->assertOk();
+        $first = Comment::where('email', $b->email)->latest('id')->first();
+        Notification::fake();   // forget b's mail to a
+
+        // an unconfirmed guest answers b's reply: nothing is sent yet
+        $guest_id = DB::table('article_comments')->insertGetId([
+            'name' => 'Guest', 'surname' => 'G', 'email' => 'guest-' . Str::random(8) . '@example.test', 'text' => 'guest reply',
+            'published' => 0, 'article_id' => $this->article_id, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        \App\Services\ArticleCommentAnswerService::attach($guest_id, $top, $first);
+        $this->assertDatabaseHas('article_comment_answers', ['comment_id' => $top->id, 'answer_id' => $guest_id, 'replied_to_id' => $first->id]);
+        Notification::assertNothingSent();
+
+        // the guest confirms → b (the person answered) gets the mail, not a
+        DB::table('article_comments')->where('id', $guest_id)->update(['published' => 1]);
+        \App\Services\ArticleCommentAnswerService::notify_published_answers([$guest_id]);
+        Notification::assertSentOnDemand(CommentAnswerNotification::class, fn ($n, $ch, $to) => ($to->routes['mail'] ?? null) === $b->email);
+        Notification::assertSentOnDemandTimes(CommentAnswerNotification::class, 1);
+    }
+
+    public function test_reply_mail_is_in_georgian_for_a_ka_author(): void
+    {
+        Notification::fake();
+        $author = $this->user();
+        $author->forceFill(['lang' => 'ka'])->save();
+        $replier = $this->user();
+
+        $this->post_comment($author, "line one\nline two")->assertOk();
+        $parent = Comment::where('email', $author->email)->latest('id')->first();
+        $this->post_comment($replier, 'the reply', ['answer' => true, 'comment_id' => $parent->id])->assertOk();
+
+        $sent = null;
+        Notification::assertSentOnDemand(CommentAnswerNotification::class, function ($n) use (&$sent) { $sent = $n; return true; });
+        $this->assertSame('ka', $sent->locale);
+        $this->assertStringContainsString('/ka/', $sent->url, 'opens the Georgian page');
+
+        $mail = $sent->toMail(Notification::route('mail', $author->email));
+        $this->assertSame('💬 შენს კომენტარს უპასუხეს', $mail->subject);
+        $html = (string) $mail->render();
+        $this->assertStringContainsString('პასუხის ნახვა', $html);
+        $this->assertStringContainsString($replier->name, $html);
+        $this->assertMatchesRegularExpression('~line one<br ?/?>~', $html, 'the quoted comment keeps its line breaks');
+
+        // an English author → English mail and link
+        $en = new CommentAnswerNotification(['us_article_title' => 'T', 'url_title' => 'x', 'category' => 'outdoor', 'url' => 'https://climbing.ge/outdoor/x', 'replier_name' => 'R', 'answer_text' => 'a']);
+        $mail = $en->toMail(Notification::route('mail', 'x@example.test'));
+        $this->assertSame('💬 Someone replied to your comment', $mail->subject);
+        $this->assertStringContainsString('Read the reply', (string) $mail->render());
+    }
+
     public function test_no_mail_when_replying_to_yourself(): void
     {
         Notification::fake();

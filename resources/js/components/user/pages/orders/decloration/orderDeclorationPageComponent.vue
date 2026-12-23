@@ -275,7 +275,13 @@ export default {
             }).catch(error => {
                 const data = (error.response && error.response.data) || {}
                 if (data.code === 'profile_incomplete') this.open_profile_form()
-                this.order_error = data.error || this.$t('user.checkout.create_order_error')
+                if (data.code === 'online_payment_unavailable') {
+                    // the shop's gateway was switched off since the payment step: fall back to cash on delivery
+                    this.payment = 'deliverd payment'
+                    this.order_error = this.$t('user.checkout.online_payment_unavailable')
+                } else {
+                    this.order_error = data.error || this.$t('user.checkout.create_order_error')
+                }
                 this.refresh_quote()
                 this.placing = false
             })

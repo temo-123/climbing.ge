@@ -14,6 +14,7 @@ use App\Models\Shop\Shiped_region;
 use App\Models\User;
 use App\Models\User\User_adreses;
 use App\Models\User\Warehouse;
+use App\Services\Payment\PaymentGateways;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -64,6 +65,11 @@ class OrderPlacementService
         }
         if (!in_array($payment, self::WEBSITE_PAYMENTS, true)) {
             throw new OrderPlacementException('Invalid payment method', 'invalid_payment');
+        }
+        // Online payment only when the shop's gateway is configured — otherwise the
+        // order could never be paid (the checkout hides the option too)
+        if ($payment === 'online payment' && !PaymentGateways::active('shop')->isConfigured()) {
+            throw new OrderPlacementException('Online payment is currently unavailable. Please choose cash on delivery.', 'online_payment_unavailable');
         }
 
         // The address's shipping region was deleted: never ship it for free.

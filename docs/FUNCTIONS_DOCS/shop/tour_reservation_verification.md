@@ -100,6 +100,30 @@ Laid out as **"Calculate the price and reserve your tour"**: step 1 calculator (
 - No `alert()` any more; errors (reCAPTCHA, server) show inside the form. No reCAPTCHA key configured → the form still sends (the server skips the check too).
 - The user comes from `get_auth_user()`.
 
+## reCAPTCHA
+
+A failed reCAPTCHA must not lose a real booking. On 2026-12-20 a guest was stuck on "reCAPTCHA failed to load" with a disabled **Reserve · 400 €** button. A blocked script or a low score (ad blocker, privacy browser, VPN) got `422`, and the form then disabled the button for good.
+
+**Browser** (`services/recaptcha.js`, also usable by other forms):
+- The script starts loading when the form opens. It tries `www.google.com`, then `www.recaptcha.net` (Google's other host, open where google.com is blocked). Each host has a 6 s limit, `ready` + `execute` together 8 s.
+- `get_recaptcha_token(action)` always resolves with `{token, reason}`; `reason` is `null`, `blocked`, `timeout`, `error` or `not_configured`. A failed load is retried on the next submit.
+- The form always sends, with `recaptcha_token` (or null), `recaptcha_reason` and the hidden bot-trap field `website`. The **Reserve** button is never disabled by reCAPTCHA. The notice (`shop.tour.message.captcha_failed`) says what helps (ad blocker / VPN off, reload, or write to info@climbing.ge) and is cleared on the next try.
+
+**Server** (`UserTourReservationController::create_reservation`):
+
+| Case | Result |
+|---|---|
+| reCAPTCHA not configured / key broken (`ReCaptchaV3Service::isConfigured()` false) | booked as before |
+| Token passes (score ≥ 0.5) | booked; the bot-trap field is ignored (browser autofill) |
+| No token or score too low, within the limits | **booked**, still needs the e-mail confirmation like every reservation; `Log::warning` + `Log::info` with the reservation id |
+| Same, but a limit is used up, or the bot-trap field is filled | `422 {code: captcha_required}`: the form shows the reCAPTCHA notice |
+
+Limits for reservations without a passed reCAPTCHA (`RateLimiter`, counted only when a reservation is **created**, so field mistakes or a full date don't use them up): **3 per IP per hour**, **3 per e-mail per day** (case-insensitive), **20 on the whole site per hour** (constants `UNVERIFIED_*`). The route keeps its `throttle:10,1`; a `429` shows `shop.tour.message.err_too_many`.
+
+Logs: `Tour reservation without a passed reCAPTCHA` (`client_reason`, `had_token`, `result`: `allowed` / `limit_ip` / `limit_email` / `limit_site` / `bot_trap`). Many `limit_site` lines = a bot wave; many `blocked` = something blocks Google for real visitors.
+
+Tests: `tests/Feature/Tours/TourReservationCaptchaTest.php`.
+
 ## Admin table
 
 - Column **Confirmation** (`confirm_label`, `services/shop/tourTrip.js`): "✓ Confirmed · 12 Nov, 14:05 · by email" or "⏳ Waiting for the guest · mail sent 12 Nov, 10:00 · 2 times". The same column is in the guide tables (Guide page, My tours reservations, tour details modal).
