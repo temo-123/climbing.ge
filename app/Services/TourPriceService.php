@@ -14,6 +14,8 @@ use App\Models\Shop\Tour_price;
  * the matching rule is: same `days`, persons_min ≤ persons ≤ persons_max (NULL = no
  * upper limit); when several match, the narrowest range wins. per_person → price ×
  * persons, per_group → price. No match → price "on request" (null).
+ * A guest who takes the transfer from Tbilisi also pays the rule's transfer_price ×
+ * persons (NULL = no price set, 0 = free); it is part of the total.
  *
  * The shop form runs the same rule in JS for the live preview; the server always
  * recalculates when the reservation is saved (the client total is never trusted).
@@ -30,7 +32,7 @@ class TourPriceService
     {
         return Tour_price::where('tour_id', $tour_id)
             ->orderBy('days')->orderBy('persons_min')
-            ->get(['id', 'days', 'persons_min', 'persons_max', 'price', 'price_type']);
+            ->get(['id', 'days', 'persons_min', 'persons_max', 'price', 'price_type', 'transfer_price']);
     }
 
     /** Public payload for the calculator. */
@@ -50,9 +52,11 @@ class TourPriceService
     }
 
     /**
+     * @param string|null $transfer  the guest's choice (TourReservationService::TRANSFERS);
+     *                               'tbilisi' adds the rule's transfer price to the total
      * @return array|null  null = no rule matches (price on request)
      */
-    public static function quote(Tour $tour, int $days, int $persons): ?array
+    public static function quote(Tour $tour, int $days, int $persons, ?string $transfer = null): ?array
     {
         $match = self::rules($tour->id)
             ->filter(fn ($r) => $r->days === $days
@@ -64,6 +68,11 @@ class TourPriceService
         if (!$match) return null;
 
         $total = $match->price_type === 'per_group' ? $match->price : $match->price * $persons;
+        // null = no transfer taken, or the rule has no transfer price
+        $transfer_total = ($transfer === 'tbilisi' && $match->transfer_price !== null)
+            ? round($match->transfer_price * $persons, 2) : null;
+        $tour_total = round($total, 2);
+        $total = $tour_total + (float) $transfer_total;
         $currency = self::currency($tour);
 
         return [
@@ -74,6 +83,9 @@ class TourPriceService
             'persons_max' => $match->persons_max,
             'price_type' => $match->price_type,
             'unit_price' => round($match->price, 2),
+            'tour_total' => $tour_total,
+            'transfer_price' => $transfer_total === null ? null : round($match->transfer_price, 2),
+            'transfer_total' => $transfer_total,
             'total' => round($total, 2),
             'per_person' => round($total / max($persons, 1), 2),
             'currency' => $currency,
@@ -97,6 +109,7 @@ class TourPriceService
                 'persons_max' => (isset($row['persons_max']) && $row['persons_max'] !== '' && $row['persons_max'] !== null) ? (int) $row['persons_max'] : null,
                 'price' => round((float) $row['price'], 2),
                 'price_type' => in_array($row['price_type'] ?? '', self::TYPES, true) ? $row['price_type'] : 'per_person',
+                'transfer_price' => (isset($row['transfer_price']) && $row['transfer_price'] !== '') ? round((float) $row['transfer_price'], 2) : null,
             ];
         }
 

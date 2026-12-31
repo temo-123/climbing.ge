@@ -551,8 +551,12 @@
                 if (!q) return '';
                 // agreed by hand (tour_manual_reservations.md) — older snapshots have only `manual`
                 if (q.manual || q.price_type === 'manual' || this.reservation.price_manual) return this.$t('admin.tour_manual.price_agreed_note', { n: q.persons || this.reservation.persons });
-                if (q.price_type === 'per_group') return this.$t('admin.tour_prices.per_group');
-                return this.money_of(q.unit_price) + ' × ' + q.persons;
+                const tour = q.price_type === 'per_group' ? this.$t('admin.tour_prices.per_group') : this.money_of(q.unit_price) + ' × ' + q.persons;
+                // transfer from Tbilisi, part of price_total (snapshots before 2026-12-31 have none)
+                if (q.transfer_total === null || q.transfer_total === undefined) return tour;
+                return tour + ' · ' + (q.transfer_total > 0
+                    ? this.$t('shop.tour.calc.incl_transfer', { price: this.money_of(q.transfer_total) })
+                    : this.$t('shop.tour.calc.transfer_free'));
             },
             requests() { return (this.reservation && this.reservation.requests) || []; },
             // staff with edit, or the guide in charge (TourTripController::can)

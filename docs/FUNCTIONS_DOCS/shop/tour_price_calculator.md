@@ -13,6 +13,7 @@ Each tour can have a flexible price list. On the tour page, the reservation form
 | `persons_min` / `persons_max` | group size the rule is for; `persons_max` NULL = "and more" |
 | `price` | decimal |
 | `price_type` | `per_person` (price × persons) or `per_group` (one price for the whole group) |
+| `transfer_price` | transfer from Tbilisi, **per person** (also on `per_group` rows). NULL = no price set, 0 = free |
 
 **Prices are calculated in euro.** `tours.price_currency` defaults to EUR (migration `2026_11_10_210000_tour_price_currency_default_eur.php`), and `TourPriceService::CURRENCIES = ['EUR']`, so any other value is read as EUR. The Prices tab shows "Prices are in euro (€)" instead of a currency select. The column stays, so another currency could come back later. Existing tours are switched by the migration `2026_11_10_211000_switch_existing_tours_to_eur.php`. It is idempotent, so you don't need to run any manual SQL.
 
@@ -30,12 +31,22 @@ Example (EUR): 1 day, 1 person: 250 per person · 1 day, 2–3: 180 per person �
 
 Saving checks that `persons to ≥ persons from` and that two rules with the same `days` don't overlap. Both the editor (live, blocks Save) and the server (422) do this check.
 
+## Transfer price
+
+Each rule also has a transfer price per person, so it can depend on the group size. Example: 1 person: 0 (free) · 2 persons: 50 per person · 3 persons: 40 per person.
+
+- It is charged only when the guest chooses **Transfer from Tbilisi** (`transfer = tbilisi`): `transfer_price × persons` is added to the total. "We'll come ourselves" adds nothing.
+- It is part of `price_total`, so revenue stats and the climbing.ge fee include it, like gear rent. The snapshot keeps the parts: `tour_total`, `transfer_price`, `transfer_total` (`transfer_total` NULL = no transfer, or no price set; 0 = free).
+- Empty (NULL) adds nothing and shows no transfer price.
+- With an agreed price (manual reservations) the typed amount is the whole price; nothing is added.
+- Shown on the transfer card and in the price card of the form, the "sent" panel, the confirmation and guest reservation pages, both details modals, the guide's tour details and the mails.
+
 ## Admin: Prices tab
 
 Edit tour → **Prices** (4th tab). **Save prices** replaces all of the tour's rules. The tour's main **Save** button also saves this tab when it has unsaved changes (see *Saving from the main Save* in `tour_schedule.md`).
 
 - **Currency:** fixed to euro (badge).
-- **Rules table:** one row per rule with days, persons from, persons to (empty = "and more"), price, and "price is" (per person / per group). Each row has an example ("2 persons → 360 €"), plus duplicate and delete buttons. A row with a problem turns yellow, the first problem shows above Save, and Save is disabled until it's fixed.
+- **Rules table:** one row per rule with days, persons from, persons to (empty = "and more"), price, "price is" (per person / per group), and transfer per person (empty = not set, 0 = free). Each row has an example ("2 persons → 360 €"), plus duplicate and delete buttons. A row with a problem turns yellow, the first problem shows above Save, and Save is disabled until it's fixed.
 - **Add group size:** a new row for the same duration, starting after the largest group size so far.
 - **Add duration:** copies the first duration's group sizes for one more day, with empty prices.
 - **"What visitors see":** a preview table of group size (1–10) × duration with totals and per-person prices.
@@ -72,7 +83,7 @@ At the bottom, a summary line ("1 day · 3 persons · 540 €") and the email-co
 | `days` | chosen duration (required, `form_data.days`) |
 | `price_total` | server total, NULL = on request |
 | `price_currency` | the tour's currency at that moment |
-| `price_details` | JSON snapshot of the quote: `rule_id, days, persons, persons_min, persons_max, price_type, unit_price, total, per_person, currency, symbol` |
+| `price_details` | JSON snapshot of the quote: `rule_id, days, persons, persons_min, persons_max, price_type, unit_price, tour_total, transfer_price, transfer_total, total, per_person, currency, symbol` |
 
 A later price change doesn't touch existing reservations. Admin-created reservations go through the same calculation.
 
@@ -87,6 +98,8 @@ Mails write the currency code ("540 EUR") instead of a symbol, so every mail cli
 ## Migration
 
 `2026_11_10_170000_create_tour_prices_and_reservation_price_fields.php`: the `tour_prices` table, `tours.price_currency`, and the reservation `days / price_total / price_currency / price_details` columns.
+
+`2026_12_31_120000_add_transfer_price_to_tour_prices.php`: `tour_prices.transfer_price`.
 
 ## i18n
 

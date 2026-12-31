@@ -40,7 +40,7 @@
                         <dd>{{ d.persons }}</dd>
                         <template v-if="d.price && d.price.total">
                             <dt>{{ $t('shop.tour.calc.total') }}</dt>
-                            <dd>{{ d.price.total }}</dd>
+                            <dd>{{ d.price.total }}<small v-if="d.price.transfer" class="d-block">{{ $t('shop.tour.calc.incl_transfer', { price: d.price.transfer }) }}</small></dd>
                         </template>
                         <template v-if="d.climbing_experience">
                             <dt>{{ $t('shop.tour.trip.experience') }}</dt>

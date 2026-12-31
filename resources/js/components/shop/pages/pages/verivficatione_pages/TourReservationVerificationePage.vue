@@ -86,6 +86,9 @@
                                 <small v-if="info.price_details && info.price_details.price_type === 'per_person' && info.persons > 1" class="cg-rv__muted">
                                     ({{ money(info.price_details.unit_price, info.price_currency) }} × {{ info.persons }})
                                 </small>
+                                <small v-if="info.price_details && Number(info.price_details.transfer_total) > 0" class="cg-rv__muted d-block">
+                                    {{ $t('shop.tour.calc.incl_transfer', { price: money(info.price_details.transfer_total, info.price_currency) }) }}
+                                </small>
                             </template>
                             <span v-else>{{ $t('shop.tour.calc.on_request') }}</span>
                         </dd>

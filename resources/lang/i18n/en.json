@@ -3612,6 +3612,12 @@
             "gear_rentals": "Gear rentals"
         },
         "tour_prices": {
+            "transfer": "Transfer / person",
+            "transfer_ph": "not set",
+            "transfer_free": "transfer free",
+            "with_transfer": "{total} with transfer",
+            "err_transfer": "the transfer price can't be negative",
+            "transfer_hint": "Transfer from Tbilisi, per person, for this group size. 0 = free, empty = no price set. It is added to the total when the guest chooses the transfer.",
             "tab": "Prices",
             "title": "Price calculator",
             "subtitle": "Prices visitors see in the reservation form. One row = a duration + a group size + a price. Leave \"persons to\" empty for \"and more\". Per person = price × persons; per group = one price for the whole group.",
@@ -6349,6 +6355,10 @@
             "all_tours": "See all tours",
             "from": "From {price}",
             "calc": {
+                "transfer_line": "Transfer {price} × {persons}",
+                "transfer_free": "Transfer is free",
+                "incl_transfer": "incl. transfer {price}",
+                "free": "Free",
                 "duration": "Tour duration",
                 "less": "Fewer persons",
                 "more": "More persons",

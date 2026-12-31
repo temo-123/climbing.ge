@@ -268,6 +268,7 @@ class TourController extends Controller
             'rules.*.persons_max' => 'nullable|integer|min:1|max:500',
             'rules.*.price' => 'required|numeric|min:0|max:9999999',
             'rules.*.price_type' => 'required|in:' . implode(',', TourPriceService::TYPES),
+            'rules.*.transfer_price' => 'nullable|numeric|min:0|max:9999999',   // per person, null = not set
         ]);
         if ($validator->fails()) {
             return response()->json(['message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);

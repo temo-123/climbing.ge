@@ -257,6 +257,7 @@ export default {
                                 this.$t('common.name'),
                                 this.$t('admin.common.public'),
                                 this.$t('admin.articles.col_edit_routes'),
+                                this.$t('admin.routes_sectors.col_routes_drawing'),
                                 this.$t('common.edit'),
                                 this.$t('common.delete'),
                             ],
@@ -265,6 +266,7 @@ export default {
                                 ['data', ['name']],
                                 ['data', ['published'], 'bool'],
                                 ['action_fun_id', 'sector_modal', 'btn btn-success', '<i aria-hidden="true" class="fa fa-list-ol"></i>'],
+                                ['action_router', 'sectorRoutesDrawing', 'btn btn-info', '<i aria-hidden="true" class="fa fa-pencil-square-o"></i>'],
                                 ['action_router', 'sectorEdit', 'btn btn-primary', '<i aria-hidden="true" class="fa fa-pencil"></i>'],
                                 ['action_fun_id', 'del_sector', 'btn btn-danger', '<i aria-hidden="true" class="fa fa-trash"></i>'],
                             ],
@@ -273,6 +275,7 @@ export default {
                                 ['no'],
                                 ['no'],
                                 ['sector', 'edit'],
+                                ['route', 'edit'],
                                 ['sector', 'edit'],
                                 ['sector', 'del'],
                             ]

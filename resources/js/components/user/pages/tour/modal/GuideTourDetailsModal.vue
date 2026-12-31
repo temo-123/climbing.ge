@@ -100,6 +100,10 @@
                                             <template v-if="p.price === null">{{ $t('shop.tour.calc.on_request') }}</template>
                                             <template v-else-if="p.price_type === 'per_person'">{{ $t('shop.tour.calc.per_person', { price: money(p.price, tour.currency) }) }}</template>
                                             <template v-else>{{ money(p.price, tour.currency) }}</template>
+                                            <small v-if="p.transfer_price !== null && p.transfer_price !== undefined" class="gt__muted d-block">
+                                                <i class="fa fa-bus" aria-hidden="true"></i>
+                                                {{ p.transfer_price > 0 ? '+ ' + $t('shop.tour.calc.per_person', { price: money(p.transfer_price, tour.currency) }) : $t('shop.tour.calc.transfer_free') }}
+                                            </small>
                                         </td>
                                     </tr>
                                 </tbody>

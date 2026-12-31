@@ -29,6 +29,7 @@
                         <p v-if="sent_price" class="cg-res-sent__price">
                             {{ days_text(sent_price.days) }} · {{ persons_text(sent_price.persons) }} ·
                             <strong>{{ sent_price.total !== null ? money_in(sent_price.total, sent_price.currency) : $t('shop.tour.calc.on_request') }}</strong>
+                            <template v-if="sent_price.transfer_total"> ({{ $t('shop.tour.calc.incl_transfer', { price: money_in(sent_price.transfer_total, sent_price.currency) }) }})</template>
                             <template v-if="sent_price.gear_total"> · {{ $t('shop.tour.trip.rent_cost_short', { price: money_in(sent_price.gear_total, sent_price.currency) }) }}</template>
                         </p>
                         <ol class="cg-res-sent__steps">
@@ -141,7 +142,7 @@
                             <aside class="cg-calc__result" aria-live="polite">
                                 <span class="cg-calc__result-label">{{ $t('shop.tour.calc.total') }}</span>
                                 <template v-if="current_quote">
-                                    <!-- tour + gear rent: the same total as the footer and the Reserve button -->
+                                    <!-- tour + transfer + gear rent: the same total as the footer and the Reserve button -->
                                     <strong class="cg-calc__total">{{ money(current_quote.total + (gear_quote.total || 0)) }}</strong>
                                     <span class="cg-calc__breakdown" v-if="current_quote.price_type === 'per_group'">
                                         {{ $t('shop.tour.calc.group_price', { persons: persons_text(current_quote.persons), days: days_text(current_quote.days) }) }}
@@ -150,9 +151,16 @@
                                         {{ money(current_quote.unit_price) }} × {{ persons_text(current_quote.persons) }} · {{ days_text(current_quote.days) }}
                                     </span>
                                     <span v-if="current_quote.persons > 1" class="cg-calc__per">{{ $t('shop.tour.calc.per_person', { price: money(current_quote.per_person) }) }}</span>
+                                    <!-- transfer from Tbilisi, when chosen below (tour_price_calculator.md#transfer-price) -->
+                                    <span v-if="current_quote.transfer_total !== null" class="cg-calc__breakdown cg-calc__gear">
+                                        <i class="fa fa-bus" aria-hidden="true"></i>
+                                        <template v-if="current_quote.transfer_total > 0">+ {{ $t('shop.tour.calc.transfer_line', { price: money(current_quote.transfer_price), persons: persons_text(current_quote.persons) }) }}</template>
+                                        <template v-else>{{ $t('shop.tour.calc.transfer_free') }}</template>
+                                    </span>
                                     <span v-if="gear_quote.total" class="cg-calc__breakdown cg-calc__gear">
                                         <i class="fa fa-suitcase" aria-hidden="true"></i>
-                                        {{ $t('shop.tour.calc.with_gear', { tour: money(current_quote.total), gear: money(gear_quote.total) }) }}
+                                        <template v-if="current_quote.transfer_total">+ {{ $t('shop.tour.trip.rent_cost_short', { price: money(gear_quote.total) }) }}</template>
+                                        <template v-else>{{ $t('shop.tour.calc.with_gear', { tour: money(current_quote.total), gear: money(gear_quote.total) }) }}</template>
                                     </span>
                                 </template>
                                 <template v-else-if="has_prices && form_data.days && persons_num">
@@ -313,6 +321,7 @@
                                         <span>
                                             <strong>{{ $t('shop.tour.trip.transfer_' + o.code) }}</strong>
                                             <small>{{ o.code === 'tbilisi' ? $t('shop.tour.trip.transfer_tbilisi_text', { persons: persons_text(persons_num || 1) }) : $t('shop.tour.trip.transfer_self_text') }}</small>
+                                            <small v-if="o.code === 'tbilisi' && transfer_label" class="cg-trip__option-price">{{ transfer_label }}</small>
                                         </span>
                                     </button>
                                 </div>
@@ -406,6 +415,7 @@
                                 <span v-if="form_data.days && persons_num" class="cg-res-form__trip">
                                     {{ days_text(form_data.days) }} · {{ persons_text(persons_num) }}
                                     <strong v-if="current_quote"> · {{ money(current_quote.total) }}</strong>
+                                    <small v-if="current_quote && current_quote.transfer_total"> ({{ $t('shop.tour.calc.incl_transfer', { price: money(current_quote.transfer_total) }) }})</small>
                                     <span v-else> · {{ $t('shop.tour.calc.on_request') }}</span>
                                     <span v-if="gear_quote.total"> + {{ $t('shop.tour.trip.rent_cost_short', { price: money(gear_quote.total) }) }}</span>
                                 </span>
@@ -509,6 +519,14 @@
             step2_done() { return !!this.form_data.transfer && this.gear_done; },
             step1_done() { return !!(parseInt(this.form_data.days, 10) && this.form_data.tour_language && this.persons_num && this.form_data.check_in); },
             current_quote() { return this.quote(this.form_data.days, this.persons_num); },
+            // on the "Transfer from Tbilisi" card: its price for this duration + group size ('' = not set)
+            transfer_label() {
+                const q = this.current_quote;
+                if (!q || q.transfer_price === null) return '';
+                return q.transfer_price > 0
+                    ? '+ ' + this.$t('shop.tour.calc.per_person', { price: this.money(q.transfer_price) })
+                    : this.$t('shop.tour.calc.free');
+            },
             // cheapest per-person price (shown before a duration is chosen)
             from_price() {
                 const values = [];
@@ -558,7 +576,8 @@
                     })
                     .catch(() => {});
             },
-            quote(days, persons) { return quote_price(this.prices.rules, days, persons); },
+            // the transfer price joins the total once the guest chooses the transfer
+            quote(days, persons) { return quote_price(this.prices.rules, days, persons, this.form_data.transfer === 'tbilisi'); },
             gear_name(g) { return (this.$i18n.locale === 'ka' && g.ka_name) || g.us_name; },
             answer(id, v) { this.form_data.gear = { ...this.form_data.gear, [id]: v }; },
             // only the answers for items on this tour's list
@@ -735,6 +754,7 @@
 .cg-trip__option span { display: flex; flex-direction: column; }
 .cg-trip__option strong { color: var(--cg-ink); }
 .cg-trip__option small { color: var(--cg-stone); }
+.cg-trip__option .cg-trip__option-price { margin-top: .15rem; font-weight: 700; color: var(--cg-accent-dark); }
 .cg-trip__option:hover { border-color: var(--cg-accent); }
 .cg-trip__option.is-active { border-color: var(--cg-accent); background: var(--cg-accent-soft); }
 .cg-trip__option:focus-visible { outline: 2px solid var(--cg-accent); outline-offset: 2px; }

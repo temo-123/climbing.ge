@@ -4,8 +4,10 @@
 
 export const CURRENCY_SYMBOLS = { GEL: '₾', USD: '$', EUR: '€' };
 
-// rules: [{ days, persons_min, persons_max (null = and more), price, price_type }]
-export function quote_price(rules, days, persons) {
+// rules: [{ days, persons_min, persons_max (null = and more), price, price_type,
+//           transfer_price (per person, null = not set, 0 = free) }]
+// with_transfer: the guest takes the transfer from Tbilisi → its price is part of the total
+export function quote_price(rules, days, persons, with_transfer = false) {
     days = parseInt(days, 10);
     persons = parseInt(persons, 10);
     if (!days || !persons || !Array.isArray(rules)) return null;
@@ -17,11 +19,19 @@ export function quote_price(rules, days, persons) {
         .sort((a, b) => width(a) - width(b))[0];
     if (!match) return null;
     const price = Number(match.price);
-    const total = match.price_type === 'per_group' ? price : price * persons;
+    const base = match.price_type === 'per_group' ? price : price * persons;
+    const has_transfer = match.transfer_price !== null && match.transfer_price !== undefined && match.transfer_price !== '';
+    const tour_total = Math.round(base * 100) / 100;
+    const transfer_total = with_transfer && has_transfer ? Math.round(Number(match.transfer_price) * persons * 100) / 100 : null;
+    const total = tour_total + (transfer_total || 0);
     return {
         days, persons,
         price_type: match.price_type,
         unit_price: price,
+        tour_total,
+        // the rule's price (also when the guest hasn't chosen the transfer)
+        transfer_price: has_transfer ? Number(match.transfer_price) : null,
+        transfer_total,
         total: Math.round(total * 100) / 100,
         per_person: Math.round((total / persons) * 100) / 100,
         persons_min: match.persons_min,

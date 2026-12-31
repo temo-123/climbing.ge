@@ -95,6 +95,8 @@ class UserTourReservationController extends Controller
                 'days' => $reservation->days,
                 'persons' => $reservation->persons,
                 'total' => $reservation->price_total,
+                // transfer from Tbilisi, already in total (0 = free, null = none)
+                'transfer_total' => $reservation->price_details['transfer_total'] ?? null,
                 // gear rent on top (TourGearService::gear_price), null = none
                 'gear_total' => $reservation->gear_price_total,
                 'currency' => $reservation->price_currency,

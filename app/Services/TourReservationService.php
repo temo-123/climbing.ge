@@ -71,7 +71,7 @@ class TourReservationService
         $tour = Tour::find($tour_id);
         $days = isset($data['days']) ? (int) $data['days'] : null;
         $persons = isset($data['persons']) ? (int) $data['persons'] : null;
-        $quote = ($tour && $days && $persons) ? TourPriceService::quote($tour, $days, $persons) : null;
+        $quote = ($tour && $days && $persons) ? TourPriceService::quote($tour, $days, $persons, $data['transfer'] ?? null) : null;
 
         $reservation = new Tour_reservation();
         $reservation->fill([
@@ -517,11 +517,21 @@ class TourReservationService
                 ? 'group price for ' . $persons_text . ', ' . $days_text
                 : TourPriceService::format($q['unit_price'] ?? 0, $cur) . ' × ' . $persons_text . ', ' . $days_text);
 
+        // transfer from Tbilisi — already part of price_total (tour_price_calculator.md#transfer-price)
+        $transfer = $manual ? null : ($q['transfer_total'] ?? null);
+        if ($transfer !== null) {
+            $breakdown .= (float) $transfer > 0
+                ? ' + transfer ' . TourPriceService::format($q['transfer_price'] ?? 0, $cur) . ' × ' . $persons_text
+                : ' + free transfer';
+        }
+
         $gear = self::gear_price_line($reservation);
         return [
             'total' => TourPriceService::format($reservation->price_total, $cur),
             'breakdown' => $breakdown,
             'per_person' => TourPriceService::format($per_person, $cur),
+            // included in the total; null = none / free
+            'transfer' => (float) $transfer > 0 ? TourPriceService::format($transfer, $cur) : null,
             // gear rent on top of the tour price (tour_gear.md#gear-prices)
             'gear' => $gear,
             'with_gear' => $gear ? TourPriceService::format((float) $reservation->price_total + (float) $reservation->gear_price_total, $cur) : null,
@@ -529,7 +539,7 @@ class TourReservationService
     }
 
     /**
-     * What the reservation is worth: tour price + gear rent (tour_gear.md#gear-prices).
+     * What the reservation is worth: tour price (transfer included) + gear rent (tour_gear.md#gear-prices).
      * Base of the climbing.ge fee, the revenue stats and the fee statement.
      * null = tour price on request (the final price isn't known yet).
      * Takes raw values so DB::table rows can use it too.

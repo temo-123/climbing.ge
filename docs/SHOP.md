@@ -246,7 +246,7 @@ tours (global)
 ├── id, url_title, min_price, category_id
 ├── tour_images
 ├── locale_tours (en, ka, ru — title, description, location, duration)
-├── tour_prices (days, persons_min/max, price, per_person|per_group) — calculator rules
+├── tour_prices (days, persons_min/max, price, per_person|per_group, transfer_price) — calculator rules
 ├── tour_seasons (from/to month+day, yearly) + tours.all_year / duration_* / start_weekdays / booking_lead_days — [schedule](FUNCTIONS_DOCS/shop/tour_schedule.md)
 ├── user_tours (guides, is_main = general guide) — [guides](FUNCTIONS_DOCS/shop/tour_guides.md)
 ├── tour_reservations (check_in, persons, days, tour_language, price_total/currency/details, guide_id = guide in charge, completed_at, commission_percent/amount/paid_at, contact, verificate / verified_at / verify_method, source / source_note / created_by / price_manual = [added by hand](FUNCTIONS_DOCS/shop/tour_manual_reservations.md) (phone / WhatsApp bookings; source NULL = website form), tour_title / tour_title_ka = snapshot — a deleted tour leaves its reservations with tour_id NULL, see [data deletion](BACKEND/DATA_DELETION.md))

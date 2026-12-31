@@ -1,7 +1,7 @@
 <template>
     <!-- Tour edit → "Prices" tab: the price rules of the calculator on the tour page.
          One row = duration (days) + group size (from–to, empty "to" = and more) + price
-         per person or per group. Saved with its own button or by the tour's main Save
+         per person or per group + transfer price per person (empty = not set, 0 = free). Saved with its own button or by the tour's main Save
          (EditTourPage calls submit() when `dirty`); replaces all rules.
          docs/FUNCTIONS_DOCS/shop/tour_price_calculator.md -->
     <div class="cg-tp">
@@ -26,6 +26,7 @@
                             <th>{{ $t('admin.tour_prices.persons_to') }}</th>
                             <th>{{ $t('admin.tour_prices.price') }} ({{ symbols[currency] }})</th>
                             <th>{{ $t('admin.tour_prices.type') }}</th>
+                            <th>{{ $t('admin.tour_prices.transfer') }} ({{ symbols[currency] }})</th>
                             <th>{{ $t('admin.tour_prices.example') }}</th>
                             <th></th>
                         </tr>
@@ -42,6 +43,7 @@
                                     <option value="per_group">{{ $t('admin.tour_prices.per_group') }}</option>
                                 </select>
                             </td>
+                            <td><input v-model="row.transfer_price" type="number" min="0" step="0.01" :placeholder="$t('admin.tour_prices.transfer_ph')" :aria-label="$t('admin.tour_prices.transfer')" class="form-control form-control-sm cg-tp__price"></td>
                             <td class="cg-tp__example">{{ example(row) }}</td>
                             <td class="text-nowrap">
                                 <button type="button" class="btn btn-sm btn-outline-secondary" :title="$t('admin.tour_prices.duplicate')" @click="duplicate(i)"><i class="fa fa-clone" aria-hidden="true"></i></button>
@@ -49,11 +51,12 @@
                             </td>
                         </tr>
                         <tr v-if="!rows.length">
-                            <td colspan="7" class="text-center text-muted py-3">{{ $t('admin.tour_prices.empty') }}</td>
+                            <td colspan="8" class="text-center text-muted py-3">{{ $t('admin.tour_prices.empty') }}</td>
                         </tr>
                     </tbody>
                 </table>
             </div>
+            <p class="cg-tp__hint"><i class="fa fa-bus" aria-hidden="true"></i> {{ $t('admin.tour_prices.transfer_hint') }}</p>
 
             <div v-if="problem" class="alert alert-warning py-2">{{ problem }}</div>
             <div v-if="error" class="alert alert-danger py-2">{{ error }}</div>
@@ -85,6 +88,7 @@
                                     <template v-if="quote(d, p)">
                                         <strong>{{ money(quote(d, p).total) }}</strong>
                                         <small v-if="p > 1"> · {{ money(quote(d, p).per_person) }} / {{ $t('admin.tour_prices.person_short') }}</small>
+                                        <small v-if="transfer_note(d, p)" class="d-block"><i class="fa fa-bus" aria-hidden="true"></i> {{ transfer_note(d, p) }}</small>
                                     </template>
                                     <span v-else class="text-muted">{{ $t('admin.tour_prices.on_request') }}</span>
                                 </td>
@@ -108,6 +112,7 @@
         persons_max: r.persons_max === null || r.persons_max === undefined ? '' : r.persons_max,
         price: r.price === undefined ? '' : r.price,
         price_type: r.price_type || 'per_person',
+        transfer_price: r.transfer_price === null || r.transfer_price === undefined ? '' : r.transfer_price,
     });
 
     export default {
@@ -133,6 +138,8 @@
                     persons_max: r.persons_max === '' || r.persons_max === null ? null : parseInt(r.persons_max, 10),
                     price: parseFloat(r.price),
                     price_type: r.price_type,
+                    // empty = no transfer price, 0 = free
+                    transfer_price: r.transfer_price === '' || r.transfer_price === null ? null : parseFloat(r.transfer_price),
                 }));
             },
             // first problem found (shown above Save, also blocks it)
@@ -159,8 +166,16 @@
             money(v) { return money(v, this.currency); },
             n_days(n) { return this.$t(n === 1 ? 'admin.tour_prices.one_day' : 'admin.tour_prices.n_days', { n }); },
             n_persons(n) { return this.$t(n === 1 ? 'admin.tour_prices.one_person' : 'admin.tour_prices.n_persons', { n }); },
-            quote(days, persons) {
-                return quote_price(this.clean_rules.filter(r => !isNaN(r.price)), days, persons);
+            quote(days, persons, with_transfer = false) {
+                return quote_price(this.clean_rules.filter(r => !isNaN(r.price)), days, persons, with_transfer);
+            },
+            // preview: the total for a guest who takes the transfer
+            transfer_note(days, persons) {
+                const q = this.quote(days, persons, true);
+                if (!q || q.transfer_total === null || isNaN(q.transfer_total)) return '';
+                return q.transfer_total > 0
+                    ? this.$t('admin.tour_prices.with_transfer', { total: this.money(q.total) })
+                    : this.$t('admin.tour_prices.transfer_free');
             },
             example(row) {
                 const price = parseFloat(row.price);
@@ -178,6 +193,7 @@
                 if (!r.persons_min || r.persons_min < 1) return this.$t('admin.tour_prices.err_from');
                 if (r.persons_max !== null && (isNaN(r.persons_max) || r.persons_max < r.persons_min)) return this.$t('admin.tour_prices.err_to');
                 if (isNaN(r.price) || r.price < 0) return this.$t('admin.tour_prices.err_price');
+                if (r.transfer_price !== null && (isNaN(r.transfer_price) || r.transfer_price < 0)) return this.$t('admin.tour_prices.err_transfer');
                 for (let j = 0; j < this.clean_rules.length; j++) {
                     if (j === i) continue;
                     const o = this.clean_rules[j];
@@ -263,6 +279,8 @@
 .cg-tp__num { width: 5.5rem; }
 .cg-tp__price { width: 7.5rem; }
 .cg-tp__example { min-width: 9rem; font-size: .82rem; color: var(--cg-muted); }
+
+.cg-tp__hint { margin: .5rem 0 0; font-size: .85rem; color: var(--cg-stone); }
 
 .cg-tp__actions { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .75rem 0 1.5rem; }
 

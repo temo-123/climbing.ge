@@ -9,6 +9,7 @@ use App\Notifications\tour\ReservationGuideAssignedNotification;
 use App\Notifications\tour\ReservationSacsesfulNotification;
 use App\Notifications\tour\ReservationVerifyEmail;
 use App\Services\TourGuideService;
+use App\Services\TourPriceService;
 use App\Services\TourReservationService;
 use App\Services\TourScheduleService;
 use Illuminate\Support\Facades\DB;
@@ -319,6 +320,45 @@ class TourReservationFlowTest extends TourTestCase
         $page = $this->getJson('/api/get_tour/get_tour/us/' . $tour->url_title)->assertOk()->json();
         $this->assertArrayNotHasKey('phone_number', $page['users'][0]);
         $this->assertArrayNotHasKey('password', $page['users'][0]);
+    }
+
+    // ───────────── transfer price ─────────────
+
+    public function test_transfer_price_per_group_size_joins_the_total_only_with_the_transfer(): void
+    {
+        $tour = $this->tour();
+        Sanctum::actingAs($this->admin());
+        $rule = fn ($n, $transfer) => ['days' => 1, 'persons_min' => $n, 'persons_max' => $n, 'price' => 100, 'price_type' => 'per_person', 'transfer_price' => $transfer];
+        $url = "/api/set_tour/save_tour_prices/{$tour->id}";
+        $this->postJson($url, ['rules' => [$rule(1, -5)]])->assertStatus(422);
+        $this->postJson($url, ['rules' => [$rule(1, 0), $rule(2, 50), $rule(3, 40), $rule(4, null)]])->assertOk()
+            ->assertJsonPath('rules.1.transfer_price', 50)->assertJsonPath('rules.3.transfer_price', null);
+
+        // [persons, transfer] => [total, transfer_total]
+        foreach ([[1, 'tbilisi', 100, 0], [2, 'tbilisi', 300, 100], [3, 'tbilisi', 420, 120], [4, 'tbilisi', 400, null], [2, 'self', 200, null]] as [$n, $how, $total, $transfer]) {
+            $q = TourPriceService::quote($tour, 1, $n, $how);
+            $this->assertEquals($total, $q['total'], "$n persons, $how");
+            $transfer === null ? $this->assertNull($q['transfer_total']) : $this->assertEquals($transfer, $q['transfer_total']);
+        }
+
+        $this->book($tour, ['email' => 'bus@example.test', 'days' => 1, 'persons' => 2])->assertOk()
+            ->assertJsonPath('price.total', 300)->assertJsonPath('price.transfer_total', 100);
+        $r = Tour_reservation::where('email', 'bus@example.test')->firstOrFail();
+        $this->assertEquals(300, $r->price_total);
+        $lines = TourReservationService::price_lines($r);
+        $this->assertSame('300 EUR', $lines['total']);
+        $this->assertSame('100 EUR × 2 persons, 1 day + transfer 50 EUR × 2 persons', $lines['breakdown']);
+
+        $this->book($tour, ['email' => 'car@example.test', 'days' => 1, 'persons' => 2, 'transfer' => 'self'])->assertOk()
+            ->assertJsonPath('price.total', 200);
+
+        // staff change the group and the transfer → recalculated
+        $edit = ['name' => 'Guest', 'phone' => '555123456', 'check_in' => $r->check_in, 'days' => 1, 'source' => 'phone'];
+        $post = fn ($over) => $this->postJson('/api/set_tour/manual_reservation/edit/' . $r->id, ['form_data' => $over + $edit])->assertOk();
+        $post(['persons' => 3, 'transfer' => 'tbilisi']);
+        $this->assertEquals(420, $r->fresh()->price_total);
+        $post(['persons' => 3, 'transfer' => 'self']);
+        $this->assertEquals(300, $r->fresh()->price_total);
     }
 
     // ───────────── admin data ─────────────

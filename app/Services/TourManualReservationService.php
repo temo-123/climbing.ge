@@ -147,8 +147,8 @@ class TourManualReservationService
         ]);
         $r->fill(self::gear_answer($tour, $data, $persons, $days));
 
-        // price: agreed by hand, or the tour's rules for this duration + group size
-        $quote = $tour ? TourPriceService::quote($tour, $days, $persons) : null;
+        // price: agreed by hand, or the tour's rules for this duration + group size (+ transfer)
+        $quote = $tour ? TourPriceService::quote($tour, $days, $persons, $r->transfer) : null;
         $manual = isset($data['price_total']) && $data['price_total'] !== '' && $data['price_total'] !== null;
         $r->price_manual = $manual;
         $r->price_total = $manual ? round((float) $data['price_total'], 2) : ($quote ? $quote['total'] : null);

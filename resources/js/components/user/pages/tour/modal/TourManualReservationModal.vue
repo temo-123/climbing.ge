@@ -128,6 +128,7 @@
                         <strong v-else-if="quote">{{ money(quote.total, currency) }}</strong>
                         <strong v-else>{{ $t('admin.tour_manual.price_on_request') }}</strong>
                         <small v-if="!form.price_agreed && quote" class="text-muted"> · {{ $t('admin.tour_manual.from_rules') }}</small>
+                        <small v-if="!form.price_agreed && quote && quote.transfer_total !== null" class="text-muted"> · {{ quote.transfer_total > 0 ? $t('shop.tour.calc.incl_transfer', { price: money(quote.transfer_total, currency) }) : $t('shop.tour.calc.transfer_free') }}</small>
                         <small v-if="gear_total" class="text-muted"> · {{ $t('admin.tour_trip.gear_rent_plus', { price: money(gear_total, currency) }) }}</small>
                     </div>
                     <div class="form-check form-switch">
@@ -274,7 +275,7 @@ export default {
         currency() { return (this.prices && this.prices.currency) || 'EUR' },
         durations() { return (this.prices && this.prices.durations || []).map(Number) },
         gear_list() { return (this.prices && this.prices.gear) || [] },
-        quote() { return this.prices ? quote_price(this.prices.rules, this.form.days, this.form.persons) : null },
+        quote() { return this.prices ? quote_price(this.prices.rules, this.form.days, this.form.persons, this.form.transfer === 'tbilisi') : null },
         gear_total() {
             const need = this.gear_list.filter(g => this.form.gear[g.id] === 'need');
             return gear_price(need, this.form.persons, this.form.days).total;
