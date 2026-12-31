@@ -70,6 +70,7 @@ class MountRouteController extends Controller
 
     public function get_filtred_mount_routes(Request $request)
     {
+        $articles = [];   // unknown mountain
         $mount_article_count = Mount::where('id', '=', $request->filter_id)->count();
         
         if($mount_article_count > 0){

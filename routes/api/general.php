@@ -29,16 +29,16 @@ Route::get('/strava/callback', 'Api\StravaCallbackController@callback')->middlew
 *   Editing routes
 */
 // Legacy search endpoints (backward compatibility)
-Route::post('/productSearch/{query_request}', 'Api\SearchController@productSearch');
-Route::post('/articleSearch/{query_request}', 'Api\SearchController@articleSearch');
-Route::post('/filmSearch/{query_request}', 'Api\SearchController@filmSearch');
+Route::post('/productSearch/{query_request}', 'Api\SearchController@productSearch')->middleware('throttle:search');
+Route::post('/articleSearch/{query_request}', 'Api\SearchController@articleSearch')->middleware('throttle:search');
+Route::post('/filmSearch/{query_request}', 'Api\SearchController@filmSearch')->middleware('throttle:search');
 
 // Unified search endpoints with locale + fuzzy "maybe you mean" support
-Route::post('/search/suggest', 'Api\SearchController@suggest');
-Route::post('/guide/search', 'Api\SearchController@guideSearch');
-Route::post('/shop/search', 'Api\SearchController@shopSearch');
-Route::post('/blog/search', 'Api\SearchController@blogSearch');
-Route::post('/summit/search', 'Api\SearchController@summitSearch');
+Route::post('/search/suggest', 'Api\SearchController@suggest')->middleware('throttle:search');
+Route::post('/guide/search', 'Api\SearchController@guideSearch')->middleware('throttle:search');
+Route::post('/shop/search', 'Api\SearchController@shopSearch')->middleware('throttle:search');
+Route::post('/blog/search', 'Api\SearchController@blogSearch')->middleware('throttle:search');
+Route::post('/summit/search', 'Api\SearchController@summitSearch')->middleware('throttle:search');
 
 // Canvas image save route
 // signed-in, verified users only (was public: anyone could fill the disk with 10 MB uploads)
@@ -51,7 +51,7 @@ Route::get('/payment/status', 'Api\PaymentStatusController@status');
 Route::group(['namespace'=>'Api'], function() {
 
     Route::controller(ServiceFollowing::class)->prefix('set_follow')->group( function() {
-        Route::post('/{service_id}', 'follow');
+        Route::post('/{service_id}', 'follow')->middleware('throttle:public_form');
         Route::delete('/del_follower/{id}', 'del_follower');
     });
 

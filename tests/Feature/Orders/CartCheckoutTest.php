@@ -201,18 +201,27 @@ class CartCheckoutTest extends OrderTestCase
         $this->assertNotNull(DB::table('sale_codes')->where('code', $code)->value('used_at'));
 
         $second = $this->checkout($buyer, $address, [$this->cart_line($p, 1)], 'deliverd payment', ['sale_code' => $code]);
-        $second->assertOk();
-        $this->assertEquals(0, (float) Order::find($second->json('order_id'))->discount, 'used one-time code is ignored');
+        $second->assertStatus(400)->assertJsonPath('code', 'sale_code_invalid');
+        $this->assertSame(1, Order::where('user_id', $buyer->id)->count(), 'no order at a price the buyer did not expect');
+        $this->assertSame(9, $this->stock($p['option_id']));
+
+        // the buyer chose to go on without it
+        $this->checkout($buyer, $address, [$this->cart_line($p, 1)])->assertOk();
     }
 
-    public function test_expired_code_is_ignored(): void
+    public function test_expired_or_unknown_code_stops_the_order(): void
     {
         $buyer = $this->user();
         $p = $this->product(100, 10);
         $code = $this->sale_code(20, false, now()->subDay()->toDateTimeString());
 
-        $res = $this->checkout($buyer, $this->address($buyer, $this->region()), [$this->cart_line($p, 1)], 'deliverd payment', ['sale_code' => $code]);
-        $this->assertEquals(0, (float) Order::find($res->json('order_id'))->discount);
+        $address = $this->address($buyer, $this->region());
+        foreach ([$code, 'NOPE-' . uniqid()] as $bad) {
+            $this->checkout($buyer, $address, [$this->cart_line($p, 1)], 'deliverd payment', ['sale_code' => $bad])
+                ->assertStatus(400)->assertJsonPath('code', 'sale_code_invalid');
+        }
+        $this->assertSame(0, Order::where('user_id', $buyer->id)->count());
+        $this->assertSame(10, $this->stock($p['option_id']));
     }
 
     public function test_partner_and_sale_code_discounts_do_not_stack(): void

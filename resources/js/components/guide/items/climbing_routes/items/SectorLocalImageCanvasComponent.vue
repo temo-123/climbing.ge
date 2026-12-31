@@ -194,10 +194,11 @@ export default {
         loadImage() {
             const img = new Image();
             img.onload = () => {
+                const canvas = this.$refs.canvas;
+                if (!canvas) return;   // left the page / switched language before the photo arrived
                 this.imgEl = img;
                 this.imgW  = img.naturalWidth;
                 this.imgH  = img.naturalHeight;
-                const canvas = this.$refs.canvas;
                 canvas.width  = this.imgW;
                 canvas.height = this.imgH;
                 // parseLayouts() safely handles an empty `layouts` array on
@@ -214,6 +215,7 @@ export default {
             img.onerror = () => {
                 // Image not found — show a minimal placeholder canvas
                 const canvas = this.$refs.canvas;
+                if (!canvas) return;
                 canvas.width  = 800;
                 canvas.height = 400;
                 const ctx = this.ctx;

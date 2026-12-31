@@ -25,6 +25,11 @@
                 <i class="fa fa-exclamation-triangle"></i> {{ $t('user.orders.not_confirmed_warning') }}
             </div>
 
+            <!-- unpaid / failed online payment: the buyer can try again -->
+            <div v-if="can_pay" class="alert alert-warning py-3 mb-3">
+                <PayOrderButton :order_id="order.id" />
+            </div>
+
             <!-- Status timeline: four buyer milestones; skipped statuses show as done (orderLabels.js) -->
             <div class="mb-3">
                 <ol v-if="statusSteps.length" class="cg-os-steps">
@@ -79,10 +84,11 @@ import OrderDeliveryCard from './assets/OrderDeliveryCard.vue'
 import OrderItemsTable from './assets/OrderItemsTable.vue'
 import OrderInvoiceButton from './assets/OrderInvoiceButton.vue'
 import DonationInfoCard from './assets/DonationInfoCard.vue'
+import PayOrderButton from '../../orders/PayOrderButton.vue'
 
 // Buyer's own order. Totals / delivery come from OrderService via get_my_purchase_detail.
 export default {
-    components: { OrderDeliveryCard, OrderItemsTable, OrderInvoiceButton, DonationInfoCard },
+    components: { OrderDeliveryCard, OrderItemsTable, OrderInvoiceButton, DonationInfoCard, PayOrderButton },
     data() {
         return {
             visible: false,
@@ -120,6 +126,11 @@ export default {
         needs_confirmation() {
             const payment = this.order?.payment
             return this.order?.confirm != 1 && (payment === 'deliverd payment' || payment === 'deliverd_payment')
+        },
+        can_pay() {
+            const o = this.order
+            return !!o && o.confirm != 1 && ['online payment', 'online_payment'].includes(o.payment)
+                && ['pending', 'payment_failed'].includes(o.status || 'pending')
         },
         delivery_days() {
             return deliveryDays(this.has_produced_by_order)

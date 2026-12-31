@@ -84,8 +84,8 @@ The chosen value is passed in the route params to the review page.
 
 1. Shop channel not configured → `503 "Online payment is currently unavailable."`
 2. Order must belong to the logged-in user → else `404`.
-3. Order already has a `tbc_pay_id` → `400 "Payment already initiated for this order"` (one gateway payment per order).
-4. Amount = sum of `order_products.total_price` (snapshot; falls back to the option's current sale price × quantity for old rows) + `orders.shiping`, then `orders.discount` % off, rounded to 2 decimals.
+3. Cash, cancelled or already paid order → `400` (`not_online`, `cancelled`, `already_paid`). An order with an earlier payment: still open → the same `payment_url`; failed → stock is reserved again (`400 out_of_stock` when it's gone) and a new payment starts. See [order_lifecycle.md](order_lifecycle.md).
+4. Amount = `OrderService::totals()['total']`, the same total the checkout and invoice show (the discount applies to the products, not to shipping).
 5. `PaymentGateways::active('shop')->createPayment()` with amount, return URL `https://<USER_PAGE_URL>/payment/success?order_id=<id>`, callback `url('/api/payment/shop/callback')`, reference `<order id>`, language from `lang` (`ka` → `KA`, `en` → `EN`, missing → `KA`; `PaymentGateways::language()`), so TBC's page opens in the buyer's language. TBC: `merchantPaymentId = <order id>`; Keepz: a new UUID `integratorOrderId`, the return URL as both success and fail redirect.
 6. Save `payment_gateway`, `tbc_pay_id` (gateway pay id), `tbc_pay_status`, `payment_amount` on the order → return `{ payment_url, pay_id, gateway }`. Gateway error / no payment URL → `502`, nothing saved, so the buyer can retry.
 
@@ -111,7 +111,7 @@ On success the page sends one GA4 `purchase` event (`transaction_id` = order id,
 
 | `payment_state` | TBC status (case-insensitive) | `orders.status` | `orders.confirm` | Stock | Mail |
 |---|---|---|---|---|---|
-| paid | `Succeeded` | `paid` | `1` | stays reserved | seller notified once |
+| paid | `Succeeded` | `paid` (a status staff already set stays; `cancelled` stays) | `1` | stays reserved; taken again if it had been released | seller notified once |
 | failed / expired | `Failed` / `Rejected` / `Cancelled` / `Expired` | `payment_failed` (set once, never over `paid`) | unchanged | released via `OrderPlacementService::release_stock()` — only lines that reserved stock, never twice | — |
 | refunded | `Returned`… | unchanged | unchanged | unchanged | — |
 | pending | anything else (`Created`, `Processing`…) | unchanged (`pending`) | unchanged | reserved | — |

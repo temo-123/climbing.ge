@@ -16,7 +16,7 @@ class ProductBrandController extends Controller
     function get_editing_brand(Request $request) {
         if ($auth = PermissionService::authorize('product_brand', 'show')) return $auth;
         
-        $brand = Product_brand::where("id", "=", $request->id)->first();
+        $brand = Product_brand::where("id", "=", $request->id)->firstOrFail();
         $brand->us_brand;
         $brand->ka_brand;
         return $brand;

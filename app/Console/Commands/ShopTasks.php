@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Notifications\order\OrderConfirm;
 use App\Notifications\shop\CartReminderNotification;
 use App\Notifications\shop\OrderAutoCancelledNotification;
+use App\Services\OrderLifecycleService;
 use App\Services\ShopOrderToolsService;
 use Illuminate\Console\Command;
 
@@ -23,18 +24,25 @@ class ShopTasks extends Command
 
     public function handle(): int
     {
-        $n = ['order_reminders' => 0, 'orders_cancelled' => 0, 'cart_reminders' => 0];
+        $n = ['order_reminders' => 0, 'orders_cancelled' => 0, 'unpaid_expired' => 0, 'cart_reminders' => 0];
         $now = now();
 
         $days = max(1, (int) config('shop.order_unconfirmed_cancel_days', 5));
-        ShopOrderToolsService::unconfirmed_cod_query()->where('created_at', '<=', $now->copy()->subDays($days))->each(function (Order $o) use (&$n, $now, $days) {
-            ShopOrderToolsService::auto_cancel($o);
+        ShopOrderToolsService::unconfirmed_cod_query()->where('created_at', '<=', $now->copy()->subDays($days))->get()->each(function (Order $o) use (&$n, $now, $days) {
+            if (!ShopOrderToolsService::auto_cancel($o)) return;   // confirmed at this very moment
             $n['orders_cancelled']++;
             // old ones (first run on old data) are cancelled silently
             $u = User::find($o->user_id);
             if ($u && $u->email && $o->created_at->gte($now->copy()->subDays($days + 2))) {
                 $this->send(fn () => $u->notify(new OrderAutoCancelledNotification($o->id)));
             }
+        });
+
+        // online orders nobody paid: stock back (the buyer can still retry the payment)
+        OrderLifecycleService::unpaid_online_query(max(1, (int) config('shop.order_unpaid_online_expire_hours', 2)))->get()->each(function (Order $o) use (&$n) {
+            $r = OrderLifecycleService::expire_unpaid($o);
+            if ($r['expired']) $n['unpaid_expired']++;
+            OrderLifecycleService::notify_seller($o, $r['payment']);   // it was paid after all
         });
 
         $hours = max(1, (int) config('shop.order_confirm_reminder_hours', 24));

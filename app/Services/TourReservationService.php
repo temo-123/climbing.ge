@@ -108,7 +108,7 @@ class TourReservationService
             'verificate' => 0,
         ]);
         TourGuideService::apply_commission($reservation);   // another guide than the general one → fee
-        $reservation->save();
+        TourTripService::save_within_capacity($reservation, $tour);
 
         if ($user) {
             self::link_user($reservation, $user->id);

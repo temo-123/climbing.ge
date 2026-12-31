@@ -19,7 +19,7 @@ class SectorLocalImagesController extends Controller
 
     public function get_sector_local_img_for_modal($id)
     {
-        $sector_local_image = Sector_local_image::where("id", "=", $id)->first();
+        $sector_local_image = Sector_local_image::where("id", "=", $id)->firstOrFail();
 
         $data = [
             "image"   => $sector_local_image,

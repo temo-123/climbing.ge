@@ -137,6 +137,11 @@ mix.webpackConfig({
     ],
 });
 
+// console.log is for development: dropped from the production build (warnings / errors stay)
+if (mix.inProduction()) {
+    mix.options({ terser: { terserOptions: { compress: { pure_funcs: ['console.log'] } } } });
+}
+
 mix.version();
 
 if (!mix.inProduction()) {

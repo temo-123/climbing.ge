@@ -8,6 +8,7 @@
         "watch": "mix watch",
         "watch-poll": "mix watch -- --watch-options-poll=1000",
         "hot": "mix watch --hot",
+        "test:e2e": "npm --prefix tests/e2e test",
         "build": "mix --production && php artisan app:generate-sitemap && php artisan app:generate-merchant-feed && php artisan optimize:clear && php artisan maps:import-google"
     },
     "devDependencies": {

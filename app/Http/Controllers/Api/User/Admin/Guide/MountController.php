@@ -138,7 +138,7 @@ class MountController extends Controller
     public function get_editing_mount_massive_data(Request $request)
     {
         if ($auth = PermissionService::authorize('mount_massive', 'show')) return $auth;
-        $mounts_system = Mount::where('id', '=', $request->mount_id)->first();
+        $mounts_system = Mount::where('id', '=', $request->mount_id)->firstOrFail();
 
         $data = [
             "global_data" => $mounts_system,

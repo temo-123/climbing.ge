@@ -22,7 +22,7 @@ class SectorLocalImagesController extends Controller
     {
         if ($auth = PermissionService::authorize('sector_local_image', 'show')) return $auth;
         
-        $sector_local_image = Sector_local_image::where("id", "=", $request->image_id)->first();
+        $sector_local_image = Sector_local_image::where("id", "=", $request->image_id)->firstOrFail();
         return $sector_local_image->sectors;
     }
 
@@ -30,7 +30,7 @@ class SectorLocalImagesController extends Controller
     {
         if ($auth = PermissionService::authorize('sector_local_image', 'show')) return $auth;
         
-        $sector_local_image = Sector_local_image::where("id", "=", $id)->first();
+        $sector_local_image = Sector_local_image::where("id", "=", $id)->firstOrFail();
         $sector_local_image_sectors = $sector_local_image->sectors;
         
         $data = [

@@ -81,7 +81,7 @@ The mail is in the user's language and shows up to 6 product cards (`MailProduct
 
 ## Scheduled jobs
 
-`app:shop-tasks` runs hourly at :15 (`withoutOverlapping`): auto-cancel → order reminders → cart reminders. A failed mail is reported. Its mark is only set after a successful send, so it is retried next hour.
+`app:shop-tasks` runs hourly at :15 (`withoutOverlapping`): auto-cancel → unpaid online orders expire → order reminders → cart reminders. Only orders still `pending` are cancelled, never one staff already work on ([order_lifecycle.md](order_lifecycle.md)). A failed mail is reported. Its mark is only set after a successful send, so it is retried next hour.
 
 ## Size guides
 

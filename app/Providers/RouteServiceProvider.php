@@ -70,6 +70,11 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(10)->by('form|' . (optional($request->user('sanctum'))->id ?: $request->ip()));
         });
 
+        // site searches (suggestions are sent while typing)
+        RateLimiter::for('search', function (Request $request) {
+            return Limit::perMinute(120)->by('search|' . $request->ip());
+        });
+
         // POST /api/content_report — 10 a minute per IP, logged in or not (content_reports.md)
         RateLimiter::for('content_report', function (Request $request) {
             return Limit::perMinute(10)->by('content_report|' . $request->ip());

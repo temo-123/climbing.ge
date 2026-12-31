@@ -43,7 +43,7 @@ class RolesController extends Controller
     public function get_user_permissions(Request $request)
     {
         if ($auth = PermissionService::authorize('role', 'show')) return $auth;
-        $user = User::where("id", "=", $request->user_id)->first();
+        $user = User::where("id", "=", $request->user_id)->firstOrFail();
         $user_role = array();
         if($user->role->count() > 0){
             $role = $user->role;
@@ -162,7 +162,7 @@ class RolesController extends Controller
     {
         $auth = PermissionService::authorize('role', 'show');
         if ($auth) return $auth;
-        $role = Role::where("id", "=", $request->role_id)->first();
+        $role = Role::where("id", "=", $request->role_id)->firstOrFail();
         return $role->permissions;
     }
 

@@ -16,6 +16,8 @@ class AdminOrderDeclorationNotification extends Notification implements ShouldQu
     public $surname;
     public $user_id;
     public $order_id;
+    public $note = null;     // OrderLifecycleService::NOTE_*
+    public $short = [];      // lines without stock
 
     // Sent by the supervisor queue worker, not inside the web request.
     public function viaQueues(): array
@@ -34,6 +36,8 @@ class AdminOrderDeclorationNotification extends Notification implements ShouldQu
         $this->surname = $order_info['surname'];
         $this->user_id = $order_info['user_id'];
         $this->order_id = $order_info['order_id'] ?? null;
+        $this->note = $order_info['note'] ?? null;
+        $this->short = $order_info['short'] ?? [];
     }
 
     /**
@@ -64,6 +68,8 @@ class AdminOrderDeclorationNotification extends Notification implements ShouldQu
                     'surname'=>$this->surname,
                     'user_id'=>$this->user_id,
                     'order_id'=>$this->order_id,
+                    'note'=>$this->note,
+                    'short'=>$this->short,
                     // what to pack: photo, name, variant, qty × price, totals
                     'lines' => $this->order_id ? \App\Services\MailProductService::order_lines(\App\Models\Shop\Order::find($this->order_id)) : null,
 
@@ -75,7 +81,7 @@ class AdminOrderDeclorationNotification extends Notification implements ShouldQu
                     // 'shiping'=>$this->shiping
                 ]
             )
-            ->subject('🛒 New order' . ($this->order_id ? ' #' . $this->order_id : '') . ' from ' . trim($this->name . ' ' . $this->surname))
+            ->subject(($this->note === 'paid_after_cancel' ? '⚠️ Refund needed: cancelled order' : ($this->note ? '⚠️ ' : '🛒 ') . 'New order') . ($this->order_id ? ' #' . $this->order_id : '') . ' from ' . trim($this->name . ' ' . $this->surname))
         ;
     }
 

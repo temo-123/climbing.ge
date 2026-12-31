@@ -14,6 +14,8 @@ class GuideStatsAndCalendarTest extends TourTestCase
 {
     public function test_guide_panel_has_results_per_tour_and_in_total(): void
     {
+        // mid-year: "done this year" and "in 6 days" must fall in the same year
+        \Carbon\Carbon::setTestNow(now()->startOfYear()->addMonths(5)->setTime(12, 0));
         $guide = $this->user(['name' => 'Stats']);
         $tour = $this->tour([], $guide);
         $this->actingAs($this->admin(), 'sanctum');

@@ -88,6 +88,8 @@ abstract class LocaleContentService extends LocaleContentControllService
     */
     public static function get_locale_content_in_page($global_data, $local_content_model, $locale_content_value_prefix, $locale = 'en')
     {
+        if (!$global_data) abort(404);
+
         $locale_content = array();
 
         if($locale == 'en' || $locale == 'us'){

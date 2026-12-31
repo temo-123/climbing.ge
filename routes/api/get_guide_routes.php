@@ -144,7 +144,7 @@ Route::group(['namespace'=>'Api\Guide'], function() {
 
     Route::controller(GeneralInfoController::class)->prefix('get_general_info')->group( function() {
         Route::get('/get_all_general_infos', 'get_all_general_infos');
-        Route::post('/track_action', 'track_action');
+        Route::post('/track_action', 'track_action')->middleware('throttle:120,1');
     });
 
     Route::controller(SectorController::class)->prefix('get_sector')->group( function() {
@@ -249,13 +249,13 @@ Route::group(['namespace'=>'Api\Guide'], function() {
     });
 
     Route::controller(\App\Http\Controllers\Api\Guide\Donations\DonationPaymentController::class)->prefix('set_donation')->group( function() {
-        Route::post('/process', 'processDonation');
+        Route::post('/process', 'processDonation')->middleware('throttle:public_form');
 
         Route::post('/callback', 'callback')->name('donations.callback');
         Route::get('/status/{id}', 'status');
     });
 
     Route::controller(\App\Http\Controllers\Api\Guide\Donations\DonationPaymentController::class)->prefix('get_donation')->group( function() {
-        Route::get('/tbc_info', 'get_tbc_info');
+        Route::get('/tbc_info', 'get_tbc_info')->middleware('throttle:30,1');
     });
 });

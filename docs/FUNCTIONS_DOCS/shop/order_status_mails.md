@@ -9,7 +9,8 @@ When an admin changes an order's status (Admin → Orders → edit status, `Orde
 | Same status saved again (case / spaces ignored) | **none** (it used to send the same mail again) |
 | Any other status | `OrderStatusNotification` — subject "Your order #N: {status} 📦" |
 | → `Order Complete` | `OrderCompletedNotification` only (thanks + review link), **once** per order (`review_requested_at`) — see [order_review.md](order_review.md) |
-| Empty status | 422, nothing saved |
+| Empty or unknown status | 422, nothing saved |
+| `cancelled` | `OrderStatusNotification`; stock goes back ([order_lifecycle.md](order_lifecycle.md)) |
 
 Who receives it: the ordering user (website orders) or the `custom_order_addresses` e-mail, falling back to `orders.email` (manual orders). No e-mail → nothing is sent. The response says `mailed: true|false`; the admin modal says in advance what will happen ("Same status — no email is sent" / "The buyer gets an email…" / the review mail).
 

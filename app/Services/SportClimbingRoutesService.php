@@ -10,7 +10,7 @@ class SportClimbingRoutesService
     public static function get_routes_quantity($request)
     {
         // Unpublished sectors are hidden from guests, so their routes/mtps/pitches must not be counted either
-        $article_sectors = Article::where('id',strip_tags($request->article_id))->first()->sectors()->where('published', '=', 1)->get();
+        $article_sectors = Article::where('id',strip_tags($request->article_id))->firstOrFail()->sectors()->where('published', '=', 1)->get();
 
         $sport_routes = [];
         $boulder_routes = [];

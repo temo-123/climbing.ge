@@ -73,7 +73,8 @@ class OnlinePaymentTest extends OrderTestCase
         $this->assertNotNull($order->tbc_pay_id);
         $this->assertEquals(70, (float) $order->payment_amount, '60 + 10 shipping, no discount');
 
-        $this->postJson('/api/payment/shop/initiate/' . $order->id)->assertStatus(400);   // only once
+        // asked again while that payment is open → the same payment, never a second one
+        $this->postJson('/api/payment/shop/initiate/' . $order->id)->assertOk()->assertJsonPath('pay_id', $order->tbc_pay_id);
     }
 
     public function test_payment_page_follows_the_buyer_language(): void

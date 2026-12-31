@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Api\Shop\Payment;
 
 use App\Http\Controllers\Controller;
 use App\Models\Shop\Order;
-use App\Models\Shop\Order_products;
-use App\Models\Shop\Product_option;
+use App\Services\OrderLifecycleService;
+use App\Services\OrderPlacementException;
+use App\Services\OrderService;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentGateways;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -35,11 +37,49 @@ class OrderPaymentController extends Controller
         $order = Order::where('id', $order_id)->where('user_id', $user->id)->first();
         if (!$order) return response()->json(['error' => 'Order not found'], 404);
 
-        if ($order->tbc_pay_id) {
-            return response()->json(['error' => 'Payment already initiated for this order'], 400);
+        // two clicks / two tabs must not start two payments
+        try {
+            return Cache::lock('order-payment-' . $order->id, 60)->block(10, fn () => $this->start_payment($request, $order, $gateway));
+        } catch (\Illuminate\Contracts\Cache\LockTimeoutException $e) {
+            return response()->json(['error' => 'The payment is already being started. Please try again in a minute.'], 409);
+        }
+    }
+
+    private function start_payment(Request $request, Order $order, PaymentGateway $gateway)
+    {
+        $order->refresh();
+        try {
+            OrderLifecycleService::assert_payable($order);
+
+            // Coming back after a closed page or a declined card: ask the bank how the last try ended.
+            if ($order->tbc_pay_id) {
+                $old = PaymentGateways::forRecord($order->payment_gateway, self::CHANNEL);
+                try {
+                    $raw = $old->getStatus($order->tbc_pay_id);
+                } catch (\Exception $e) {
+                    return response()->json(['error' => 'Could not check the previous payment. Please try again later.'], 502);
+                }
+                OrderLifecycleService::notify_seller($order, OrderLifecycleService::apply_payment_status($order, $old, $raw));
+                OrderLifecycleService::assert_payable($order);   // it was paid after all
+
+                if ($old->state($raw) === PaymentGateway::STATE_PENDING) {
+                    if ($order->payment_url) {
+                        OrderLifecycleService::reopen_for_payment($order);   // stock is reserved while the buyer pays
+                        return response()->json(['payment_url' => $order->payment_url, 'pay_id' => $order->tbc_pay_id, 'gateway' => $old->name()]);
+                    }
+                    // started before the link was stored: close it, never two open payments
+                    try { $closed = $old->cancel($order->tbc_pay_id); } catch (\Exception $e) { $closed = false; }
+                    if (!$closed) return response()->json(['error' => 'The previous payment is still open. Please try again in a few minutes.'], 409);
+                }
+            }
+
+            OrderLifecycleService::reopen_for_payment($order);
+        } catch (OrderPlacementException $e) {
+            return response()->json(['error' => $e->getMessage(), 'code' => $e->reason], 400);
         }
 
-        $amount = $this->calculateOrderTotal($order);
+        $order_id = $order->id;
+        $amount   = OrderService::totals($order)['total'];
 
         $userBase = rtrim(config('app.app_ssh', 'http://') . config('app.user_page_url', 'user.climbing.ge'), '/');
 
@@ -59,6 +99,8 @@ class OrderPaymentController extends Controller
         $order->payment_gateway = $gateway->name();
         $order->tbc_pay_id      = $result['pay_id'];
         $order->tbc_pay_status  = $result['status'];
+        $order->payment_url     = $result['payment_url'];
+        $order->status_updating_data = now();   // the expiry clock starts with the payment (unpaid_online_query)
         $order->payment_amount  = $amount;
         $order->save();
 
@@ -90,6 +132,11 @@ class OrderPaymentController extends Controller
             return response()->json(['error' => 'Order not found'], 404);
         }
 
+        // a callback about an earlier try of this order: the money needs a human
+        if ($payId && $payId !== $order->tbc_pay_id) {
+            Log::warning('Shop payment callback for an older payment of the order', ['order_id' => $order->id, 'pay_id' => $payId, 'current' => $order->tbc_pay_id]);
+        }
+
         $gateway = PaymentGateways::forRecord($order->payment_gateway, self::CHANNEL);
 
         try {
@@ -99,7 +146,7 @@ class OrderPaymentController extends Controller
             return response()->json(['error' => 'Could not verify payment'], 500);
         }
 
-        $this->applyStatus($order, $gateway, $raw, 'callback');
+        OrderLifecycleService::notify_seller($order, OrderLifecycleService::apply_payment_status($order, $gateway, $raw));
 
         return response()->json(['ok' => true]);
     }
@@ -121,7 +168,7 @@ class OrderPaymentController extends Controller
 
         try {
             $raw = $gateway->getStatus($order->tbc_pay_id) ?? $order->tbc_pay_status;
-            $this->applyStatus($order, $gateway, $raw, 'status');
+            OrderLifecycleService::notify_seller($order, OrderLifecycleService::apply_payment_status($order, $gateway, $raw));
         } catch (\Exception $e) {
             // Gateway unreachable — answer with what we already know
         }
@@ -131,78 +178,7 @@ class OrderPaymentController extends Controller
             'payment_state'  => $gateway->state($order->tbc_pay_status),
             'gateway'        => $gateway->name(),
             'status'         => $order->status,
-            'total'          => $this->calculateOrderTotal($order),
+            'total'          => OrderService::totals($order)['total'],
         ]);
-    }
-
-    /**
-     * Stores a fresh raw status and moves the order on: paid → confirmed (+ the
-     * seller is notified the first time), failed / expired → stock given back
-     * once. Shared by callback() and status(), which can both see a result first.
-     */
-    private function applyStatus(Order $order, PaymentGateway $gateway, ?string $raw, string $source): void
-    {
-        if ($raw === null || $raw === $order->tbc_pay_status) return;
-
-        $order->tbc_pay_status = $raw;
-        $was_confirmed = $order->confirm == 1;
-        $state = $gateway->state($raw);
-
-        if ($state === PaymentGateway::STATE_PAID) {
-            $order->status               = 'paid';
-            $order->confirm              = 1;
-            $order->status_updating_data = now();
-        } elseif (in_array($state, [PaymentGateway::STATE_FAILED, PaymentGateway::STATE_EXPIRED], true)
-            && $order->status !== 'payment_failed' && $order->status !== 'paid') {
-            $order->status               = 'payment_failed';
-            $order->status_updating_data = now();
-            $this->restockOrder($order);
-        }
-
-        $order->save();
-
-        // A successful online payment IS the buyer's confirmation — no
-        // separate "confirm by email" step is required for this payment
-        // type, so notify the seller/site the first time this order becomes
-        // confirmed rather than waiting on an email click that will never come.
-        if (!$was_confirmed && $order->confirm == 1) {
-            try {
-                (new \App\Http\Controllers\Api\User\Admin\Shop\OrderController)->send_order_mail_ot_admin($order->user, $order);
-            } catch (\Exception $e) {
-                Log::error("Shop payment {$source}: seller notification failed", ['error' => $e->getMessage()]);
-            }
-        }
-    }
-
-    private function calculateOrderTotal(Order $order): float
-    {
-        $items = Order_products::where('order_id', $order->id)->get();
-        $total = $items->sum(function ($item) {
-            // Use the price snapshotted at order creation — never the option's
-            // current price, which may have changed since checkout.
-            if ($item->total_price !== null) {
-                return floatval($item->total_price);
-            }
-            $option = Product_option::find($item->product_option_id);
-            return $option ? \App\Services\ProductService::option_sale_price($option) * $item->quantity : 0;
-        });
-
-        if ($order->shiping) {
-            $total += floatval($order->shiping);
-        }
-
-        if ($order->discount) {
-            $total = $total * (1 - floatval($order->discount) / 100);
-        }
-
-        return round($total, 2);
-    }
-
-    // Gives back exactly the stock order placement took for this order
-    // (OrderPlacementService::release_stock) — nothing for made-to-order lines
-    // that never reserved any, and never twice (callback + status poll).
-    private function restockOrder(Order $order): void
-    {
-        \App\Services\OrderPlacementService::release_stock($order);
     }
 }

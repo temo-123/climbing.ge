@@ -38,7 +38,7 @@ class FilmsController extends Controller
     }
 
     public function get_film(Request $request){
-        $film = Film::where('published', '=', 1)->where('url_title', '=', $request->url_title)->first();
+        $film = Film::where('published', '=', 1)->where('url_title', '=', $request->url_title)->firstOrFail();
         return FilmService::get_film_on_page_use_locale($film, $request->locale);
     }
 
@@ -64,6 +64,7 @@ class FilmsController extends Controller
             // dd($films_likes);
 
             // $mostly_likes = array_search(max($films_likes), $films_likes);
+            if (!$films_likes) return [];   // no published films
             $mostly_likes = max($films_likes);
             // dd($mostly_likes);
 
@@ -98,33 +99,6 @@ class FilmsController extends Controller
         }
         else{
             return 'Plees login!';
-        }
-    }
-
-    public function films_search(Request $request)
-    {
-        if ($query != "") {
-            $count_articles = 0;
-            // $count_articles = Film::where('published', '=', 1)->Where('url_title', 'LIKE', '%'.$query.'%')->count();
-            // dd($count_articles);
-            if ($count_articles > 0) {
-                // $global_articles = Article::
-                //                             where('published', '=', 1)->
-                //                             where('category', '!=', 'news')->
-                //                             where('category', '!=', 'security')->
-                //                             where('category', '!=', 'event')->
-                //                             where('category', '!=', 'partner')->
-                //                             Where('url_title', 'LIKE', '%'.$query.'%')->
-                //                             get();
-                // $articles = GetArticlesService::get_locale_article($global_articles);
-                // return $articles;
-            }
-            else {
-                return '0 articles is fined. Try to search again !';
-            }
-        }
-        else {
-            return 'No Details found. Try to search again !';
         }
     }
 }

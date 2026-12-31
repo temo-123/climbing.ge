@@ -1,0 +1,14 @@
+{
+    "private": true,
+    "name": "climbing.ge-e2e",
+    "description": "Browser tests (docs/BACKEND/E2E_TESTS.md). Separate from the site's own package.json on purpose.",
+    "scripts": {
+        "test": "playwright test",
+        "test:headed": "playwright test --headed",
+        "report": "playwright show-report",
+        "browser": "playwright install chromium"
+    },
+    "devDependencies": {
+        "@playwright/test": "1.61.1"
+    }
+}

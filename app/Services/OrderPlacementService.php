@@ -43,6 +43,9 @@ class OrderPlacementService
     const MANUAL_PAYMENTS  = ['deliverd_payment', 'mony_transfer', 'online_payment'];
     const DELIVERY_METHODS = ['delivery', 'self_delivery'];
 
+    // most pieces of one item in a website order
+    const WEBSITE_MAX_QTY = 1000;
+
     // users.phone_number with the usual formatting stripped, so "+995 599 12-34-56"
     // matches a typed "599123456".
     const PHONE_DIGITS_SQL = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone_number, ' ', ''), '-', ''), '+', ''), '(', ''), ')', ''), '.', '')";
@@ -79,8 +82,15 @@ class OrderPlacementService
         }
 
         $code = $sale_code ? self::valid_sale_code($sale_code) : null;
+        // never charge the full price silently to a buyer who counts on the discount
+        if ($sale_code && !$code) {
+            throw new OrderPlacementException('This discount code is no longer valid. The order was not placed.', 'sale_code_invalid');
+        }
         // Discounts don't stack — whichever benefits the customer most.
-        $discount = max((float) (self::partner_for_user($buyer->id)['discount'] ?? 0), (float) ($code->discount ?? 0));
+        $partner_discount = (float) (self::partner_for_user($buyer->id)['discount'] ?? 0);
+        $discount = max($partner_discount, (float) ($code->discount ?? 0));
+        // the partner discount won → the code isn't used, so a one-time code stays valid
+        if ($code && (float) $code->discount <= $partner_discount) $code = null;
 
         return self::place([
             'kind'            => self::KIND_WEBSITE,
@@ -223,6 +233,27 @@ class OrderPlacementService
                 ->whereIn('id', array_filter(array_column($lines, 'combination_id')))
                 ->get()->keyBy('id');
 
+            // Customers can only order what the shop shows, in a sane amount.
+            if ($is_website) {
+                foreach ($lines as $line) {
+                    if ($line['quantity'] > self::WEBSITE_MAX_QTY) {
+                        throw new OrderPlacementException('At most ' . self::WEBSITE_MAX_QTY . ' pieces per item — contact us for a bigger order', 'invalid_quantity');
+                    }
+                    $product = ($line['combination_id'] ? $combos->get($line['combination_id']) : $options->get($line['product_option_id']))?->product;
+                    if ($product && (int) $product->published === 0) {
+                        throw new OrderPlacementException('This product is no longer available', 'product_unavailable');
+                    }
+                }
+            }
+
+            // A one-time code is locked, so two orders at the same moment can't both use it.
+            if (!empty($d['sale_code']) && $d['sale_code']->one_time_code) {
+                $locked_code = Sale_code::whereKey($d['sale_code']->id)->lockForUpdate()->first();
+                if (!$locked_code || $locked_code->used_at) {
+                    throw new OrderPlacementException('This discount code was already used', 'sale_code_used');
+                }
+            }
+
             $subtotal = 0.0;
             foreach ($lines as $i => $line) {
                 // option combination: its own price + discount (docs/FUNCTIONS_DOCS/shop/option_combinations.md)
@@ -357,6 +388,7 @@ class OrderPlacementService
                 'delivery_price'       => $is_website ? null : ($d['delivery_method'] === 'delivery' ? $shipping : null),
                 'payment'              => $d['payment'],
                 'discount'             => self::discount_string($d['discount'] ?? 0),
+                'sale_code_id'         => $d['sale_code']->id ?? null,
                 'status'               => $d['status'] ?? 'pending',
                 'confirm'              => $d['confirm'] ?? 0,
                 'status_updating_data' => now(),
@@ -433,16 +465,70 @@ class OrderPlacementService
                     $option_id = is_array($part) ? (int) ($part['id'] ?? 0) : (int) $part;
                     $per_unit  = is_array($part) ? max(1, (int) ($part['qty'] ?? 1)) : 1;
                     if (!$option_id) continue;
-                    DB::table('warehouses_product_options')
-                        ->where('warehouse_id', $line->stock_warehouse_id)
-                        ->where('product_option_id', $option_id)
-                        ->increment('quantity', $line->quantity * $per_unit);
+                    self::return_stock((int) $line->stock_warehouse_id, $option_id, $line->quantity * $per_unit);
                 }
+                $line->released_warehouse_id = $line->stock_warehouse_id;   // retake_stock() needs it
                 $line->stock_warehouse_id = null;
                 $line->save();
                 $released += $line->quantity;
             }
             return $released;
+        });
+    }
+
+    /** +$quantity; the row is made again when the warehouse page deleted it (stock set to 0). */
+    private static function return_stock(int $warehouse_id, int $option_id, int $quantity): void
+    {
+        $rows = DB::table('warehouses_product_options')->where('warehouse_id', $warehouse_id)->where('product_option_id', $option_id);
+        if ((clone $rows)->increment('quantity', $quantity)) return;
+        if (!Warehouse::whereKey($warehouse_id)->exists() || !Product_option::whereKey($option_id)->exists()) return;   // deleted meanwhile
+        DB::table('warehouses_product_options')->insert([
+            'warehouse_id' => $warehouse_id, 'product_option_id' => $option_id, 'quantity' => $quantity,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    /**
+     * Take the stock release_stock() gave back once more (payment retry, late payment,
+     * reopened order). All or nothing — unless $force: then every line that still fits
+     * is taken and the names of the others are returned.
+     * @return string[]
+     * @throws OrderPlacementException out_of_stock
+     */
+    public static function retake_stock(Order $order, bool $force = false): array
+    {
+        return DB::transaction(function () use ($order, $force) {
+            $short = [];
+            $lines = Order_products::where('order_id', $order->id)->whereNull('stock_warehouse_id')->lockForUpdate()->get();
+            foreach ($lines as $line) {
+                $warehouse_id = $line->released_warehouse_id;
+                // released before that column existed: a website line that isn't made to order had stock
+                if (!$warehouse_id && !$order->is_custom && $line->product_option_id && !ProductService::is_made_to_order($line->sale_type)) {
+                    $warehouse_id = Warehouse::where('general', 1)->value('id');
+                }
+                if (!$warehouse_id) continue;   // never reserved anything
+
+                $parts = $line->combination_options ?: [$line->product_option_id];
+                try {
+                    DB::transaction(function () use ($parts, $line, $warehouse_id) {
+                        foreach ($parts as $part) {
+                            $option_id = is_array($part) ? (int) ($part['id'] ?? 0) : (int) $part;
+                            $per_unit  = is_array($part) ? max(1, (int) ($part['qty'] ?? 1)) : 1;
+                            if (!$option_id || !self::take_stock((int) $warehouse_id, $option_id, $line->quantity * $per_unit)) {
+                                throw new OrderPlacementException('Not enough stock for: ' . ($line->product_title ?: $line->option_name ?: '#' . $line->id), 'out_of_stock');
+                            }
+                        }
+                    });
+                } catch (OrderPlacementException $e) {
+                    if (!$force) throw $e;
+                    $short[] = $line->quantity . ' × ' . trim(($line->product_title ?: '#' . $line->id) . ' ' . $line->option_name);
+                    continue;
+                }
+                $line->stock_warehouse_id = $warehouse_id;
+                $line->released_warehouse_id = null;
+                $line->save();
+            }
+            return $short;
         });
     }
 
@@ -570,6 +656,7 @@ class OrderPlacementService
         $discount_pct = max($partner_pct, $code_pct);
         $source = $discount_pct <= 0 ? null : ($code_pct > $partner_pct ? 'code' : 'partner');
         $code_status = !$sale_code ? null : (!$code ? 'invalid' : ($code_pct > $partner_pct ? 'applied' : 'not_better'));
+        if ($code_status === 'invalid') $issues[] = ['code' => 'sale_code_invalid'];
         $discount_amount = $discount_pct > 0 ? round($subtotal * $discount_pct / 100, 2) : 0.0;
 
         // Shipping: region rule of the chosen address.
@@ -821,14 +908,14 @@ class OrderPlacementService
 
         $users = User::query()
             ->where(function ($w) use ($name, $surname, $email, $phone) {
-                if (mb_strlen($email) >= 3)   $w->orWhere('email', 'like', '%' . addcslashes($email, '%_') . '%');
+                if (mb_strlen($email) >= 3)   $w->orWhere('email', 'like', '%' . addcslashes($email, '%_\\') . '%');
                 if (strlen($phone) >= 4)      $w->orWhereRaw(self::PHONE_DIGITS_SQL . ' like ?', ['%' . substr($phone, -9) . '%']);
                 if (mb_strlen($name) >= 2 && mb_strlen($surname) >= 2) {
-                    $w->orWhere(fn($n) => $n->where('name', 'like', addcslashes($name, '%_') . '%')->where('surname', 'like', addcslashes($surname, '%_') . '%'));
+                    $w->orWhere(fn($n) => $n->where('name', 'like', addcslashes($name, '%_\\') . '%')->where('surname', 'like', addcslashes($surname, '%_\\') . '%'));
                 } elseif (mb_strlen($name) >= 2) {
-                    $w->orWhere('name', 'like', addcslashes($name, '%_') . '%');
+                    $w->orWhere('name', 'like', addcslashes($name, '%_\\') . '%');
                 } elseif (mb_strlen($surname) >= 2) {
-                    $w->orWhere('surname', 'like', addcslashes($surname, '%_') . '%');
+                    $w->orWhere('surname', 'like', addcslashes($surname, '%_\\') . '%');
                 }
             })
             ->with('partner_organization_member.organization:id,name,discount')

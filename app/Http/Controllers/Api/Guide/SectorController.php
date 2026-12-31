@@ -575,7 +575,7 @@ class SectorController extends Controller
 
 	public function get_sector_data_for_model(Request $request)
     {
-        $sector = Sector::where('id', '=', $request->sector_id)->first();
+        $sector = Sector::where('id', '=', $request->sector_id)->firstOrFail();
                 
         $images = $sector->images->take(6)->map(function ($img) {
             $img->has_original = file_exists(public_path('images/sector_img/origin_img/' . $img->image));
@@ -605,7 +605,7 @@ class SectorController extends Controller
 
     public function get_sector_images(Request $request)
     {
-        $sector = Sector::where('id',strip_tags($request->sector_id))->first();
+        $sector = Sector::where('id',strip_tags($request->sector_id))->firstOrFail();
         return $sector->images->map(function ($img) {
             $img->has_original = file_exists(public_path('images/sector_img/origin_img/' . $img->image));
             return $img;

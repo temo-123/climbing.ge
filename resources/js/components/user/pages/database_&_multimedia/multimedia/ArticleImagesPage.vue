@@ -362,6 +362,9 @@
             }
         },
         
+        beforeUnmount() {
+            document.removeEventListener('keydown', this.on_key);
+        },
         mounted() {
             this.fetchImages();
             this.setupKeyboardNavigation();
@@ -726,7 +729,7 @@
             },
             
             setupKeyboardNavigation() {
-                document.addEventListener('keydown', (event) => {
+                this.on_key = (event) => {
                     if (!this.selectedImage) return;
                     
                     switch (event.key) {
@@ -742,7 +745,8 @@
                             this.previousImage();
                             break;
                     }
-                });
+                };
+                document.addEventListener('keydown', this.on_key);
         }
     }
 }

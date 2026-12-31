@@ -18,7 +18,6 @@ class ShopOrderToolsService
 {
     // free-text statuses from several flows: the ones that are already on the way / done
     const SENT_STATUSES = ['Order has been sent', 'sent', 'Sent', 'shipped', 'Shipped'];
-    const CANCELLED = 'cancelled';
 
     /** confirmed, open (not sent / delivered / cancelled / failed) */
     public static function open_query()
@@ -100,16 +99,14 @@ class ShopOrderToolsService
         return Order::where(fn ($q) => $q->whereNull('confirm')->orWhere('confirm', 0))
             ->where(fn ($q) => $q->where('is_custom', 0)->orWhereNull('is_custom'))
             ->whereIn('payment', ['deliverd payment', 'deliverd_payment'])
-            ->where(fn ($q) => $q->whereNull('status')->orWhereNotIn('status', OrderStatisticsService::CANCELLED_STATUSES));
+            // only orders nobody touched: one staff already work on (or delivered) is never cancelled
+            ->where(fn ($q) => $q->whereNull('status')->orWhereIn('status', ['', 'pending']));
     }
 
-    /** cancel an unconfirmed order: stock back, status cancelled */
-    public static function auto_cancel(Order $o): void
+    /** cancel an unconfirmed order: stock back, status cancelled; false = it was confirmed meanwhile */
+    public static function auto_cancel(Order $o): bool
     {
-        DB::transaction(function () use ($o) {
-            OrderPlacementService::release_stock($o);
-            $o->forceFill(['status' => self::CANCELLED, 'auto_cancelled_at' => now(), 'status_updating_data' => now()])->save();
-        });
+        return OrderLifecycleService::auto_cancel($o);
     }
 
     // ───────────── abandoned carts ─────────────

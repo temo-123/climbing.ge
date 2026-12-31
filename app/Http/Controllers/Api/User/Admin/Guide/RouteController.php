@@ -253,7 +253,7 @@ class RouteController extends Controller
     public function get_route_editing_data(Request $request)
     {
         if ($auth = PermissionService::authorize('route', 'show')) return $auth;
-        $route = Route::where('id',strip_tags($request->route_id))->first();
+        $route = Route::where('id',strip_tags($request->route_id))->firstOrFail();
 
         // Always include json and sector_image_id so the frontend can reliably reset
         // stale values — null means this route has no saved drawing yet.

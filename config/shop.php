@@ -20,6 +20,7 @@ return [
     // ── shop orders / products ──
     'order_confirm_reminder_hours'    => (int) env('SHOP_ORDER_CONFIRM_REMINDER_HOURS', 24),
     'order_unconfirmed_cancel_days'   => (int) env('SHOP_ORDER_UNCONFIRMED_CANCEL_DAYS', 5),
+    'order_unpaid_online_expire_hours' => (int) env('SHOP_ORDER_UNPAID_ONLINE_EXPIRE_HOURS', 2),   // unpaid online order → stock back
     'abandoned_cart_hours'            => (int) env('SHOP_ABANDONED_CART_HOURS', 24),   // cart untouched this long → one reminder
     'low_stock_default'               => (int) env('SHOP_LOW_STOCK_DEFAULT', 0),       // used when an option has no own minimum (0 = off)
 ];

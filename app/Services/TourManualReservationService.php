@@ -92,7 +92,7 @@ class TourManualReservationService
         self::fill($r, $data, $tour);
         $r->guide_id = self::guide_for($data, $tour, $by, $r);
         TourGuideService::apply_commission($r);
-        $r->save();
+        TourTripService::save_within_capacity($r, $tour, !empty($data['ignore_capacity']) || $r->status !== null);
 
         $notify_guest = !empty($data['notify_guest']) && $r->email;
         if (!array_key_exists('confirmed', $data) || !empty($data['confirmed'])) {
@@ -115,7 +115,7 @@ class TourManualReservationService
         if (array_key_exists('source', $data) && $r->source !== null) $r->source = $data['source'];
         self::fill($r, $data, $tour);
         TourGuideService::apply_commission($r);
-        $r->save();
+        TourTripService::save_within_capacity($r, $tour, !empty($data['ignore_capacity']) || $r->status !== null);
         return $r->fresh();
     }
 

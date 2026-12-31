@@ -26,6 +26,7 @@ use App\Models\PartnerOrganization\PartnerOrganizationMember;
 use App\Services\ProductService;
 use App\Services\PermissionService;
 use App\Services\CoefficientService;
+use App\Services\OrderLifecycleService;
 use App\Services\OrderService;
 use App\Services\OrderPlacementService;
 use App\Services\OrderStatisticsService;
@@ -86,7 +87,7 @@ class OrderController extends Controller
         if ($auth = PermissionService::authorize('order', 'show')) return $auth;
         $user_products = Auth::user()->products->first();
         
-        if($user_products->count() > 0){
+        if($user_products){   // null: the user sells nothing
             return $user_products->orders;
         }
         return [];
@@ -128,6 +129,11 @@ class OrderController extends Controller
         // endpoint for every real customer).
         $user = auth('sanctum')->user();
         if($user){
+            $request->validate([
+                'product_id' => 'required|integer|exists:products,id',
+                'form_data.number' => 'required|max:50',
+                'form_data.text' => 'required|string|max:5000',
+            ]);
             $actyve_product = Product::where('id', '=', $request->product_id)->first();
             $actyve_product_user = $actyve_product->user->first();
 
@@ -151,7 +157,8 @@ class OrderController extends Controller
                 "message" => $request->form_data['text']
             ];
 
-            Notification::route('mail', $actyve_product_user->email)->notify(new SelerCastamProdactionNotification($info));
+            // a product without a seller account → the shop's own address
+            Notification::route('mail', optional($actyve_product_user)->email ?: optional(Site::first())->email)->notify(new SelerCastamProdactionNotification($info));
             Notification::route('mail', $user->email)->notify(new BuyerCastamProdactionNotification($user->lang));
 
             return 'Thank you for message!';
@@ -267,7 +274,8 @@ class OrderController extends Controller
     // Accepts an explicit $user so this can be called from contexts with no
     // authenticated session (e.g. the unauthenticated TBC payment callback) —
     // falls back to Auth::user() for the existing buyer-confirms-by-email path.
-    public function send_order_mail_ot_admin($user = null, $order = null)
+    // $note / $short: OrderLifecycleService::NOTE_* and the lines without stock
+    public function send_order_mail_ot_admin($user = null, $order = null, ?string $note = null, array $short = [])
     {
         $user = $user ?: Auth::user();
         $order_info = array(
@@ -276,6 +284,8 @@ class OrderController extends Controller
             'user_id' => $user->id,
             // the mail lists the order's products (MailProductService::order_lines)
             'order_id' => $order ? $order->id : null,
+            'note' => $note,
+            'short' => $short,
         );
         $site_data = Site::first();
         // dd($site_data);
@@ -467,14 +477,11 @@ class OrderController extends Controller
             return response()->json(['error' => 'Invalid verification link'], 400);
         }
 
-        if ($order->confirm == 1) {
-            return response()->json(['error' => 'Order already confirmed'], 400);
+        try {
+            OrderLifecycleService::confirm($order);
+        } catch (OrderPlacementException $e) {
+            return response()->json(['error' => $e->getMessage(), 'code' => $e->reason], 400);
         }
-
-        $order['confirm'] = 1;
-        $order['status'] = 'treatment';
-        $order['status_updating_data'] = date("Y-m-d H:i:s");
-        $order->update();
 
         (new static)->send_order_mail_ot_admin(null, $order);
 
@@ -516,9 +523,14 @@ class OrderController extends Controller
         // earlier step as done (OrderStatusService, docs/FUNCTIONS_DOCS/shop/order_status_mails.md).
         $changed = !OrderStatusService::same($order->status, $status);
 
-        $order['status'] = $status;
-        $order['status_updating_data'] = date("Y-m-d H:i:s");
-        $order->update();
+        // cancel = stock back; reopening a cancelled order takes it again (order_lifecycle.md)
+        if ($changed) {
+            try {
+                OrderLifecycleService::set_staff_status($order, $status);
+            } catch (OrderPlacementException $e) {
+                return $e->response();
+            }
+        }
 
         $mailed = false;
         if ($changed) {
@@ -529,7 +541,11 @@ class OrderController extends Controller
             }
         }
 
-        return response()->json(['message' => 'Status updated', 'status' => $order->status, 'mailed' => (bool) $mailed]);
+        return response()->json([
+            'message' => 'Status updated', 'status' => $order->status, 'mailed' => (bool) $mailed,
+            // the money doesn't go back by itself
+            'refund_needed' => $changed && OrderLifecycleService::is_cancelled($order) && strtoupper((string) $order->tbc_pay_status) === 'SUCCEEDED',
+        ]);
     }
 
     // Mail goes to the order's buyer, never the admin changing the status:
@@ -673,6 +689,9 @@ class OrderController extends Controller
 
         if ((int) $order->confirm === 1) {
             return response()->json(['error' => 'Order already confirmed', 'code' => 'already_confirmed'], 400);
+        }
+        if (OrderLifecycleService::is_closed($order)) {
+            return response()->json(['error' => 'This order was cancelled. Please place a new order.', 'code' => 'cancelled'], 400);
         }
         if (OrderService::payment_method($order) !== 'cash_on_delivery') {
             return response()->json(['error' => 'This order is confirmed by its payment', 'code' => 'not_cash_order'], 400);

@@ -7,6 +7,7 @@ use App\Models\Guide\Donation;
 use App\Services\Payment\PaymentGateway;
 use App\Services\Payment\PaymentGateways;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -23,7 +24,7 @@ class DonationPaymentController extends Controller
             return response()->json(['message' => 'Online donations are currently unavailable.'], 503);
         }
 
-        $request->validate(['amount' => 'required|numeric|min:1']);
+        $request->validate(['amount' => 'required|numeric|min:1|max:100000', 'comment' => 'nullable|string|max:1000']);
 
         $authUser = auth('sanctum')->user();
 
@@ -52,11 +53,9 @@ class DonationPaymentController extends Controller
             $country     = $request->country;
             $age         = $request->age;
 
+            // a typed e-mail proves nothing: linked to an account only when that address
+            // is verified (GuestDataLinkingService), never here
             $userId = null;
-            if ($email) {
-                $matched = \App\Models\User::where('email', $email)->first();
-                if ($matched) $userId = $matched->id;
-            }
         }
 
         $donation = Donation::create([
@@ -211,11 +210,7 @@ class DonationPaymentController extends Controller
     // GET /api/get_donation/tbc_info  (bank transfer details for Georgian users)
     public function get_tbc_info(Request $request)
     {
-        $ip = trim(explode(',', (string) (
-            $request->header('CF-Connecting-IP')
-            ?? $request->header('X-Forwarded-For')
-            ?? $request->ip()
-        ))[0]);
+        $ip = (string) $request->ip();   // real visitor behind Cloudflare: TrustProxies
 
         if (!$this->isGeorgianIp($ip)) {
             return response()->json(['allowed' => false]);
@@ -236,9 +231,14 @@ class DonationPaymentController extends Controller
             return app()->environment('local', 'development');
         }
 
+        if (!filter_var($ip, FILTER_VALIDATE_IP)) return false;
+        $key = 'geo_country:' . $ip;
+        if (Cache::has($key)) return Cache::get($key) === 'GE';
+
         try {
             $response = Http::timeout(3)->get("http://ip-api.com/json/{$ip}?fields=countryCode");
             if ($response->successful()) {
+                Cache::put($key, (string) $response->json('countryCode'), now()->addDay());
                 return $response->json('countryCode') === 'GE';
             }
         } catch (\Exception $e) {

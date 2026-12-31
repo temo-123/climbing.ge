@@ -8,6 +8,7 @@
                     <p class="text-muted">
                         {{ $t('user.checkout.payment_cancelled_notice', { id: orderId }) }}
                     </p>
+                    <PayOrderButton v-if="orderId" :order_id="orderId" />
                     <router-link :to="{ name: 'userPurchases' }" class="btn btn-primary mt-3">
                         {{ $t('user.checkout.view_my_orders') }}
                     </router-link>
@@ -18,7 +19,10 @@
 </template>
 
 <script>
+import PayOrderButton from '../../items/orders/PayOrderButton.vue'
+
 export default {
+    components: { PayOrderButton },
     computed: {
         orderId() {
             return this.$route.query.order_id || ''

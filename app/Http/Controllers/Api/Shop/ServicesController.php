@@ -48,7 +48,7 @@ class ServicesController extends Controller
     
     public function get_service_images(Request $request)
     {
-        $service = Service::where('id', '=', $request->service_id)->first();
+        $service = Service::where('id', '=', $request->service_id)->firstOrFail();
         
         if($service->service_images){
             return $service->service_images;

@@ -12,7 +12,7 @@ Route::prefix('summit')->group(function () {
         Route::get('/show/{url_title}', 'show');
         Route::get('/routes/{id}', 'get_routes_for_summit');
         Route::get('/ascents/{url_title}', 'get_ascents');
-        Route::post('/ascent/{summit_id}', 'submit_ascent');
+        Route::post('/ascent/{summit_id}', 'submit_ascent')->middleware('throttle:public_form');
         Route::get('/my_ascents', 'my_ascents')->middleware('auth:sanctum');
     });
 });

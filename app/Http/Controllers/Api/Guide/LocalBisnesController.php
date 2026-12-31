@@ -170,14 +170,14 @@ class LocalBisnesController extends Controller
 
     public function get_bisnes_images(Request $request)
     {
-        $bisnes = Suport_local_bisnes::where('id', '=', $request->bisnes_id)->first();
+        $bisnes = Suport_local_bisnes::where('id', '=', $request->bisnes_id)->firstOrFail();
 
         return $bisnes->bisnes_images;
     }
 
     public function get_bisnes_article_relation(Request $request)
     {
-        $bisnes = Suport_local_bisnes::where('id', '=', $request->bisnes_id)->first();
+        $bisnes = Suport_local_bisnes::where('id', '=', $request->bisnes_id)->firstOrFail();
 
 
         return $bisnes->articles;

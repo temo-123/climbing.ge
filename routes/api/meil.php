@@ -6,7 +6,7 @@ Route::group(['namespace'=>'Api\Meil'], function() {
     /*
     *   Mails routes
     */
-    Route::apiResource('/message', 'MessageController')->only(['store']);
+    Route::apiResource('/message', 'MessageController')->only(['store'])->middleware('throttle:public_form');
 
     /*
     *   Editing routes

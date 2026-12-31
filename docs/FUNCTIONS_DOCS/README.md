@@ -47,6 +47,7 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Training warm-up & cool-down: trainings marked warm-up / cool-down / both for chosen categories (fingerboard, yoga, …), optional warm-up + cool-down blocks per plan day (any workout allowed), app API `warmups` / `cooldowns`, planner never picks them as a session | [training/warmup_cooldown.md](training/warmup_cooldown.md) |
 | Admin training forms: plan form as numbered steps (basics → week → warm-up & cool-down → Georgian → review with checks), leave confirmation, error display, steps editor (collapse, reorder, bulk / per-phase image upload), generate-steps rules, step validation | [training/admin_training_forms.md](training/admin_training_forms.md) |
 | Shop online payment: TBC Pay gateway, checkout payment step, callback & status, stock on failure | [shop/online_payment.md](shop/online_payment.md) |
+| Shop order after checkout: confirm, cancel, payment retry, late payment, expiry | [shop/order_lifecycle.md](shop/order_lifecycle.md) |
 | Donations: online payment (TBC), bank-transfer tab, guest donations, admin list | [global/donations.md](global/donations.md) |
 | Deleting things: what goes with what (cascade / keep / company records), order & reservation snapshots, image-file cleanup, `storage:orphan-images` | [../BACKEND/DATA_DELETION.md](../BACKEND/DATA_DELETION.md) |
 | Service maps: one map embed per service (guide / shop / blog / summit / films) in site global data, shown on each About us page; admin-only save | [global/service_maps.md](global/service_maps.md) |

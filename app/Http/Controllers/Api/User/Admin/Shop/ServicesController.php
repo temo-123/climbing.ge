@@ -52,7 +52,7 @@ class ServicesController extends Controller
     {
         if ($auth = PermissionService::authorize('services', 'show')) return $auth;
         
-        $service = Service::where('id', '=', $request->service_id)->first();
+        $service = Service::where('id', '=', $request->service_id)->firstOrFail();
         
         $data = [
             'global_service' => $service,

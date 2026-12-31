@@ -27,7 +27,7 @@ class MTPController extends Controller
 
     public function get_mtp_for_modal(Request $request)
     {
-        $mtp = Mtp::with('review')->where('id', strip_tags($request->mtp_id))->first();
+        $mtp = Mtp::with('review')->where('id', strip_tags($request->mtp_id))->firstOrFail();
         $mtp_pitchs = $mtp->pitchs()->with(['json.pitch'])->orderBy('num')->get();
 
         // Attach sector image filename to each pitch's json relation

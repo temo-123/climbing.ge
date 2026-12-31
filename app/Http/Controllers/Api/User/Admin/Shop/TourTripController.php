@@ -43,6 +43,11 @@ class TourTripController extends Controller
             'state' => 'nullable|in:cancelled,no_show',   // "expired" is only set by the system
             'reason' => 'nullable|string|max:500',
         ]);
+        // reopening needs free places again
+        if (!$request->input('state') && $r->status && ($tour = \App\Models\Shop\Tour::find($r->tour_id))) {
+            $full = TourTripService::capacity_problem($tour, $r->check_in, (int) $r->days, (int) $r->persons, $r->id);
+            if ($full) return response()->json(['message' => $full['message']], 422);
+        }
         $error = TourTripService::set_state($r, $request->input('state'), $request->input('reason'), 'staff');
         if ($error) return response()->json(['message' => $error], 422);
         return response()->json(['success' => true] + $this->details($r->fresh()));

@@ -10,6 +10,17 @@
             </div>
         </div>
 
+        <!-- the code was used or expired since the payment step: the buyer decides, never a silent full price -->
+        <div v-if="code_invalid" class="alert alert-warning d-flex flex-wrap align-items-center gap-2" role="alert">
+            <i class="fa fa-tag" aria-hidden="true"></i>
+            <div class="flex-grow-1">
+                <strong>{{ $t('user.co.code_invalid_title', { code: sale_code }) }}</strong>
+                <div>{{ $t('user.co.code_invalid_text') }}</div>
+            </div>
+            <router-link :to="{ name: 'orderPayment' }" class="btn btn-outline-primary btn-sm">{{ $t('user.co.code_other') }}</router-link>
+            <button type="button" class="btn btn-primary btn-sm" @click="drop_code">{{ $t('user.co.code_continue_without') }}</button>
+        </div>
+
         <!-- an order needs the buyer's details (ProfileCompletionService) -->
         <div v-if="profile_missing.length" class="alert alert-warning d-flex flex-wrap align-items-center gap-2">
             <i class="fa fa-id-card-o" aria-hidden="true"></i>
@@ -147,12 +158,14 @@ export default {
             payment: 'deliverd payment',
             placing: false,
             order_error: null,
+            code_refused: false,   // the server refused the code while placing the order
             gateway: { gateway: 'tbc', label: 'TBC' },
         }
     },
     computed: {
         address_id() { return parseInt(this.$route.params.adres, 10) || null },
         sale_code() { return this.$route.query.code || null },
+        code_invalid() { return !!this.sale_code && (this.code_refused || this.quote?.discount?.code?.status === 'invalid') },
         is_online() { return this.payment === 'online payment' },
         delivery_days() {
             return this.cart.length ? deliveryDays(this.cart.some(i => i.product && is_made_to_order(i.product.sale_type))) : null
@@ -169,6 +182,7 @@ export default {
             const q = this.quote
             if (!q) return ''
             const codes = q.issues.map(i => i.code)
+            if (this.code_invalid) return this.$t('user.co.code_invalid_block')
             if (codes.includes('empty')) return this.$t('user.checkout.empty_cart')
             if (codes.includes('profile_incomplete')) return this.$t('global.profile_complete.checkout_block')
             if (codes.includes('out_of_stock')) return this.$t('user.cart.fix_issues_to_checkout_tooltip')
@@ -178,7 +192,7 @@ export default {
             return ''
         },
         can_place() {
-            return !!this.quote && this.quote.can_place && !this.placing && !this.quote_loading
+            return !!this.quote && this.quote.can_place && !this.code_invalid && !this.placing && !this.quote_loading
         },
         profile_missing() {
             const issue = this.quote && this.quote.issues.find(i => i.code === 'profile_incomplete')
@@ -217,6 +231,11 @@ export default {
     methods: {
         open_profile_form() {
             this.$bus.$emit('profile-incomplete', { missing: this.profile_missing, reason: 'checkout' })
+        },
+        drop_code() {
+            this.code_refused = false
+            this.order_error = null
+            this.$router.replace({ query: { ...this.$route.query, code: undefined } }).then(() => this.refresh_quote())
         },
         reload() {
             return load_cart().then(cart => { this.cart = cart; return this.refresh_quote() })
@@ -268,6 +287,9 @@ export default {
                     // lang: TBC's payment page opens in the buyer's language
                     return axios.post('payment/shop/initiate/' + orderId, { lang: this.$i18n.locale === 'ka' ? 'ka' : 'en' }).then(payRes => {
                         window.location.href = payRes.data.payment_url
+                    }).catch(() => {
+                        // the order exists already: pay it from its own page, never place a second one here
+                        this.$router.push({ name: 'paymentCancel', query: { order_id: orderId } })
                     })
                 }
                 // The placed-order page loads this order to show its summary and the e-mail step.
@@ -275,7 +297,9 @@ export default {
             }).catch(error => {
                 const data = (error.response && error.response.data) || {}
                 if (data.code === 'profile_incomplete') this.open_profile_form()
-                if (data.code === 'online_payment_unavailable') {
+                if (['sale_code_invalid', 'sale_code_used'].includes(data.code)) {
+                    this.code_refused = true   // explained in its own banner
+                } else if (data.code === 'online_payment_unavailable') {
                     // the shop's gateway was switched off since the payment step: fall back to cash on delivery
                     this.payment = 'deliverd payment'
                     this.order_error = this.$t('user.checkout.online_payment_unavailable')

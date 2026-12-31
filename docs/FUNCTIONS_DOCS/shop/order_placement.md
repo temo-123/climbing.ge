@@ -26,9 +26,11 @@ Every order gets the same rules because they live in one transaction (`place()`)
 5. **Order row**: website orders keep the cost in `shiping`; manual orders keep the method in `shiping` and the cost in `delivery_price`, plus `warehouse_id`. Status / confirm per flow: website `pending` / 0 (COD confirms by e-mail, online by TBC); manual `pending` / 1, Pay Now `Order Complete` / 1 and always pickup.
 6. **Buyer** (manual): `custom_order_addresses` + pivot. The street address is stored only for delivery.
 7. **Account links** (manual, `orders_user`): `accounts_to_link()`, see below.
-8. **Sale code** (website): a one-time code is marked used. Discounts don't stack: max(partner, sale code).
+8. **Sale code** (website): the code row is locked and a one-time code is marked used (`sale_code_used` when another order was faster). A used, expired or unknown code stops the order (`sale_code_invalid`); it is never placed silently at the full price. It is only used up when it gave the discount, and comes back when the order is cancelled. Discounts don't stack: max(partner, sale code).
 
-Failed or abandoned online payment → `OrderPaymentController::restockOrder()` → `release_stock()`. It gives back only lines with a `stock_warehouse_id` and clears it, so the callback and the status poll can't restock twice, and made-to-order lines that never took stock get nothing back. Before this, every line was restocked, even ones that never reserved stock.
+What happens next (confirm, cancel, payment, expiry) is [order_lifecycle.md](order_lifecycle.md). Website orders also refuse unpublished products (`product_unavailable`) and more than 1000 pieces of one item.
+
+Failed or abandoned online payment → `OrderLifecycleService` → `release_stock()`. It gives back only lines with a `stock_warehouse_id` and clears it, so the callback and the status poll can't restock twice, and made-to-order lines that never took stock get nothing back. Before this, every line was restocked, even ones that never reserved stock.
 
 ## Checkout pages
 
@@ -37,6 +39,7 @@ Cart → **Delivery & payment** (`orderPaymentPageComponent`, `/order/decloratio
 - **No prices are computed in the browser.** Both steps show `POST set_order/checkout_quote` → `OrderPlacementService::quote_website()`. It uses the same rules as `place_website()`: DB prices, the region rule, the bigger of partner / sale-code discount (`discount.source`, `discount.code.status` = `applied` | `not_better` | `invalid`), and general-warehouse stock. It returns localized titles and images, `region` (with `missing_for_min` / `missing_for_free`), `issues` and `can_place`. It writes nothing; a one-time code isn't used up by a preview.
 - **Step 1, Delivery & payment:** address cards (with region name and Default badge) plus an inline new-address form with labels; payment cards (COD / TBC online); a discount code with a clear result. The Continue button is disabled with a reason (no address, below the minimum, stock).
 - **Step 2, Review:** delivery and payment cards with *Change* links, items with image / name / option / unit × qty, remove and fix-stock buttons, and a **Place order** / **Pay {total}** button that says what happens next.
+- **Code no longer valid on the review step:** a banner explains it, the order button is blocked, and the buyer picks "Continue without the code" or "Use another code". If the order was saved but the bank page couldn't open, the buyer goes to the order's "Try the payment again" page, so no second order is made.
 - **Bug fixed:** the sale code used to be passed as a route param outside the path. Vue Router drops those, so the review step always sent `sale_code: null` and codes were never applied. It now travels as `?code=`. The old `/:discount?` path segment is ignored, because the server always recomputes the discount.
 
 ## After checkout: the order-placed page

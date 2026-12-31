@@ -90,6 +90,10 @@
           this.db_images = this.images_prop
       },
     },
+      beforeUnmount() {
+          document.removeEventListener('keydown', this.on_key)
+          if (this.open_img) document.body.classList.remove('body_hiden')
+      },
       methods: {
           open_image(db_img){
               this.active_img = db_img
@@ -101,20 +105,19 @@
               this.add_image_keybord_actions()
           },
           add_image_keybord_actions(){
-              let that = this;
-              document.addEventListener('keydown', function (evt) {
-                if (evt.keyCode === 27) {
-                  that.close_image();
-                } else if (evt.keyCode === 37) {
-                  that.previes_image();
-                } else if (evt.keyCode === 39) {
-                  that.next_image();
-                }
-              }, { once: true });
+              // one listener while the viewer is open, removed with it
+              document.removeEventListener('keydown', this.on_key)
+              document.addEventListener('keydown', this.on_key)
+          },
+          on_key(evt){
+              if (evt.key === 'Escape') this.close_image()
+              else if (evt.key === 'ArrowLeft') this.previes_image()
+              else if (evt.key === 'ArrowRight') this.next_image()
           },
           close_image(){
             this.active_img = []
             this.open_img = false
+            document.removeEventListener('keydown', this.on_key)
   
             document.body.classList.remove('body_hiden') // on page scroling
           },

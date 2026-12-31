@@ -366,7 +366,7 @@ class ArticleController extends Controller
     {
         if ($auth = PermissionService::authorize('article', 'show')) return $auth;
         
-        $global_article = Article::where('id',strip_tags($request->id))->first();
+        $global_article = Article::where('id',strip_tags($request->id))->firstOrFail();
         $us_article = Locale_article::where('id',strip_tags($global_article->us_article_id))->first();
         $ka_article = Locale_article::where('id',strip_tags($global_article->ka_article_id))->first();
         // $ru_article = Locale_article::where('id',strip_tags($global_article->ru_article_id))->first();

@@ -319,7 +319,7 @@ class SectorController extends Controller
     public function get_sector_editing_data(Request $request)
     {
         if ($auth = PermissionService::authorize('sector', 'show')) return $auth;
-        $sector = Sector::where('id',strip_tags($request->sector_id))->first();
+        $sector = Sector::where('id',strip_tags($request->sector_id))->firstOrFail();
         $data = [
             'sector' => $sector,
             'article' => $sector->article,

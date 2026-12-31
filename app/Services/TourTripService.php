@@ -90,6 +90,24 @@ class TourTripService
         ];
     }
 
+    /**
+     * Saves a reservation only if its dates still have room, with the tour row locked: two
+     * guests taking the last places at the same moment can't both get them (the form request
+     * checks too, but before the row exists).
+     * @throws \Illuminate\Validation\ValidationException on form_data.check_in
+     */
+    public static function save_within_capacity(Tour_reservation $r, ?Tour $tour, bool $ignore_capacity = false): void
+    {
+        DB::transaction(function () use ($r, $tour, $ignore_capacity) {
+            if ($tour && !$ignore_capacity) {
+                $locked = Tour::whereKey($tour->id)->lockForUpdate()->first();
+                $full = $locked ? self::capacity_problem($locked, $r->check_in, (int) $r->days, (int) $r->persons, $r->id) : null;
+                if ($full) throw \Illuminate\Validation\ValidationException::withMessages(['form_data.check_in' => [$full['message']]]);
+            }
+            $r->save();
+        });
+    }
+
     // ───────────── states ─────────────
 
     /**

@@ -432,7 +432,7 @@ class TourController extends Controller
     public function get_editing_tour(Request $request)
     {
         if ($auth = PermissionService::authorize('tour', 'show')) return $auth;
-        $tour = Tour::where('id', '=', $request->tour_id)->first();
+        $tour = Tour::where('id', '=', $request->tour_id)->firstOrFail();
         
         $data = [
             'global_tour' => $tour,

@@ -192,7 +192,7 @@ class ProductController extends Controller
     public function get_product_editing_data(Request $request)
     {
         if ($auth = PermissionService::authorize('product', 'show')) return $auth;
-        $product = product::where('id', '=', $request->product_id)->first();
+        $product = product::where('id', '=', $request->product_id)->firstOrFail();
         $us_product = $product->us_product;
         // $ru_product = $product->ru_product;
         $ka_product = $product->ka_product;

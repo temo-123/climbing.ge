@@ -22,6 +22,7 @@ class OutdoorController extends Controller
     public function get_filtred_outdoor_spots(Request $request)
     {
         if ($auth = PermissionService::authorize('article', 'show')) return $auth;
+        $outdoors = $area_data = [];   // unknown region
 
         $region_article_count = Region::where('id', '=', $request->filter_id)->count();
         if($region_article_count > 0){

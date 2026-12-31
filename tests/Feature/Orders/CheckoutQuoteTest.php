@@ -66,7 +66,8 @@ class CheckoutQuoteTest extends OrderTestCase
             ->assertJsonPath('discount.code.status', 'applied')->assertJsonPath('discount.source', 'code');
 
         $this->quote($buyer, [$this->cart_line($p, 1)], $address, 'NOPE-' . uniqid())
-            ->assertJsonPath('discount.code.status', 'invalid')->assertJsonPath('discount.percent', 0);
+            ->assertJsonPath('discount.code.status', 'invalid')->assertJsonPath('discount.percent', 0)
+            ->assertJsonPath('can_place', false)->assertJsonPath('issues.0.code', 'sale_code_invalid');
 
         $this->partner(25, $buyer);
         $this->quote($buyer, [$this->cart_line($p, 1)], $address, $this->sale_code(15))

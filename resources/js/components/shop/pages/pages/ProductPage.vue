@@ -463,7 +463,7 @@ import { stock_message } from '../../../../services/shop/cartStock.js'
         mounted() {
             this.get_product()
             this.get_user_info()
-            this.$bus.$on('logged-in', () => this.get_user_info())
+            this.off_logged_in = this.$bus.$on('logged-in', () => this.get_user_info())
         },
         computed: {
             selectedOptionName() {
@@ -564,6 +564,7 @@ import { stock_message } from '../../../../services/shop/cartStock.js'
         },
         beforeUnmount() {
             if (this.buy_box_observer) this.buy_box_observer.disconnect()
+            if (this.off_logged_in) this.off_logged_in()
         },
         methods: {
             // sticky mobile buy bar shows once the buy box has scrolled above the viewport

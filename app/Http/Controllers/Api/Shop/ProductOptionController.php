@@ -24,7 +24,7 @@ class ProductOptionController extends Controller
 {
     public function get_activ_product_options(Request $request)
     {
-        $product = Product::where('id', '=', $request->product_id)->first();
+        $product = Product::where('id', '=', $request->product_id)->firstOrFail();
         $data = [
             'product' => $product,
             'options' => $product->product_options,

@@ -38,6 +38,22 @@ class TourTripToolsTest extends TourTestCase
         $this->assertSame('ka', $r->lang);
     }
 
+    public function test_capacity_is_checked_again_when_the_reservation_is_saved(): void
+    {
+        $tour = $this->tour(['daily_capacity' => 4, 'max_persons' => 10]);
+        $data = ['check_in' => now()->addDays(20)->format('Y-m-d'), 'days' => 1, 'persons' => 3, 'name' => 'A', 'email' => 'a@example.test'];
+        \App\Services\TourReservationService::create($data, $tour->id);
+
+        // both guests passed the form check before either row existed
+        try {
+            \App\Services\TourReservationService::create(['name' => 'B', 'email' => 'b@example.test'] + $data, $tour->id);
+            $this->fail('overbooked');
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $this->assertArrayHasKey('form_data.check_in', $e->errors());
+        }
+        $this->assertSame(1, \App\Models\Shop\Tour_reservation::where('tour_id', $tour->id)->count());
+    }
+
     public function test_daily_capacity_blocks_overbooking_and_ignores_closed_reservations(): void
     {
         $tour = $this->tour(['daily_capacity' => 5, 'max_persons' => 10]);

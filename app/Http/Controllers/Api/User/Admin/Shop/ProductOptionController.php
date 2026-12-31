@@ -35,7 +35,7 @@ class ProductOptionController extends Controller
     {
         if ($auth = PermissionService::authorize('product_option', 'show')) return $auth;
         
-        $product = Product::where('id', '=', $product_id)->first();
+        $product = Product::where('id', '=', $product_id)->firstOrFail();
         $data = [
             'product' => $product,
             // + stock per warehouse (pivot quantity) for the options table's Stock column

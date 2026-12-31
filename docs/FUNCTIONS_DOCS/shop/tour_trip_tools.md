@@ -2,6 +2,8 @@
 
 What a reservation needs after the booking form, from the guest's confirmation to the review. Code: `app/Services/TourTripService.php` (capacity, states, guest links, requests, reviews, trip sheet, days off, guide pick, fee statement), `app/Services/TourGuestMailService.php` (guest mail data, ka/us texts, `.ics`), `app/Console/Commands/TourTasks.php` (scheduled mails), `Api/Shop/TourGuestController` (public guest pages), `Api/User/Admin/Shop/TourTripController` (staff + guides). Migrations `2026_12_09_130000_tour_guest_and_guide_tools.php` and `2026_12_09_130100_add_lang_to_tour_reservations.php`.
 
+Capacity is checked in the form request and again while saving, with the tour row locked (`save_within_capacity`), so two guests can't both take the last places. Reopening a cancelled reservation also needs free places.
+
 Related: [tour_reservation_verification.md](tour_reservation_verification.md) (confirm link), [tour_guides.md](tour_guides.md) (guide in charge, 15 % fee), [tour_schedule.md](tour_schedule.md) (season, lead time, max group), [tour_gear.md](tour_gear.md) (trip details). The gear-rental link is **not** built: [PLANNED_tour_rental_link.md](PLANNED_tour_rental_link.md).
 
 ## Data

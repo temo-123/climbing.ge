@@ -22,6 +22,7 @@
                     <i class="fa fa-times-circle fa-4x text-danger mb-3 d-block"></i>
                     <h3>{{ $t('user.checkout.payment_failed') }}</h3>
                     <p class="text-muted">{{ $t('user.checkout.payment_not_completed', { id: orderId }) }}</p>
+                    <PayOrderButton :order_id="orderId" />
                     <router-link :to="{ name: 'userPurchases' }" class="btn btn-outline-secondary mt-3">
                         {{ $t('user.checkout.view_my_orders') }}
                     </router-link>
@@ -41,10 +42,11 @@
 </template>
 
 <script>
+import PayOrderButton from '../../items/orders/PayOrderButton.vue'
 import DonationInfoCard from '../../items/modal/orders/assets/DonationInfoCard.vue'
 
 export default {
-    components: { DonationInfoCard },
+    components: { DonationInfoCard, PayOrderButton },
     data() {
         return {
             orderId: null,

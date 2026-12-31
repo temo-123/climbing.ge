@@ -23,7 +23,7 @@ class ProductBrandController extends Controller
         return $returned_brands;
     }
     function get_brand(Request $request) {
-        $brand = Product_brand::where("id", "=", $request->id)->first();
+        $brand = Product_brand::where("id", "=", $request->id)->firstOrFail();
         $brand->us_brand;
         $brand->ka_brand;
         return $brand;

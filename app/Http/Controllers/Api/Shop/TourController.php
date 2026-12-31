@@ -109,7 +109,7 @@ class TourController extends Controller
     }
 
     function get_similar_tours(Request $request) {
-        $tour = Tour::where('id','=', $request->tour_id)->where("published", "=", 1)->first();
+        $tour = Tour::where('id','=', $request->tour_id)->where("published", "=", 1)->firstOrFail();
 
         $global_tours_count = Tour::where('category_id',strip_tags($tour->category_id))->count();
 

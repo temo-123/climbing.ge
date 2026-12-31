@@ -35,7 +35,8 @@ class RouteController extends Controller
 
     public function get_routes_by_category_array(Request $request)
     {
-        $searchTerms = $request->categories;
+        $searchTerms = array_filter((array) $request->categories);
+        if (!$searchTerms) return [];
         
         return Route::
                     where(function ($q) use ($searchTerms) {
@@ -234,7 +235,7 @@ class RouteController extends Controller
 
     public function get_route_for_modal(Request $request)
     {
-        $route = route::where('id',strip_tags($request->route_id))->first();
+        $route = route::where('id',strip_tags($request->route_id))->firstOrFail();
         $revs = $route->review->where('published', 1);
 
         $route['reviews_count'] = $revs->count();
