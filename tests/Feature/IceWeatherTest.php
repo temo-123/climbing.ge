@@ -155,6 +155,34 @@ class IceWeatherTest extends TestCase
         $this->assertEquals([1, -2.6], [$day['last_year'], $day['average']]);
     }
 
+    public function test_a_chosen_period(): void
+    {
+        $this->years = ['2022' => -8, '2023' => -6, '2024' => 2, '2025' => -2, '2026' => 1, '2027' => -5];
+        $this->fake_weather();
+        $this->artisan('app:ice-weather')->assertSuccessful();
+        $ask = fn ($from, $to) => $this->getJson("/api/get_ice_weather/{$this->area->id}?from=$from&to=$to");
+
+        // a past winter: compared with the year before it and with all other years, later ones too
+        $w = $ask('2024-01-10', '2024-01-19')->assertOk()->json();
+        $this->assertCount(10, $w['days']);
+        $s = $w['statistics'];
+        $this->assertEquals([10, 2, -6], [$s['now']['days'], $s['now']['t_mean'], $s['last_year']['t_mean']]);
+        $this->assertEquals([-4, [2022, 2027]], [$s['average']['t_mean'], $s['years']]);   // (−8 −6 −2 +1 −5) / 5
+        $this->assertEquals([-6, -4], [$w['days'][4]['last_year'], $w['days'][4]['average']]);
+
+        // over New Year, and into the forecast: totals count finished days only
+        $this->assertSame(11, $ask('2025-12-28', '2026-01-07')->json('statistics.now.days'));
+        $w = $ask('2027-01-15', '2027-01-26')->json();
+        $this->assertSame([12, 5], [count($w['days']), $w['statistics']['now']['days']]);
+
+        // wrong periods
+        foreach ([['2021-12-01', '2022-01-10'], ['2027-01-10', '2027-01-10'], ['2027-01-10', '2027-01-05'], ['2027-01-10', '2027-01-27'],
+            ['2027-01-20', '2027-01-22'], ['2025-01-01', '2026-06-01'], ['x', '2027-01-05'], ['2027-01-05', '']] as [$from, $to]) {
+            $ask($from, $to)->assertStatus(422);
+        }
+        $this->assertSame('2022-01-01', $this->page()['first_day']);
+    }
+
     public function test_without_earlier_years_there_is_no_comparison(): void
     {
         $this->fake_weather();

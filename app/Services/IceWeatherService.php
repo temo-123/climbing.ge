@@ -29,6 +29,7 @@ class IceWeatherService
     const REFRESH_DAYS = 3;        // the last days are read again: the weather model corrects them
     const SHOWN_DAYS = 90;         // history sent to the page
     const PERIODS = [14, 30, 90];  // statistics periods (finished days)
+    const MAX_PERIOD = 366;        // longest period a visitor can choose
     // Comparison with earlier years. Only the "historical forecast" API: the same models as our own
     // days. The climate archive (ERA5) is 1–2° colder in the mountains and would compare wrong.
     const HISTORY_FROM = '2022-01-01';
@@ -192,101 +193,133 @@ class IceWeatherService
         return $out;
     }
 
-    /** What the ice page shows. */
+    /** What the ice page shows: the last 90 days, the forecast, totals, ice trend and notes. */
     public static function for_article(Article $article): array
     {
         $now = Carbon::now(self::TZ);
         $today = $now->toDateString();
+        $yesterday = $now->copy()->subDay()->toDateString();
 
-        $rows = Article_weather_day::where('article_id', $article->id)
-            ->where('date', '>=', $now->copy()->subDays(self::SHOWN_DAYS)->toDateString())
-            ->orderBy('date')->get()->toBase()   // Eloquent's only() picks by id, not by date
-            // a past day that is still a forecast was never confirmed: not history
-            ->reject(fn ($r) => $r->date < $today && $r->is_forecast)->values();
-
+        $from = $now->copy()->subDays(self::SHOWN_DAYS)->toDateString();
+        $rows = self::rows($article, $from, '9999-12-31');
         if ($rows->isEmpty()) return ['available' => false];
 
-        $earlier = self::earlier_years($article, $now);
+        $others = self::other_years($article, $from, $rows->last()->date, $yesterday);
+        $by_date = $rows->keyBy('date');
+        $statistics = [];
+        foreach (self::PERIODS as $n) {
+            $statistics[$n] = self::statistics($by_date, $others, $now->copy()->subDays($n)->toDateString(), $yesterday);
+        }
+
         return [
             'available'  => true,
             'today'      => $today,
+            'first_day'  => max(self::HISTORY_FROM, Article_weather_day::where('article_id', $article->id)->min('date')),
             'updated_at' => $rows->max('updated_at')->toIso8601String(),
-            'days'       => $rows->map(fn ($r) => $r->only(['date', 't_min', 't_max', 't_mean', 'snow_cm', 'rain_mm']) + [
-                'last_year' => $earlier->get(self::period_year($now) - 1)?->get($r->date)?->t_mean,
-                'average'   => self::usual_mean($earlier, $r->date),
-            ]),
-            'statistics' => self::statistics($rows->keyBy('date'), $earlier, $now),
+            'days'       => self::public_days($rows, $others, $yesterday),
+            'statistics' => $statistics,
             'trend'      => self::trend($rows, $today),
-            'notes'      => self::notes($rows->keyBy('date'), $today),
+            'notes'      => self::notes($by_date, $today),
         ];
     }
 
-    /**
-     * The same days of the earlier years: [year => [this year's date => row]]. A winter stays in one
-     * piece: its year is the year of its last finished day.
-     */
-    private static function earlier_years(Article $article, Carbon $now): Collection
+    /** A period the visitor chose (both days included; starts before today): {days, statistics}. */
+    public static function for_period(Article $article, string $from, string $to): array
     {
-        $from = $now->copy()->subDays(self::SHOWN_DAYS + 3);   // + 3: usual_mean looks around a day
-        $to = $now->copy()->addDays(self::FORECAST_DAYS + 2);
-        $this_year = self::period_year($now);
+        $yesterday = Carbon::now(self::TZ)->subDay()->toDateString();
+        $last = min($to, $yesterday);   // totals count finished days only
+        $rows = self::rows($article, $from, $to);
+        $others = self::other_years($article, $from, $to, $last);
+
+        return [
+            'available'  => $rows->isNotEmpty(),
+            'days'       => self::public_days($rows, $others, $last),
+            'statistics' => self::statistics($rows->keyBy('date'), $others, $from, $last),
+        ];
+    }
+
+    private static function rows(Article $article, string $from, string $to): Collection
+    {
+        $today = Carbon::now(self::TZ)->toDateString();
+        return Article_weather_day::where('article_id', $article->id)->whereBetween('date', [$from, $to])
+            ->orderBy('date')->get()->toBase()   // Eloquent's only() picks by id, not by date
+            // a past day that is still a forecast was never confirmed: not history
+            ->reject(fn ($r) => $r->date < $today && $r->is_forecast)->values();
+    }
+
+    private static function public_days(Collection $rows, Collection $others, string $last): Collection
+    {
+        $last_year = $others->get((int) substr($last, 0, 4) - 1);
+        return $rows->map(fn ($r) => $r->only(['date', 't_min', 't_max', 't_mean', 'snow_cm', 'rain_mm']) + [
+            'last_year' => $last_year?->get($r->date)?->t_mean,
+            'average'   => self::usual_mean($others, $r->date),
+        ]);
+    }
+
+    /**
+     * The same days of all other years: [year => [the period's own date => row]]. A winter stays in
+     * one piece: its year is the year of its last finished day ($last).
+     */
+    private static function other_years(Article $article, string $from, string $to, string $last): Collection
+    {
+        $today = Carbon::now(self::TZ);
+        $year = (int) substr($last, 0, 4);
+        $start = Carbon::parse($from)->subDays(3);   // usual_mean looks 3 days around a day
+        $end = Carbon::parse($to)->addDays(3);
+
         $years = collect();
-        for ($back = 1; ; $back++) {
-            $then = [$from->copy()->subYearsNoOverflow($back)->toDateString(), $to->copy()->subYearsNoOverflow($back)->toDateString()];
-            if ($then[1] < self::HISTORY_FROM) break;
-            $rows = Article_weather_day::where('article_id', $article->id)->where('is_forecast', 0)->whereBetween('date', $then)->get()->toBase();
-            // 29 February has no day in other years and is left out
-            $by_date = $rows->reject(fn ($r) => str_ends_with($r->date, '-02-29'))
-                ->keyBy(fn ($r) => Carbon::parse($r->date)->addYears($back)->toDateString());
-            if ($by_date->isNotEmpty()) $years[$this_year - $back] = $by_date;
+        for ($y = (int) substr(self::HISTORY_FROM, 0, 4); $y <= $today->year + 1; $y++) {
+            $back = $year - $y;
+            if ($back === 0) continue;
+            $then = [$start->copy()->subYearsNoOverflow($back)->toDateString(), $end->copy()->subYearsNoOverflow($back)->toDateString()];
+            if ($then[1] < self::HISTORY_FROM || $then[0] >= $today->toDateString()) continue;
+            $by_date = Article_weather_day::where('article_id', $article->id)->where('is_forecast', 0)->whereBetween('date', $then)->get()->toBase()
+                // 29 February has no day in other years and is left out
+                ->reject(fn ($r) => str_ends_with($r->date, '-02-29'))
+                ->keyBy(fn ($r) => ((int) substr($r->date, 0, 4) + $back) . substr($r->date, 4));
+            if ($by_date->isNotEmpty()) $years[$y] = $by_date;
         }
         return $years;
     }
 
-    private static function period_year(Carbon $now): int
+    /** Usual mean temperature of a day: all other years, 3 days before … 3 after (one day alone jumps too much). */
+    private static function usual_mean(Collection $others, string $date): ?float
     {
-        return $now->copy()->subDay()->year;
-    }
-
-    /** Usual mean temperature of a day: all earlier years, 3 days before … 3 after (one day alone jumps too much). */
-    private static function usual_mean(Collection $earlier, string $date): ?float
-    {
-        if ($earlier->count() < 2) return null;
+        if ($others->count() < 2) return null;
         $day = Carbon::parse($date);
         $around = array_map(fn ($i) => $day->copy()->addDays($i)->toDateString(), range(-3, 3));
-        $means = $earlier->flatMap(fn ($rows) => $rows->only($around)->pluck('t_mean'));
+        $means = $others->flatMap(fn ($rows) => $rows->only($around)->pluck('t_mean'));
         return $means->isEmpty() ? null : round($means->avg(), 1);
     }
 
     /**
-     * Totals of the last 14 / 30 / 90 finished days, of the same days last year, and the average
-     * of all earlier years: {"30": {now, last_year, average, years}}. null = not enough days.
+     * Totals of a period, of the same days one year earlier, and the average of all other years:
+     * {now, last_year, average, years}. null = not enough days.
      */
-    private static function statistics(Collection $by_date, Collection $earlier, Carbon $now): array
+    private static function statistics(Collection $by_date, Collection $others, string $from, string $last): array
     {
-        $statistics = [];
-        foreach (self::PERIODS as $n) {
-            $dates = array_map(fn ($i) => $now->copy()->subDays($i)->toDateString(), range($n, 1));
-            $years = $earlier->map(fn ($rows) => self::totals($rows->only($dates), $n))->filter();
-            $average = null;
-            if ($years->count() >= 2) {
-                $average = ['days' => $n];
-                foreach (['frost', 'thaw', 't_mean', 't_min', 't_max', 'snow', 'rain'] as $k) $average[$k] = round($years->avg($k), 1);
-            }
-            $statistics[$n] = [
-                'now'       => self::totals($by_date->only($dates), $n),
-                'last_year' => $years->get(self::period_year($now) - 1),
-                'average'   => $average,
-                'years'     => $average ? [$years->keys()->min(), $years->keys()->max()] : null,
-            ];
+        $dates = [];
+        for ($d = Carbon::parse($from); $d->toDateString() <= $last; $d->addDay()) $dates[] = $d->toDateString();
+        $n = count($dates);
+
+        $years = $others->map(fn ($rows) => self::totals($rows->only($dates), $n))->filter();
+        $average = null;
+        if ($years->count() >= 2) {
+            $average = ['days' => $n];
+            foreach (['frost', 'thaw', 't_mean', 't_min', 't_max', 'snow', 'rain'] as $k) $average[$k] = round($years->avg($k), 1);
         }
-        return $statistics;
+        return [
+            'now'       => self::totals($by_date->only($dates), $n),
+            'last_year' => $years->get((int) substr($last, 0, 4) - 1),
+            'average'   => $average,
+            'years'     => $average ? [$years->keys()->min(), $years->keys()->max()] : null,
+        ];
     }
 
-    /** Frost / thaw day = daily mean below / above 0 °C. Fewer than 90 % of the days → null. */
+    /** Frost / thaw day = daily mean below / above 0 °C. More than 10 % of the days missing (one is always fine) → null. */
     private static function totals(Collection $rows, int $n): ?array
     {
-        if ($rows->count() < $n * 0.9) return null;
+        if ($rows->isEmpty() || $rows->count() < $n - max(1, floor($n * 0.1))) return null;
         return [
             'days'   => $rows->count(),
             'frost'  => $rows->where('t_mean', '<', 0)->count(),
