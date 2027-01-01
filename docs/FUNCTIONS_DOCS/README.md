@@ -18,6 +18,7 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Indoor gym opening hours (every day / per weekday / status) | [guide/indoor_gym_hours.md](guide/indoor_gym_hours.md) |
 | Crag for today: 5-day rock-condition forecast per outdoor area (rain, drying, seepage, snow), best day, hourly strip, ranking | [guide/crag_forecast.md](guide/crag_forecast.md) |
 | Ice weather on ice pages: saved daily weather history, statistics, 7-day forecast, ice trend, notes | [guide/ice_weather.md](guide/ice_weather.md) |
+| Live camera on article pages: images of the last 7 days, banner for days without images | [guide/live_camera.md](guide/live_camera.md) |
 | Climber points & active-climbers list | [guide/climber_points.md](guide/climber_points.md) |
 | Tech tip categories: add/edit/delete + sort order, admin Categories tab and filter, category chips and card badge on the tips block | [guide/tech_tip_categories.md](guide/tech_tip_categories.md) |
 | Mountaineering route page: mountain massif card | [guide/mount_massif_card.md](guide/mount_massif_card.md) |

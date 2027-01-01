@@ -59,6 +59,7 @@
                     <dd v-if="on('average') && stats.average"><span>{{ $t('guide.ice_weather.average') }}</span> {{ show_stat(r, stats.average) }}</dd>
                 </div>
             </dl>
+            <p v-if="on('statistics') && stats && stats.now" class="cg-icew__small">{{ $t('guide.ice_weather.days_explained') }}</p>
             <p v-if="on('statistics') && on('average') && stats && stats.average" class="cg-icew__small">{{ $t('guide.ice_weather.average_years', { years: stats.years.join('–') }) }}</p>
 
             <!-- 4. simple charts: one question each -->
@@ -324,7 +325,7 @@
                 // own names: Chrome has no Georgian dates, 'ka-GE' comes out in English there
                 const d = new Date(date + 'T12:00:00');
                 const name = (key, i) => this.$t('guide.ice_weather.' + key).split(',')[i];
-                return (weekday ? name('weekdays', d.getDay()) + ' ' : '') + d.getDate() + ' ' + name('months', d.getMonth());
+                return (weekday ? name('weekdays', d.getDay()) + (this.$i18n.locale === 'ka' ? ', ' : ' ') : '') + d.getDate() + ' ' + name('months', d.getMonth());
             },
             num(n) { return Number(n).toLocaleString(this.lang, { maximumFractionDigits: 1 }); },
             signed(t) { return (t > 0 ? '+' : (t < 0 ? '−' : '')) + this.num(Math.abs(t)); },
@@ -365,7 +366,7 @@
     .cg-icew__stats dd.is-now { display: block; margin-bottom: .25rem; color: var(--cg-ink); font-size: 1.35rem; font-weight: 700; }
     .cg-icew__stats dd.is-now small { color: var(--cg-stone); font-size: .78rem; font-weight: 500; }
     .cg-icew__stats dd span { white-space: nowrap; }
-    @media (max-width: 575.98px) { .cg-icew__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cg-icew__stats > div { padding: .6rem; } .cg-icew__stats dd:not(.is-now) { gap: .2rem; font-size: .74rem; } }
+    @media (max-width: 575.98px) { .cg-icew__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } .cg-icew__stats > div { padding: .6rem .45rem; } .cg-icew__stats dd:not(.is-now) { flex-wrap: wrap; gap: 0 .2rem; font-size: .74rem; } }
     .cg-icew__small { margin: .4rem 0; color: var(--cg-stone); font-size: .84rem; }
     .cg-icew__readout { position: sticky; top: calc(var(--cg-nav-h) + .4rem); z-index: 2; display: flex; flex-wrap: wrap; gap: 0 .9rem; margin: 1.2rem 0 0; padding: .5rem .75rem; border: 1px solid var(--cg-line); border-radius: var(--cg-r-sm); background: var(--cg-surface); color: var(--cg-ink-2); font-size: .86rem; }
     .cg-icew__readout strong { color: var(--cg-ink); }

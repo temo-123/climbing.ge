@@ -12,11 +12,20 @@
                     :src="img.image_url"
                     class="timeline-image"
                 />
-                <img loading="lazy" decoding="async"
-                    v-if="selected_images.length === 0"
-                    src="/images/site_img/image.png"
-                    class="timeline-image timeline-image--placeholder"
-                />
+                <!-- a day without images: say so, and lead to the newest image -->
+                <div v-if="selected_images.length === 0" class="timeline-empty" role="status">
+                    <svg viewBox="0 0 64 64" aria-hidden="true">
+                        <path d="M8 20h11l5-8h16l5 8h11a3 3 0 0 1 3 3v27a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V23a3 3 0 0 1 3-3z" />
+                        <circle cx="32" cy="36" r="10" />
+                        <path class="halo" d="M8 58 56 6" /><path d="M8 58 56 6" />
+                    </svg>
+                    <strong>{{ $t('guide.live_camera.' + empty_key, { n: timeline_days.length }) }}</strong>
+                    <span v-if="empty_key !== 'no_image_all'" class="timeline-empty__date">{{ date_label(timeline_days[selected_index].date) }}</span>
+                    <p>{{ $t('guide.live_camera.' + empty_key + '_text') }}</p>
+                    <button v-if="latest_index !== -1" type="button" class="btn btn-primary" @click="selected_index = latest_index">
+                        {{ $t('guide.live_camera.show_latest', { date: date_label(timeline_days[latest_index].date) }) }}
+                    </button>
+                </div>
             </div>
 
             <div class="timeline-track-wrap">
@@ -60,6 +69,14 @@
             selected_images() {
                 return this.timeline_days[this.selected_index]?.images || []
             },
+            // newest day with images, -1 = none
+            latest_index() {
+                return this.timeline_days.map(day => day.images.length > 0).lastIndexOf(true)
+            },
+            empty_key() {
+                if (this.latest_index === -1) return 'no_image_all'
+                return this.selected_index === this.timeline_days.length - 1 ? 'no_image_today' : 'no_image_day'
+            },
         },
         watch: {
             article_id() {
@@ -99,10 +116,13 @@
             },
             day_label(day, index) {
                 if (index === this.timeline_days.length - 1) return this.$t('guide.live_camera.today')
-                // short "Sep 18" — seven full "September 18, 2026" labels can't fit in one row
-                const date = new Date(day.date)
-                if (isNaN(date)) return day.date
-                return date.toLocaleDateString(this.$i18n?.locale === 'ka' ? 'ka-GE' : 'en-US', { month: 'short', day: 'numeric' })
+                return this.date_label(day.date)
+            },
+            // short "18 Sep": seven full dates can't fit in one row.
+            // Own month names: Chrome has no Georgian dates, 'ka-GE' comes out in English there
+            date_label(date) {
+                const [, month, day] = date.split('-').map(Number)
+                return day + ' ' + this.$t('guide.ice_weather.months').split(',')[month - 1]
             },
         },
     }
@@ -125,8 +145,48 @@
         border-radius: 6px;
         object-fit: cover;
     }
-    .timeline-image--placeholder {
-        opacity: 0.5;
+    .timeline-empty {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: .35rem;
+        min-height: 420px;
+        padding: 1.25rem;
+        border: 2px dashed var(--cg-line);
+        border-radius: 6px;
+        background: var(--cg-chalk);
+        color: var(--cg-ink-2);
+        text-align: center;
+    }
+    .timeline-empty svg {
+        width: 4.5rem;
+        height: 4.5rem;
+        margin-bottom: .4rem;
+        fill: none;
+        stroke: var(--cg-stone);
+        stroke-width: 3;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+    .timeline-empty svg .halo {
+        stroke: var(--cg-chalk);
+        stroke-width: 9;
+    }
+    .timeline-empty strong {
+        color: var(--cg-ink);
+        font-size: 1.25rem;
+        line-height: 1.3;
+    }
+    .timeline-empty__date {
+        font-weight: 600;
+    }
+    .timeline-empty p {
+        max-width: 30rem;
+        margin: 0;
+    }
+    .timeline-empty .btn {
+        margin-top: .7rem;
     }
     .timeline-track-wrap {
         width: 100%;
@@ -157,6 +217,9 @@
     @media (max-width: 576px) {
         .timeline-image {
             height: 240px;
+        }
+        .timeline-empty {
+            min-height: 240px;
         }
         .timeline-tick {
             flex: 1 1 0;
