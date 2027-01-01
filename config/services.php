@@ -170,6 +170,11 @@ return [
         'fail_open' => env('RECAPTCHA_FAIL_OPEN', true),
     ],
 
+    // Open-Meteo weather (IceWeatherService). Empty = the free, non-commercial API; a paid plan has a key
+    'open_meteo' => [
+        'key' => env('OPEN_METEO_API_KEY'),
+    ],
+
     // Ubia live cameras (UbiaCameraService, ubia:test-connection)
     'ubia' => [
         'email' => env('UBIA_ACCOUNT_EMAIL'),

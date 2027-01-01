@@ -20,6 +20,9 @@
             <div class="weather_widget_body" v-html="this.article_prop.global_data.weather"></div>
         </div>
 
+        <!-- ice areas: past weeks + next days, statistics, ice trend (ice_weather.md) -->
+        <iceWeather v-if="article_prop.global_data && article_prop.global_data.category == 'ice'" :article_id="article_prop.global_data.id" />
+
         <!-- addres -->
         <div v-if="has_text(locale.address)" class="cg-section">
             <h2 id="address">{{ $t('guide.article.title.address')}}</h2>
@@ -103,6 +106,9 @@
     // Leaflet is big — loaded when the OpenStreetMap tab opens
     const osmFeaturesMap = defineAsyncComponent(() => import('../../../global_components/maps/OsmFeaturesMapComponent.vue'))
 
+    // only the ice pages need it
+    const iceWeather = defineAsyncComponent(() => import('../IceWeatherComponent.vue'))
+
     export default {
         props: {
             article_prop: null,
@@ -122,6 +128,7 @@
             IndoorHours,
             mapTabs,
             osmFeaturesMap,
+            iceWeather,
         },
         computed: {
             gear_checklist() {

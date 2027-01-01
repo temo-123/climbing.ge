@@ -44,6 +44,8 @@ class Kernel extends ConsoleKernel
         $schedule->command('app:tour-tasks')->hourlyAt(10)->withoutOverlapping();
         // shop: unconfirmed COD order reminder / auto-cancel, abandoned carts (docs/FUNCTIONS_DOCS/shop/shop_stock_and_orders_tools.md#scheduled-jobs)
         $schedule->command('app:shop-tasks')->hourlyAt(15)->withoutOverlapping();
+        // ice areas: weather history + forecast (docs/FUNCTIONS_DOCS/guide/ice_weather.md)
+        $schedule->command('app:ice-weather')->cron('25 */3 * * *')->withoutOverlapping();
         // seasonal content picks (docs/FUNCTIONS_DOCS/user/seasonal_campaigns.md) — late morning, when people read mail
         $schedule->command('app:send-seasonal-campaigns')->dailyAt('10:30')->withoutOverlapping();
         // admin SEO dashboard — Search Console data (skips itself when not configured)

@@ -64,6 +64,9 @@ Route::group(['namespace'=>'Api\Guide'], function() {
         Route::get('/get_spots_by_regions/{lang}', 'get_spots_by_regions');
     });
 
+    // ice areas: weather history + forecast (docs/FUNCTIONS_DOCS/guide/ice_weather.md)
+    Route::get('/get_ice_weather/{article_id}', [\App\Http\Controllers\Api\Guide\IceWeatherController::class, 'get_ice_weather'])->whereNumber('article_id');
+
     Route::controller(RegionController::class)->prefix('get_region')->group( function() {
         Route::get('/get_all_outdoor_regions', 'get_all_outdoor_regions');
         Route::get('/get_local_region/{lang}/{region_id}', 'get_local_region');
