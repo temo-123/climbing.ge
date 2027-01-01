@@ -35,6 +35,7 @@ class TourController extends Controller
             ->get();
 
         $returned_array = [];
+        $schedules = \App\Services\TourScheduleService::summaries($tours);   // one batch for the list
 
         foreach ($tours as $tour) {
             $localeData = ($locale === 'ka') ? $tour->ka_tour : $tour->us_tour;
@@ -47,7 +48,7 @@ class TourController extends Controller
                 'image'       => $firstImage ? $firstImage->image : '',
                 'users'       => $users,
                 'user'        => $users->first() ?? null,
-                'schedule'    => \App\Services\TourScheduleService::summary($tour),
+                'schedule'    => $schedules[$tour->id],
             ]);
         }
         return $returned_array;
@@ -59,9 +60,11 @@ class TourController extends Controller
 
         $tours = Tour::latest('id')
             ->with(['us_tour', 'ka_tour', 'tour_images', 'user' => fn ($q) => $q->select(\App\Services\TourGuideService::PUBLIC_USER)->orderByDesc('user_tours.is_main')->orderBy('user_tours.id')])
+            ->when(!\App\Services\PermissionService::sees_drafts('tour'), fn ($q) => $q->where('published', 1))
             ->get();
 
         $returned_array = [];
+        $schedules = \App\Services\TourScheduleService::summaries($tours);   // one batch for the list
 
         foreach ($tours as $tour) {
             $localeData = ($locale === 'ka') ? $tour->ka_tour : $tour->us_tour;
@@ -74,7 +77,7 @@ class TourController extends Controller
                 'image'       => $firstImage ? $firstImage->image : '',
                 'users'       => $users,
                 'user'        => $users->first() ?? null,
-                'schedule'    => \App\Services\TourScheduleService::summary($tour),
+                'schedule'    => $schedules[$tour->id],
             ]);
         }
         return $returned_array;
@@ -124,6 +127,7 @@ class TourController extends Controller
 
         if($global_tour_count > 0){
             $global_tour = Tour::where('url_title',strip_tags($request->url_title))->first();
+            if ((int) $global_tour->published === 0 && !\App\Services\PermissionService::sees_drafts('tour')) abort(404);   // draft
             return $tour = TourService::get_locale_tour_in_page($global_tour, $request->lang);    
         }
         return abort(404);

@@ -95,6 +95,10 @@ Note: a properly-authenticated admin-namespaced duplicate of the review-listing 
 
 `get_tour/get_all_tours`, `get_tour/get_tour/{lang}/{url_title}` and `get_tour/get_guide/{id}` returned full `User` rows of tour guides (email, phone, address…). They now return public fields only — see [tour_guides.md](../FUNCTIONS_DOCS/shop/tour_guides.md#privacy-fix-along-the-way).
 
+### Drafts in public lists (January 2027)
+
+The admin tables read some public list endpoints (`get_category_articles`, `get_all_tours`, `get_all_services`, `get_all_events`, `get_all_mount`, `get_local_bisneses`, `get_all_sectors`, the `…/{published}` filters). They return unpublished rows only when `PermissionService::sees_drafts('subject', …)` is true: a signed-in user with the `show` permission. Use the same check in a new list that both sides read.
+
 ## Bug Class 3 — Dead / Broken Routes
 
 Several routes were registered pointing at controller methods that simply don't exist, or `Route::apiResource(...)` calls that register all 7 REST verbs (`index/store/show/update/destroy/create/edit`) when the target controller only implements a subset — hitting the missing ones throws `BadMethodCallException`, a 500 instead of a clean 404/405.
@@ -193,6 +197,8 @@ So the absence of a finding isn't ambiguous — these areas were specifically ch
 - **PHPUnit couldn't be run** in this environment to regression-test these changes end-to-end — `storage/logs/laravel.log` is owned by `www-data`, not writable by the shell user this session ran as. Verification instead relied on `php -l` (all 17 touched files), `php artisan route:list` booting cleanly, and manual cross-referencing of every diff against actual model/route/frontend usage (documented per-row above). Recommend running the real test suite (as `www-data`, or after fixing the log file permission) before deploying.
 
 ---
+
+**JSON inside a `<script>` tag** is printed with `JSON_HEX_TAG`; without it a title containing `</script>` ends the block and the rest runs as HTML.
 
 ## Checklist: Auditing a New or Existing Endpoint
 

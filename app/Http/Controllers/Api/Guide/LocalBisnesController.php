@@ -165,7 +165,7 @@ class LocalBisnesController extends Controller
 
     public function get_local_bisneses(Request $request)
     {
-        return Suport_local_bisnes::latest('id')->get();
+        return Suport_local_bisnes::latest('id')->when(!\App\Services\PermissionService::sees_drafts('local_bisnes'), fn ($q) => $q->where('published', 1))->get();
     }
 
     public function get_bisnes_images(Request $request)

@@ -29,7 +29,7 @@ class DonationController extends Controller
     {
         if ($auth = PermissionService::authorize('donation', 'edit')) return $auth;
 
-        $request->validate(['status' => 'required|in:pending,processing,paid,failed,expired,declined']);
+        $request->validate(['status' => 'required|in:pending,processing,paid,failed,expired,declined,refunded']);
         $donation = Donation::findOrFail($id);
         $donation->update(['status' => $request->status]);
         return $donation;

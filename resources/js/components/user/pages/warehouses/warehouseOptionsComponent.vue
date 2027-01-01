@@ -428,7 +428,7 @@
                 return axios.get(`/get_warehouse/stock_overview/${this.$route.params.id}`, { params: missing ? { missing: 1 } : {} })
                     .then(r => {
                         this.warehouse = r.data.warehouse || {}
-                        this.rows = (r.data.rows || []).map(row => ({ ...row, add_qty: 1, saving: false, saved: false }))
+                        this.rows = (r.data.rows || []).map(row => ({ ...row, stock: row.quantity, add_qty: 1, saving: false, saved: false }))
                         this.loaded_missing = missing
                     })
                     .catch(e => { console.error(e); alert(this.$t('admin.warehouses.load_failed')) })
@@ -446,6 +446,7 @@
                 this.timers[row.id] = setTimeout(() => this.save_quantity(row), delay)
             },
             save_quantity(row) {
+                if (row.saving) return this.queue_save(row, 300)   // the running save sets row.stock first
                 const qty = Math.max(0, parseInt(row.quantity) || 0)
                 row.quantity = qty
                 if (qty === 0) {
@@ -456,8 +457,9 @@
                     }
                 }
                 row.saving = true
-                axios.post(`/set_warehouse/edit_product_option_quantity/${this.$route.params.id}/${row.id}`, { quantity: qty })
+                axios.post(`/set_warehouse/edit_product_option_quantity/${this.$route.params.id}/${row.id}`, { quantity: qty, was: row.stock })
                     .then(() => {
+                        row.stock = qty   // what the server has now
                         row.saved = true
                         row.value = row.price * qty
                         row.is_low = row.min > 0 && qty <= row.min
@@ -465,7 +467,11 @@
                         if (qty === 0) { row.in_warehouse = false; row.add_qty = 1 }
                         setTimeout(() => { row.saved = false }, 1500)
                     })
-                    .catch(e => { alert(e.response?.data?.error || this.$t('admin.warehouses.save_failed')); this.get_rows() })
+                    .catch(e => {
+                        // 409: an order changed the stock meanwhile
+                        alert(e.response?.status === 409 ? this.$t('admin.warehouses.stock_conflict') : (e.response?.data?.error || this.$t('admin.warehouses.save_failed')))
+                        this.get_rows()
+                    })
                     .finally(() => { row.saving = false })
             },
             add_missing(row) {
@@ -476,6 +482,7 @@
                     .then(() => {
                         row.in_warehouse = true
                         row.quantity = qty
+                        row.stock = qty
                         row.is_low = row.min > 0 && qty <= row.min
                         row.stock_updated_at = new Date().toISOString()
                     })
@@ -485,7 +492,7 @@
             deleteOption(row) {
                 if (!confirm(this.$t('admin.warehouses.confirm_delete_option', { name: row.product.title + ' — ' + row.name }))) return
                 axios.delete(`/set_warehouse/delete_product_option_from_warehouse/${this.$route.params.id}/${row.id}`)
-                    .then(() => { row.in_warehouse = false; row.quantity = 0; row.is_low = false; row.add_qty = 1 })
+                    .then(() => { row.in_warehouse = false; row.quantity = 0; row.stock = 0; row.is_low = false; row.add_qty = 1 })
                     .catch(e => alert(e.response?.data?.error || this.$t('admin.warehouses.save_failed')))
             },
             openMigrateModal(row) {

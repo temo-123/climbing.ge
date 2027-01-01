@@ -83,22 +83,24 @@ class ArticlesService extends LocaleContentService
     private static function get_article_additional_content($localed_articles, $locale = 'en') {
         $new_arr = [];
         $looped = 0;
+        // the routes' mountains in one query, each mountain's title read once (was 3 queries per route)
+        $route_ids = collect($localed_articles)->pluck('global_data')->filter(fn ($g) => $g && $g['category'] == 'mount_route')->pluck('id');
+        $with_mounts = $route_ids->isEmpty() ? collect() : Article::whereIn('id', $route_ids)->with('mount_masiv')->get()->keyBy('id');
+        $mount_titles = [];   // mount id => title, only mounts with a text in this language
+        foreach (MountSystemService::get_local_mounts_use_locale($with_mounts->pluck('mount_masiv')->flatten(1)->unique('id'), $locale) as $mount) {
+            $mount_titles[$mount['global_data']['id']] = $mount['locale_data']['title'];
+        }
         
         foreach ($localed_articles as $article) {
             if(isset($article['global_data']) && $article['global_data']['category'] == "mount_route"){
                 $looped++;
-                $act_article = Article::where('id', '=', $article['global_data']['id'])->first();
-
-                $m_system = $act_article->mount_masiv;
-
-                $local_mount = MountSystemService::get_local_mounts_use_locale($m_system, $locale);
-                // dd($local_mount);
-                if($local_mount){
+                $mount = $with_mounts[$article['global_data']['id']]->mount_masiv->first(fn ($m) => array_key_exists($m->id, $mount_titles));
+                if($mount){
                     array_push($new_arr, [
                         "locale_data"=>$article['locale_data'], 
                         "global_data"=>$article['global_data'], 
                         // 'mount_masive'=>$local_mount['locale_data']['title']
-                        'mount_masive'=>$local_mount[0]['locale_data']['title']
+                        'mount_masive'=>$mount_titles[$mount->id]
                     ]);
                 }
                 else{

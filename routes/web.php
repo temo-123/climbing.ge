@@ -86,4 +86,7 @@ if (!function_exists('spaError')) {
         });
     });
 
-Auth::routes(['verify' => true]);
+// Login, sign-up, logout and password reset are the API's (routes/api/auth.php). The old
+// Auth::routes() copies answered without captcha or the ban check. Only the name is still used
+// (error pages).
+Route::redirect('/login', rtrim(config('app.app_ssh', 'http://') . config('app.user_page_url'), '/') . '/login')->name('login');

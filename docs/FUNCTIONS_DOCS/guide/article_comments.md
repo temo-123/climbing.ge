@@ -42,7 +42,8 @@ One white card for writing, then the thread. Nothing blocks with `alert()`: erro
 
 **Saving** (`CommentService::create_comment`, shared with product feedbacks):
 - Saved through Eloquent (`save()`), not `insertGetId()` — that skipped `created_at`, so every comment had `created_at = NULL`: no date in the thread / dashboard modals and **0 in the dashboard "new comments (7 days)" tile and chart** (`DashboardOverviewController` counts by `created_at`).
-- Only `data.name / surname / email / text` (+ `stars / have_product` for feedbacks) are taken from the request. `published`, `admin_hidden`, `deleted_*`, ids used to be writable from the request (a guest could self-publish). `published` = 1 for signed-in / registered e-mails, 0 for unconfirmed guests.
+- Only `data.name / surname / email / text` (+ `stars / have_product` for feedbacks) are taken from the request. `published`, `admin_hidden`, `deleted_*`, ids used to be writable from the request (a guest could self-publish). `published` = 1 for signed-in users, 0 for unconfirmed guests. A guest who enters a registered user's e-mail gets `422` with `code: login_required` (January 2027; before, the comment was published under that user's name).
+- Confirming an address publishes only what is waiting: rows hidden or removed by a moderator stay hidden. Product reviews confirm through the same signed route.
 - A banned / over-the-limit commenter gets the plain message back (used to be a 500 when `answer_array.answer` was set). A user without a role row no longer crashes the ban check.
 
 **Replies** (`Api\Guide\CommentController::create_comment` → `App\Services\ArticleCommentAnswerService`):

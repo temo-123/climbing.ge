@@ -16,7 +16,8 @@ interface PaymentGateway
     public const STATE_PAID     = 'paid';
     public const STATE_FAILED   = 'failed';
     public const STATE_EXPIRED  = 'expired';
-    public const STATE_REFUNDED = 'refunded';
+    public const STATE_REFUNDED = 'refunded';              // all of the money went back
+    public const STATE_PARTLY_REFUNDED = 'partly_refunded';   // still counts as paid
 
     /** `tbc` — stored on the order / donation row (`payment_gateway`). */
     public function name(): string;

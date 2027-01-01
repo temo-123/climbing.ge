@@ -31,17 +31,18 @@ class SectorController extends Controller
      */
     public function get_all_sectors()
     {
-        return Sector::latest('id')->get();
+        return Sector::latest('id')->when(!\App\Services\PermissionService::sees_drafts('article', 'mount_route', 'sector', 'route', 'mtp', 'sector_local_image', 'live_camera'), fn ($q) => $q->where('published', 1))->get();
     }
 
     public function get_sectors_by_article_category(Request $request)
     {
-        $categoryed_articles = Article::where('category', '=', $request->article_category)->get();
+        $drafts = \App\Services\PermissionService::sees_drafts('article', 'mount_route', 'sector', 'route', 'mtp', 'sector_local_image', 'live_camera');
+        $categoryed_articles = Article::where('category', '=', $request->article_category)->when(!$drafts, fn ($q) => $q->where('published', 1))->get();
         
         $sectors = [];
         foreach ($categoryed_articles as $categoryed_article) {
             foreach ($categoryed_article->sectors as $sector) {
-                array_push($sectors, $sector);
+                if ($drafts || (int) $sector->published === 1) array_push($sectors, $sector);
             }
         }
 
@@ -152,6 +153,9 @@ class SectorController extends Controller
         if(count($sectors)){
 
             $area_local_images = $this->get_area_local_images($sectors);
+            $sectors_data = $this->get_sectors_data(
+                $sectors->pluck('id')->merge(collect($area_local_images)->flatMap(fn ($image) => $image->sectors->pluck('id')))->unique()
+            );
 
             if(count($area_local_images)){
                 foreach ($area_local_images as $area_local_image) {
@@ -163,7 +167,7 @@ class SectorController extends Controller
                     );
                     foreach ($area_local_image->sectors as $area_local_image_sectors) {
                         array_push($area_info[count($area_info)-1]["sectors"], 
-                            $this->get_sector_data($area_local_image_sectors->id)
+                            $sectors_data[$area_local_image_sectors->id]
                         );
                     }
                 }
@@ -180,14 +184,14 @@ class SectorController extends Controller
                         }
                     }
                     if (!$found) {
-                        array_push($area_info, $this->get_sector_data($sector->id) );
+                        array_push($area_info, $sectors_data[$sector->id] );
                     }
                 }
             }
             else{
                 foreach($sectors as $sector){
                     array_push($area_info, 
-                        $this->get_sector_data($sector->id)
+                        $sectors_data[$sector->id]
                     );
                 }
             }
@@ -198,28 +202,12 @@ class SectorController extends Controller
 
     public function get_area_local_images($sector_model)
     {
-        $area_local_images_relationes = array();
-        $images = array();
-
-        if(count($sector_model)){
-            foreach($sector_model as $sector){
-                $area_local_image = Sector_local_image_sector::where('sector_id', '=', $sector->id)->first();
-                if($area_local_image){
-                    array_push($area_local_images_relationes, 
-                        $area_local_image
-                    );
-                }
-            }
-        }
-
-        foreach ($area_local_images_relationes as $area_local_images_relatione) {
-            if (count($images) == 0) {
-                array_push($images, Sector_local_image::where('id', '=', $area_local_images_relatione->image_id)->first());
-            }
-            else if (count($images) != 0 && !in_array($area_local_images_relatione->image_id, array_column($images, 'id'))) {
-                array_push($images, Sector_local_image::where('id', '=', $area_local_images_relatione->image_id)->first());
-            }
-        }
+        // the first image of every sector, in sector order, each image once (was 2 queries per sector)
+        $sector_ids = collect($sector_model)->pluck('id');
+        $first_relations = Sector_local_image_sector::whereIn('sector_id', $sector_ids)->orderBy('id')->get()->unique('sector_id')->keyBy('sector_id');
+        $image_ids = $sector_ids->map(fn ($id) => $first_relations->get($id)?->image_id)->filter()->unique();
+        $found = Sector_local_image::whereIn('id', $image_ids)->with('sectors')->get()->keyBy('id');
+        $images = $image_ids->map(fn ($id) => $found->get($id))->filter()->values()->all();
 
         // Mirrors the admin editor's own computed flag (see
         // Admin\Guide\SectorLocalImagesController@get_for_editor) — the
@@ -239,115 +227,75 @@ class SectorController extends Controller
         return $images;
     }
 
-    public function get_sector_data($sector_id)
+    /** Everything the crag page shows per sector, for all its sectors at once: [sector id => data]. */
+    private function get_sectors_data($sector_ids): array
     {
-        $area_info = array();
-        $sector_imgs = array();
-        $sport_route_info = array();
-        $boulder_route_info = array();
-        $mtp_info = array();
-        $mtp_pitch_info = array();
+        $sectors = Sector::whereIn('id', $sector_ids)
+            ->with(['images', 'sport_routes.review', 'boulder_routes.review', 'mtps.review', 'mtps.pitchs' => fn ($q) => $q->orderBy('num')])
+            ->get();
 
-        $sector = Sector::where('id', '=', $sector_id)->orderBy('num')->first();
-                
-        $sector_imgs = $sector->images->take(6)->map(function ($img) {
-            $img->has_original = file_exists(public_path('images/sector_img/origin_img/' . $img->image));
-            return $img;
-        });
-        if (!$sector_imgs) $sector_imgs = array();
-
-        $sport_routes = $sector->sport_routes()->with('review')->get();
-        $boulder_routes = $sector->boulder_routes()->with('review')->get();
+        $route_ids = $sectors->flatMap(fn ($sector) => $sector->sport_routes->concat($sector->boulder_routes)->pluck('id'));
+        $mtp_ids = $sectors->flatMap(fn ($sector) => $sector->mtps->pluck('id'));
 
         // Which sector image each route's drawing actually lives on — a sector
         // can have several images with different routes drawn on each one, so
         // the modal needs this to switch to the right image when a route is
         // selected (see SectorCanvasModalComponent.vue::selectRoute).
-        $route_drawings = ClimbingRoutesJson::whereIn(
-            'route_id',
-            $sport_routes->pluck('id')->merge($boulder_routes->pluck('id'))
-        )->get(['route_id', 'sector_image_id'])->keyBy('route_id');
+        $route_drawings = ClimbingRoutesJson::whereIn('route_id', $route_ids)->pluck('sector_image_id', 'route_id');
+        $drawn_image_ids = ClimbingRoutesJson::whereIn('sector_image_id', $sectors->flatMap(fn ($sector) => $sector->images->pluck('id')))
+            ->distinct()->pluck('sector_image_id')->flip();
 
         // logged ascents per route, shown as "★★★★☆ (12)" next to the rating
-        $ascent_counts = RouteAscent::whereIn('route_id', $sport_routes->pluck('id')->merge($boulder_routes->pluck('id')))
+        $ascent_counts = RouteAscent::whereIn('route_id', $route_ids)
             ->selectRaw('route_id, COUNT(*) as n')->groupBy('route_id')->pluck('n', 'route_id');
-
-        if ($sport_routes->isNotEmpty()) {
-            $sport_route_info = $sport_routes->map(function ($route) use ($route_drawings, $ascent_counts) {
-                $published = $route->review->where('published', 1);
-                $count = $published->count();
-                $route['reviews_count'] = $count;
-                $route['reviews_stars'] = $count > 0 ? round($published->avg('stars'), 1) : null;
-                $route['sector_image_id'] = optional($route_drawings->get($route->id))->sector_image_id;
-                $route['ascents_count'] = (int) ($ascent_counts[$route->id] ?? 0);
-                return $route;
-            });
-        }
-        else $sport_route_info = array();
-
-        if ($boulder_routes->isNotEmpty()) {
-            $boulder_route_info = $boulder_routes->map(function ($route) use ($route_drawings, $ascent_counts) {
-                $published = $route->review->where('published', 1);
-                $count = $published->count();
-                $route['reviews_count'] = $count;
-                $route['reviews_stars'] = $count > 0 ? round($published->avg('stars'), 1) : null;
-                $route['sector_image_id'] = optional($route_drawings->get($route->id))->sector_image_id;
-                $route['ascents_count'] = (int) ($ascent_counts[$route->id] ?? 0);
-                return $route;
-            });
-        }
-        else $boulder_route_info = array();
-
-        $mtps = $sector->mtps()->with('review')->get();
-        $mtp_ascent_counts = MtpAscent::whereIn('mtp_id', $mtps->pluck('id'))
+        $mtp_ascent_counts = MtpAscent::whereIn('mtp_id', $mtp_ids)
             ->selectRaw('mtp_id, COUNT(*) as n')->groupBy('mtp_id')->pluck('n', 'mtp_id');
-        if ($mtps->isNotEmpty()){
-            $mtp_info = array();
-            foreach($mtps as $mtp){
-                $mtp_pitchs = Mtp_pitch::where('mtp_id', '=', $mtp->id)->orderBy('num')->get();
-                $mtp_pitchs_count = Mtp_pitch::where('mtp_id', '=', $mtp->id)->orderBy('num')->count();
-                if ($mtp_pitchs_count > 0) {
-                    $mtp_pitch_info = array();
-                    foreach($mtp_pitchs as $mtp_pitch){
-                        array_push($mtp_pitch_info,
-                            $mtp_pitch
-                        );
-                    }
-                }
-                $published_reviews = $mtp->review->where('published', 1);
-                $rev_count = $published_reviews->count();
-                array_push($mtp_info,
-                    [
-                        "mtp_id"            => $mtp['id'],
-                        "mtp_num"           => $mtp['num'],
-                        "mtp_name"          => $mtp['name'],
-                        "mtp_text"          => $mtp['text'],
-                        "mtp_pitchs"        => $mtp_pitch_info,
-                        "reviews_count"     => $rev_count,
-                        "reviews_stars"     => $rev_count > 0 ? round($published_reviews->avg('stars'), 1) : null,
-                        "ascents_count"     => (int) ($mtp_ascent_counts[$mtp->id] ?? 0),
-                    ]
-                );
+
+        $rating = function ($reviews) {
+            $published = $reviews->where('published', 1);
+            return [$published->count(), $published->count() > 0 ? round($published->avg('stars'), 1) : null];
+        };
+        $route_info = function ($route) use ($rating, $route_drawings, $ascent_counts) {
+            [$route['reviews_count'], $route['reviews_stars']] = $rating($route->review);
+            $route['sector_image_id'] = $route_drawings[$route->id] ?? null;
+            $route['ascents_count'] = (int) ($ascent_counts[$route->id] ?? 0);
+            return $route;
+        };
+
+        $data = [];
+        foreach ($sectors as $sector) {
+            $sector_imgs = $sector->images->take(6)->map(function ($img) {
+                $img->has_original = file_exists(public_path('images/sector_img/origin_img/' . $img->image));
+                return $img;
+            });
+
+            $mtp_info = [];
+            foreach ($sector->mtps as $mtp) {
+                [$rev_count, $rev_stars] = $rating($mtp->review);
+                $mtp_info[] = [
+                    "mtp_id"            => $mtp['id'],
+                    "mtp_num"           => $mtp['num'],
+                    "mtp_name"          => $mtp['name'],
+                    "mtp_text"          => $mtp['text'],
+                    "mtp_pitchs"        => $mtp->pitchs->all(),
+                    "reviews_count"     => $rev_count,
+                    "reviews_stars"     => $rev_stars,
+                    "ascents_count"     => (int) ($mtp_ascent_counts[$mtp->id] ?? 0),
+                ];
             }
-        }
-        else $mtp_info = array();
-        
-        $sector_image_ids = collect($sector_imgs)->pluck('id')->toArray();
-        $has_route_drawings = !empty($sector_image_ids)
-            && ClimbingRoutesJson::whereIn('sector_image_id', $sector_image_ids)->exists();
 
-        array_push($area_info,
-            array(
+            $data[$sector->id] = [
                 "sector" => $sector,
-                'sector_imgs'=>$sector_imgs,
-                "sport_routes" => $sport_route_info,
-                "boulder_route"=>$boulder_route_info,
+                'sector_imgs' => $sector_imgs,
+                "sport_routes" => $sector->sport_routes->map($route_info),
+                "boulder_route" => $sector->boulder_routes->map($route_info),
                 "mtps" => $mtp_info,
-                "has_route_drawings" => $has_route_drawings,
-            )
-        );
-
-        return $area_info[0];
+                "has_route_drawings" => $sector_imgs->contains(fn ($img) => isset($drawn_image_ids[$img->id])),
+            ];
+            // the routes are sent once, above — not again inside "sector"
+            $sector->setRelations(['images' => $sector->images]);
+        }
+        return $data;
     }
 
     public function edit_sector(Request $request, )

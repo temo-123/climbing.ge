@@ -134,7 +134,7 @@ class EventController extends Controller
 
     public function get_all_events(Request $request)
     {
-        return Event::where("category", "=", "event")->latest('end_data')->get();
+        return Event::where("category", "=", "event")->when(!\App\Services\PermissionService::sees_drafts('event'), fn ($q) => $q->where('published', 1))->latest('end_data')->get();
     }
 
 }

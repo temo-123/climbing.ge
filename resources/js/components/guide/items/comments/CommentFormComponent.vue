@@ -380,6 +380,8 @@ import { track } from '../../../../services/analytics.js';
                     if (res && res.status === 422) {
                         if (res.data && String(res.data.message || '').toLowerCase().includes('recaptcha')) {
                             this.notice = { type: 'warning', text: this.$t('shop.product.feedback.recaptcha_error') }
+                        } else if (res.data && res.data.code === 'login_required') {
+                            this.errors = { email: this.$t('guide.comments.login_required') }
                         } else {
                             this.errors = (res.data && res.data.errors) || {}
                         }

@@ -61,6 +61,12 @@ class CommentService extends EmailVarificationeService
                 }
             }
             else{
+                // a comment under an account's e-mail is shown as that user's: only they may write it
+                if (User::where('email', $data['email'])->exists()) {
+                    $message = 'This e-mail belongs to a registered user. Please log in to write with it.';
+                    return response()->json(['message' => $message, 'code' => 'login_required', 'errors' => ['data.email' => [$message]]], 422);
+                }
+
                 $validate_num = (new static)->check_non_registred_emails_violation($data['email'], $prefix, $relatione_prefix);
                 if($validate_num >= 5){
                     return 'You have violated the terms of use of the site more than 5 times. You can no longer post comments';
@@ -94,38 +100,12 @@ class CommentService extends EmailVarificationeService
                     "new_comment_id" => $activ_id
                 ]);
             }
-            else if (!$auth) {
-                $user_count = User::where('email', '=', $data['email'])->count();
 
-                if($user_count != 0){
-                    // if user registred but not authed created relation
-                    $user = User::where('email', '=', $data['email'])->first();
-
-                    $new_comment = $comment_model::where('id', '=', $activ_id)->first();
-                    $new_comment['published'] = 1;
-                    $new_comment->save();
-
-                    $comment_article = new $comment_user_relation_modal;
-                    $comment_article[$relatione_prefix.'_id'] = $activ_id;
-                    $comment_article['user_id'] = $user->id;
-                    $comment_article->save();
-
-                    // return ("Tenk you for comment ".$request->name);
-                    return ([
-                        "message" => "Tenk you for comment",
-                        "new_comment_id" => $activ_id
-                    ]);
-                }
-                else{
-                    // dd('ffff');
-                    // if user not registred & not authed created non_registered_commenters item
-                    // return (new static)->created_non_registered_commenter_relation($data['email'], $activ_id, $comment_model);
-                    return ([
-                        "message" => (new static)->created_non_registered_commenter_relation($data['email'], $activ_id, $comment_model),
-                        "new_comment_id" => $activ_id
-                    ]);
-                }
-            }
+            // guest: waits for the link in the confirmation e-mail
+            return ([
+                "message" => (new static)->created_non_registered_commenter_relation($data['email'], $activ_id, $comment_model),
+                "new_comment_id" => $activ_id
+            ]);
         }
         else{
             return ("Please reload page and add comment after pdating!");
@@ -375,16 +355,16 @@ class CommentService extends EmailVarificationeService
         $em -> save();
 
         $newly_published = [];
-        foreach ($em->article_comments as $art_comm) {
-            if ((int) $art_comm['published'] !== 1 && $art_comm['deleted_reason'] === null && !$art_comm['admin_hidden']) {
-                $newly_published[] = $art_comm->id;
-            }
+        // what a moderator hid or removed stays that way
+        $waiting = fn ($row) => (int) $row['published'] !== 1 && $row['deleted_reason'] === null && !$row['admin_hidden'];
+        foreach ($em->article_comments->filter($waiting) as $art_comm) {
+            $newly_published[] = $art_comm->id;
             $art_comm['published'] = 1;
             $art_comm -> save();
         }
         // guest replies just went public → now tell the parent's author
         \App\Services\ArticleCommentAnswerService::notify_published_answers($newly_published);
-        foreach ($em->product_feedbacks as $prod_comm) {
+        foreach ($em->product_feedbacks->filter($waiting) as $prod_comm) {
             $prod_comm['published'] = 1;
             $prod_comm -> save();
         }

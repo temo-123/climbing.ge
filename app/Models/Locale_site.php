@@ -8,6 +8,10 @@ use Illuminate\Support\Facades\Schema;
 
 class Locale_site extends Model
 {
+    // rich text printed with v-html — docs/FUNCTIONS_DOCS/global/rich_text_sanitizer.md
+    use \App\Models\Concerns\SanitizesHtml;
+    const HTML_FIELDS = ['us_data', 'ka_data'];
+
     use HasFactory;
 
     protected $fillable = ['slug', 'ka_data', 'us_data'];

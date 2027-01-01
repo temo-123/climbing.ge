@@ -76,10 +76,14 @@ class TrainingPaymentService
         return $scheme && in_array($scheme, array_map('strtolower', config('services.training_app.return_schemes', [])), true) ? $url : null;
     }
 
-    /** Re-reads a pending web payment from its gateway and activates / fails it. */
-    public static function refresh(UserTrainingPayment $payment): UserTrainingPayment
+    /**
+     * Re-reads a web payment from its gateway: activates / fails a pending one. $check_refund (the
+     * gateway's callback) also looks at a paid one: all money returned → `refunded`, access ends.
+     */
+    public static function refresh(UserTrainingPayment $payment, bool $check_refund = false): UserTrainingPayment
     {
-        if ($payment->status !== 'pending' || !$payment->provider_payment_id || !in_array($payment->provider, PaymentGateways::ALL, true)) {
+        $open = $payment->status === 'pending' || ($check_refund && $payment->status === 'paid');
+        if (!$open || !$payment->provider_payment_id || !in_array($payment->provider, PaymentGateways::ALL, true)) {
             return $payment;
         }
 
@@ -95,7 +99,11 @@ class TrainingPaymentService
         $meta = ($payment->meta ?? []) + [];
         $meta['gateway_status'] = $raw;
 
-        if ($state === PaymentGateway::STATE_PAID) {
+        if ($state === PaymentGateway::STATE_REFUNDED) {
+            $payment->update(['status' => 'refunded', 'canceled_at' => now(), 'auto_renew' => false, 'meta' => $meta]);
+        } elseif ($payment->status === 'paid') {
+            $payment->update(['meta' => $meta]);   // a paid row is never failed by a later status
+        } elseif (in_array($state, [PaymentGateway::STATE_PAID, PaymentGateway::STATE_PARTLY_REFUNDED], true)) {
             $payment->meta = $meta;
             self::activate($payment);
         } elseif (in_array($state, [PaymentGateway::STATE_FAILED, PaymentGateway::STATE_EXPIRED], true)) {

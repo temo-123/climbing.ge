@@ -19,8 +19,13 @@ class TourService extends LocaleContentService
 
         $tours = (new static)->get_locale_content_use_locale($global_tour, Locale_tour::class, '_tour_id', $locale);
         
+        // first image and schedule of every tour in one batch (was 3 queries per tour)
+        $global_tours = array_column($tours, 'global_data');
+        $first_images = Tour_image::whereIn('tour_id', array_column($global_tours, 'id'))->orderBy('id')->get()->unique('tour_id')->keyBy('tour_id');
+        $schedules = TourScheduleService::summaries($global_tours);
+
         foreach ($tours as $tour) {
-            $tour_images = Tour_image::where('tour_id', '=', $tour['global_data']['id'])->first();
+            $tour_images = $first_images->get($tour['global_data']['id']);
             $image = array();
             if ($tour_images != NULL) {
                 $image = $tour_images->image;
@@ -30,7 +35,7 @@ class TourService extends LocaleContentService
                 "locale_data"=>$tour['locale_data'],
                 "image"=>$image,
                 // season + duration from the Season & duration tab (TourScheduleService::summary)
-                "schedule"=>TourScheduleService::summary($tour['global_data']),
+                "schedule"=>$schedules[$tour['global_data']['id']],
             ]);
         }
 

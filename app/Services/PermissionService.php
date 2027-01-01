@@ -39,6 +39,20 @@ class PermissionService
     }
 
     /**
+     * May the caller see unpublished records in a public list? True for a signed-in user with
+     * the "show" permission on any of $subjects: the admin tables read the same endpoints as
+     * the site. Works on routes without auth:sanctum (reads the Bearer token itself).
+     */
+    public static function sees_drafts(string ...$subjects): bool
+    {
+        $user = auth('sanctum')->user();
+        foreach ($user ? $subjects : [] as $subject) {
+            if ($user->hasPermissionFor($subject, 'show')) return true;
+        }
+        return false;
+    }
+
+    /**
      * Like authorize(), but allows through if the user has ANY of the given
      * [subject, action] pairs — for endpoints reachable via more than one
      * distinct permission (e.g. a warehouse-restricted seller acting through

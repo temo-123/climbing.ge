@@ -53,7 +53,7 @@ Route::group(['namespace'=>'Api\Shop'], function() {
 
     Route::controller(ProductFeedbackController::class)->prefix('set_product_feedback_by_gest')->group( function() {
         Route::post('/create_feedback/{product_id}', 'create_feedback')->middleware('throttle:10,1');
-        Route::post('/confirm_email/{email}', 'confirm_email')->middleware('throttle:10,1');
+        // the e-mail link of both reviews and comments confirms through set_guide_comment/confirm_email (signed)
     });
 
     // review page from the "order complete" email (shop /order_review/{id}/{token}); token = access
@@ -122,7 +122,7 @@ Route::group(['namespace'=>'Api\Shop'], function() {
     });
 
     Route::controller(SaleCodeController::class)->prefix('get_sale_code')->group( function() {
-        Route::get('/get_all_sale_code', 'get_all_sale_code');
+        Route::get('/get_all_sale_code', 'get_all_sale_code')->middleware(['auth:sanctum', 'banned']);   // admin table only
     });
 
     Route::controller(ShipedRegionController::class)->prefix('get_shiped_region')->group( function() {

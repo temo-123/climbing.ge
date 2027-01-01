@@ -58,6 +58,7 @@ class ArticleController extends Controller
         if ($request->category == 'tech_tip') {
             $articles->with('tech_tip_category:id,us_name,ka_name,sort_num');
         }
+        if (!\App\Services\PermissionService::sees_drafts('article', 'mount_route', 'sector', 'route', 'mtp', 'sector_local_image', 'live_camera')) $articles->where('published', 1);
         return $articles->get();
     }
 

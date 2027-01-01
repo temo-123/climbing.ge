@@ -352,4 +352,19 @@ class TrainingPaidCategoriesTest extends TestCase
 
         $this->postJson('/api/user_training/payments/google_play/verify', ['productId' => 'pro_monthly', 'purchaseToken' => 'bad-token'])->assertStatus(422);
     }
+
+    public function test_refund_in_the_tbc_panel_ends_access(): void
+    {
+        $pro = $this->group('pro', 1);
+        Sanctum::actingAs($this->trainingUser());
+        $id = $this->postJson('/api/user_training/payments/checkout', ['categoryGroupId' => $pro, 'period' => 'month'])->json('paymentId');
+        $p = UserTrainingPayment::find($id);
+
+        foreach (['Succeeded' => 'paid', 'PartialReturned' => 'paid', 'Returned' => 'refunded'] as $tbc => $status) {
+            $this->tbcStatus = $tbc;
+            $this->postJson('/api/user_training/payments/callback', ['PaymentId' => $p->provider_payment_id])->assertOk();
+            $this->assertSame($status, $p->fresh()->status, $tbc);
+        }
+        $this->assertSame([], $this->getJson('/api/user_training/entitlements')->json('accessibleCategoryGroups'));
+    }
 }

@@ -110,6 +110,8 @@ All of the above fetch their record in `mounted()` and gate their whole content 
 
 Full endpoint list in [BACKEND/API.md](BACKEND/API.md#guide--public).
 
+**Query budget of the list endpoints:** the number of queries must not grow with the content. `get_sector_and_routes` (≤ 15), `get_mount_routes_by_maunt` (≈ 8), `get_filtred_mount_routes` (≤ 7), `get_spots_by_regions` (≈ 17) and `get_most_popular_routes` (≤ 7) load texts, regions, mountains, counts and reviews for the whole list and then put the rows back into their group. Don't add a query inside those loops. An article in two regions / on two mountains appears in both groups; where a page shows only one, it is the one assigned first (`Article::outdoor_region()` / `mount_masiv()` are ordered by the link's id). Tests: `tests/Feature/ListQueriesTest.php`.
+
 ### Area page helpers (October 2026)
 
 All on `OutdoorComponent.vue` (outdoor **and** ice pages) unless noted.

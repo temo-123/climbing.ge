@@ -109,6 +109,7 @@
                     <option value="failed">{{ $t('admin.dashboards.donation_list.status_failed') }}</option>
                     <option value="declined">{{ $t('admin.dashboards.donation_list.status_declined') }}</option>
                     <option value="expired">{{ $t('admin.dashboards.donation_list.status_expired') }}</option>
+                    <option value="refunded">{{ $t('admin.dashboards.donation_list.status_refunded') }}</option>
                 </select>
             </div>
         </StackModal>

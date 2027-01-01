@@ -113,7 +113,7 @@ On success the page sends one GA4 `purchase` event (`transaction_id` = order id,
 |---|---|---|---|---|---|
 | paid | `Succeeded` | `paid` (a status staff already set stays; `cancelled` stays) | `1` | stays reserved; taken again if it had been released | seller notified once |
 | failed / expired | `Failed` / `Rejected` / `Cancelled` / `Expired` | `payment_failed` (set once, never over `paid`) | unchanged | released via `OrderPlacementService::release_stock()` — only lines that reserved stock, never twice | — |
-| refunded | `Returned`… | unchanged | unchanged | unchanged | — |
+| refunded / partly_refunded | `Returned` / `PartialReturned` | unchanged | unchanged | unchanged | — |
 | pending | anything else (`Created`, `Processing`…) | unchanged (`pending`) | unchanged | reserved | — |
 
 `status_updating_data` is set to `now()` on each change. `tbc_pay_status` always stores the gateway's raw value.

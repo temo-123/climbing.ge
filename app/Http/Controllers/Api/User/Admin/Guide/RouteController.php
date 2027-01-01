@@ -122,7 +122,7 @@ class RouteController extends Controller
             unset($routeData['canvas_width'], $routeData['canvas_height'],
                   $routeData['bg_left'], $routeData['bg_top'], $routeData['bg_width'], $routeData['bg_height']);
 
-            $saved = Route::insertGetId($routeData);
+            $saved = Route::insertGetId(Route::clean_html_fields($routeData));
 
             // Save JSON data separately if provided
             if(isset($request->data['route_json']) && !empty($request->data['route_json'])) {

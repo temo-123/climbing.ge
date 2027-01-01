@@ -69,7 +69,7 @@ Data: the `schedule` key of `GET get_tour/get_tour_prices/{tour_id}` → `{all_y
 
 The schedule used to reach only the booking calendar. The tour page and the tour cards still showed the free-text `locale_tours.duration` ("4 days", often empty or out of date), and the season wasn't shown anywhere. So a winter-only tour with 1–3 day options looked like an all-year tour with no duration.
 
-- Every public tour payload has `schedule` = `TourScheduleService::summary()` → `{all_year, seasons, durations, durations_set}`: `get_tour/get_tour/{lang}/{url_title}`, `get_tours`, `get_all_tours`, `get_tours_for_index`, `get_similar_tours`.
+- Every public tour payload has `schedule` = `TourScheduleService::summary()` → `{all_year, seasons, durations, durations_set}`: `get_tour/get_tour/{lang}/{url_title}`, `get_tours`, `get_all_tours`, `get_tours_for_index`, `get_similar_tours`. Lists call `TourScheduleService::summaries($tours)` once (two queries for the whole list); don't call `summary()` inside a loop.
 - `durations_set` is true when the durations come from the Season & duration tab (`fixed` / `range`) or the price list. When it's false (the 1–7 default), the page and cards fall back to the free-text duration.
 - JS: `schedule_summary()` + `durations_label()` in `services/shop/tourSchedule.js` ("1–3 days", "2, 3, 5 days", "1 Dec – 15 Mar").
 - **Tour page:** "Duration - 1–3 days" and "Season - 1 Jan – 15 Mar", or "Runs all year".

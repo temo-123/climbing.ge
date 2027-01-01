@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class Locale_mount extends Model
 {
+    // rich text printed with v-html — docs/FUNCTIONS_DOCS/global/rich_text_sanitizer.md
+    use \App\Models\Concerns\SanitizesHtml;
+    const HTML_FIELDS = ['short_description', 'text', 'how_get', 'best_time', 'what_need'];
+
     use HasFactory;
 
     public $table = 'locale_mounts';

@@ -24,3 +24,8 @@ Review section on the shop product page (`ProductPage.vue` → `#reviews`).
 - Signed in: "Posting as Name Surname"; guest: labelled name / surname / email.
 - Textarea with `n / 500` counter, *I own this product* switch (`have_product` 1/0).
 - Own footer (Close / Add feedback with spinner); errors under fields; "already reviewed" (plain-string 200 from the API) shows as a warning in the modal; success closes the modal, reloads the list and shows a toast.
+
+## Privacy and guests
+
+- The public list never contains the reviewer's e-mail or moderation fields.
+- A guest who enters a registered user's e-mail is asked to log in (`422`, `code: login_required`).

@@ -8,6 +8,10 @@ use Illuminate\Support\Facades\Schema;
 
 class Site extends Model
 {
+    // rich text printed with v-html — docs/FUNCTIONS_DOCS/global/rich_text_sanitizer.md
+    use \App\Models\Concerns\SanitizesHtml;
+    const HTML_FIELDS = ['map', 'guide_map', 'shop_map', 'blog_map', 'summit_map', 'films_map'];
+
     use Notifiable;
 
     // `map` (home "Climbing map of Georgia") → main pin + map_features — docs/FUNCTIONS_DOCS/guide/map_geometry.md

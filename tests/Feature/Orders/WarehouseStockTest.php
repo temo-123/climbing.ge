@@ -106,4 +106,50 @@ class WarehouseStockTest extends OrderTestCase
         $this->assertIsInt($id);
         $this->assertSame('online_order', DB::table('products')->where('id', $id)->value('sale_type'));
     }
+
+    public function test_set_is_refused_when_an_order_changed_the_stock_meanwhile(): void
+    {
+        $p = $this->product(30, 5);
+        $store = $this->second_warehouse();
+        Sanctum::actingAs($this->admin());
+        DB::table('warehouses_product_options')->where('product_option_id', $p['option_id'])->update(['quantity' => 3]);   // two sold, the page still shows 5
+
+        $url = '/api/set_warehouse/product_stock/' . $p['product_id'];
+        $line = ['option_id' => $p['option_id'], 'warehouse_id' => $this->general_wh, 'quantity' => 8];
+        $this->postJson($url, ['mode' => 'set', 'changes' => [
+            ['option_id' => $p['option_id'], 'warehouse_id' => $store, 'quantity' => 4, 'was' => 0],
+            $line + ['was' => 5],
+        ]])->assertStatus(409);
+        $this->assertSame(3, $this->stock($p['option_id']));
+        $this->assertNull($this->stock($p['option_id'], $store), 'nothing of the request is saved');
+        $this->postJson($url, ['mode' => 'set', 'changes' => [$line + ['was' => 3]]])->assertOk();
+        $this->assertSame(8, $this->stock($p['option_id']));
+
+        $one = '/api/set_warehouse/edit_product_option_quantity/' . $this->general_wh . '/' . $p['option_id'];
+        $this->postJson($one, ['quantity' => 1, 'was' => 5])->assertStatus(409);
+        $this->postJson($one, ['quantity' => 6, 'was' => 8])->assertOk();
+        $this->assertSame(6, $this->stock($p['option_id']));
+    }
+
+    public function test_add_and_move_stock(): void
+    {
+        $p = $this->product(30, 5);
+        $store = $this->second_warehouse();
+        Sanctum::actingAs($this->admin());
+
+        $add = '/api/set_warehouse/add_product_option_to_warehouse/' . $store;
+        $this->postJson($add, ['product_option_id' => $p['option_id'], 'quantity' => 2])->assertOk();
+        $this->postJson($add, ['product_option_id' => $p['option_id'], 'quantity' => 1])->assertOk();
+        $this->assertSame(3, $this->stock($p['option_id'], $store));
+        $this->postJson($add, ['product_option_id' => $p['option_id'], 'quantity' => -3])->assertStatus(422);
+
+        $move = '/api/set_warehouse/migrate_product_option/' . $this->general_wh . '/' . $p['option_id'];
+        $this->postJson($move, ['to_warehouse_id' => $store, 'quantity' => 6])->assertStatus(400);
+        $this->postJson($move, ['to_warehouse_id' => $store, 'quantity' => -2])->assertStatus(422);   // used to move stock backwards
+        $this->postJson($move, ['to_warehouse_id' => $store, 'quantity' => 2])->assertOk();
+        $this->assertSame([3, 5], [$this->stock($p['option_id']), $this->stock($p['option_id'], $store)]);
+        $this->postJson($move, ['to_warehouse_id' => $store, 'quantity' => 3])->assertOk();
+        $this->assertNull($this->stock($p['option_id']));
+        $this->assertSame(8, $this->stock($p['option_id'], $store));
+    }
 }

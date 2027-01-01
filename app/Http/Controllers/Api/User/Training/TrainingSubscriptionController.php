@@ -166,7 +166,7 @@ class TrainingSubscriptionController extends Controller
             Log::warning('Training payment callback: payment not found', $request->except(['encryptedData', 'encryptedKeys']));
             return response()->json(['error' => 'Payment not found'], 404);
         }
-        TrainingPaymentService::refresh($p);
+        TrainingPaymentService::refresh($p, true);
         return response()->json(['ok' => true]);
     }
 

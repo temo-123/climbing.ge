@@ -48,21 +48,6 @@ class LoginController extends Controller
         // Force JSON response for API requests
         $request->headers->set('Accept', 'application/json');
 
-        // Ensure proper HTTPS handling - detect if request is from HTTPS
-        $isHttps = $request->getScheme() === 'https' || 
-                   $request->header('X-Forwarded-Proto') === 'https' ||
-                   $request->header('X-Forwarded-Ssl') === 'on';
-
-        // Log for debugging mixed content issues
-        \Log::info('API Login request', [
-            'ip' => $request->getClientIp(),
-            'scheme' => $request->getScheme(),
-            'x-forwarded-proto' => $request->header('X-Forwarded-Proto'),
-            'is_https' => $isHttps,
-            'user_agent' => $request->userAgent(),
-            'referer' => $request->header('Referer'),
-        ]);
-
         $captcha = new ReCaptchaV3Service();
         if ($captcha->isConfigured()) {
             $token = $request->input('recaptcha_token');
@@ -129,8 +114,6 @@ class LoginController extends Controller
                 $user->tokens()->delete();
                 $token = $user->createToken('authToken')->plainTextToken;
 
-                \Log::info('Login successful for user: ' . $user->email);
-
                 return response()->json([
                     'token' => $token,
                     'user' => $user,
@@ -139,11 +122,11 @@ class LoginController extends Controller
                 ], 200);
             }
 
-            \Log::warning('Login failed for email: ' . $request->email);
+            \Log::warning('Login failed', ['ip' => $request->ip()]);
             return response()->json(['message' => 'auth.failed'], 422);
 
         } catch (\Throwable $e) {
-            \Log::error('Login exception for ' . $request->email . ': ' . $e->getMessage(), [
+            \Log::error('Login exception: ' . $e->getMessage(), [
                 'exception' => get_class($e),
                 'file' => $e->getFile(),
                 'line' => $e->getLine(),

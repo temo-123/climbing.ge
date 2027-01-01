@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 class WarehouseStockService
 {
     public const MAX_QTY = 1000000;
+    public const CONFLICT = 'The stock changed while this page was open (probably a new order). Nothing was saved: check the new numbers and save again.';
 
     public static function overview(Warehouse $w, bool $missing = false): array
     {
@@ -119,10 +120,11 @@ class WarehouseStockService
     }
 
     /**
-     * $changes: [{option_id, warehouse_id, quantity}] — mode 'set': the new stock,
+     * $changes: [{option_id, warehouse_id, quantity, was?}] — mode 'set': the new stock,
      * mode 'add': added to the current stock (a delivery). A result of 0 removes the row.
      * Only this product's options; unknown warehouses are refused. One transaction.
-     * @return array{ok: bool, error?: string, changed?: int}
+     * `was` (mode set) = the number the user saw; if it changed meanwhile nothing is saved.
+     * @return array{ok: bool, error?: string, conflict?: bool, changed?: int}
      */
     public static function save_product_stock(Product $p, array $changes, string $mode = 'set'): array
     {
@@ -140,29 +142,85 @@ class WarehouseStockService
             $qty = (int) $qty;
             if ($mode === 'set' && ($qty < 0 || $qty > self::MAX_QTY)) return ['ok' => false, 'error' => 'Quantity must be between 0 and ' . self::MAX_QTY];
             if ($mode === 'add' && abs($qty) > self::MAX_QTY) return ['ok' => false, 'error' => 'Quantity is too big'];
-            $clean[$o . ':' . $w] = ['o' => $o, 'w' => $w, 'qty' => $qty];
+            $clean[$o . ':' . $w] = ['o' => $o, 'w' => $w, 'qty' => $qty, 'was' => isset($c['was']) ? (int) $c['was'] : null];
         }
 
-        $changed = 0;
-        DB::transaction(function () use ($clean, $mode, &$changed) {
-            foreach ($clean as $c) {
-                $row = DB::table('warehouses_product_options')->where('product_option_id', $c['o'])->where('warehouse_id', $c['w'])->lockForUpdate()->first();
-                $current = $row ? (int) $row->quantity : 0;
-                $new = $mode === 'add' ? max(0, $current + $c['qty']) : $c['qty'];
-                $new = min($new, self::MAX_QTY);
-                if ($new === $current && ($row || $new === 0)) continue;
-
-                if ($new <= 0) {
-                    DB::table('warehouses_product_options')->where('product_option_id', $c['o'])->where('warehouse_id', $c['w'])->delete();
-                } elseif ($row) {
-                    DB::table('warehouses_product_options')->where('product_option_id', $c['o'])->where('warehouse_id', $c['w'])->update(['quantity' => $new, 'updated_at' => now()]);
-                } else {
-                    DB::table('warehouses_product_options')->insert(['product_option_id' => $c['o'], 'warehouse_id' => $c['w'], 'quantity' => $new, 'created_at' => now(), 'updated_at' => now()]);
+        try {
+            $changed = DB::transaction(function () use ($clean, $mode) {
+                $changed = 0;
+                foreach ($clean as $c) {
+                    $current = self::locked_quantity($c['w'], $c['o']);
+                    if ($mode === 'set' && $c['was'] !== null && $c['was'] !== (int) $current) throw new \DomainException(self::CONFLICT);
+                    $new = min($mode === 'add' ? max(0, (int) $current + $c['qty']) : $c['qty'], self::MAX_QTY);
+                    if ($new === (int) $current) continue;
+                    self::write($c['w'], $c['o'], $current, $new);
+                    $changed++;
                 }
-                $changed++;
-            }
-        });
+                return $changed;
+            }, 3);
+        } catch (\DomainException $e) {
+            return ['ok' => false, 'error' => $e->getMessage(), 'conflict' => true];   // nothing was saved
+        }
 
         return ['ok' => true, 'changed' => $changed];
+    }
+
+    /**
+     * New stock of one option. $was = the number the user saw: when an order changed it
+     * meanwhile nothing is saved and the answer is false.
+     */
+    public static function set_quantity(int $warehouse_id, int $option_id, int $quantity, ?int $was = null): bool
+    {
+        return DB::transaction(function () use ($warehouse_id, $option_id, $quantity, $was) {
+            $current = self::locked_quantity($warehouse_id, $option_id);
+            if ($was !== null && $was !== (int) $current) return false;
+            self::write($warehouse_id, $option_id, $current, $quantity);
+            return true;
+        }, 3);
+    }
+
+    public static function add_quantity(int $warehouse_id, int $option_id, int $quantity): void
+    {
+        DB::transaction(function () use ($warehouse_id, $option_id, $quantity) {
+            $current = self::locked_quantity($warehouse_id, $option_id);
+            self::write($warehouse_id, $option_id, $current, (int) $current + $quantity);
+        }, 3);
+    }
+
+    /** False when the first warehouse doesn't have that many. */
+    public static function move(int $from_id, int $to_id, int $option_id, int $quantity): bool
+    {
+        return DB::transaction(function () use ($from_id, $to_id, $option_id, $quantity) {
+            // always the same lock order, so two opposite moves can't block each other
+            $current = [];
+            foreach ([min($from_id, $to_id), max($from_id, $to_id)] as $id) $current[$id] = self::locked_quantity($id, $option_id);
+            if ((int) $current[$from_id] < $quantity) return false;
+            self::write($from_id, $option_id, $current[$from_id], $current[$from_id] - $quantity);
+            self::write($to_id, $option_id, $current[$to_id], (int) $current[$to_id] + $quantity);
+            return true;
+        }, 3);
+    }
+
+    private static function row(int $warehouse_id, int $option_id)
+    {
+        return DB::table('warehouses_product_options')->where('warehouse_id', $warehouse_id)->where('product_option_id', $option_id);
+    }
+
+    /** null = no row. Call inside a transaction: an order can't take stock until it ends. */
+    private static function locked_quantity(int $warehouse_id, int $option_id): ?int
+    {
+        $quantity = self::row($warehouse_id, $option_id)->lockForUpdate()->value('quantity');
+        return $quantity === null ? null : (int) $quantity;
+    }
+
+    private static function write(int $warehouse_id, int $option_id, ?int $current, int $new): void
+    {
+        if ($new <= 0) {
+            self::row($warehouse_id, $option_id)->delete();
+        } elseif ($current !== null) {
+            self::row($warehouse_id, $option_id)->update(['quantity' => $new, 'updated_at' => now()]);
+        } else {
+            DB::table('warehouses_product_options')->insert(['product_option_id' => $option_id, 'warehouse_id' => $warehouse_id, 'quantity' => $new, 'created_at' => now(), 'updated_at' => now()]);
+        }
     }
 }

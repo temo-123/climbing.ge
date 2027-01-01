@@ -384,6 +384,7 @@
                 "status_failed": "Failed",
                 "status_declined": "Declined",
                 "status_expired": "Expired",
+                "status_refunded": "Refunded",
                 "confirm_delete_donation": "Delete this donation?"
             },
             "avg_order": "Average order",
@@ -1556,6 +1557,7 @@
             "show_more": "Show {n} more",
             "load_failed": "Could not load the stock. Please try again.",
             "save_failed": "Could not save. Please try again.",
+            "stock_conflict": "The stock changed while this page was open (probably a new order). Your change was not saved: check the new number and try again.",
             "confirm_zero": "Stock 0 removes \"{name}\" from this warehouse. Continue?",
             "warehouses_table": "Warehouses",
             "products_list_title": "Products List",
@@ -4945,6 +4947,7 @@
             "report_done": "Thanks — we will review it.",
             "required": "Required",
             "email_invalid": "Enter a valid email address",
+            "login_required": "This e-mail belongs to a registered user. Please log in to write with it.",
             "sent": "Thanks! Your comment is posted.",
             "sent_guest": "Thanks! Check your email to confirm the comment.",
             "send_error": "Could not send. Please try again.",

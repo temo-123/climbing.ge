@@ -146,6 +146,7 @@ class LocaleContentControllService
         // $global_data['ru'.$prefix.'_id']=$ru_info_id;
 
         // Raw insert — drop form-only keys (region_id, mount_id...) that aren't real columns
+        if (method_exists($global_model, 'clean_html_fields')) $global_data = $global_model::clean_html_fields($global_data);
         $columns = Schema::getColumnListing((new $global_model)->getTable());
         $saved = $global_model::insertGetId(array_intersect_key($global_data, array_flip($columns)));
 
@@ -165,6 +166,8 @@ class LocaleContentControllService
     {
         $data['locale']=$locale;
 
+        // a raw insert fires no model events: clean the rich text here
+        if (method_exists($local_model, 'clean_html_fields')) $data = $local_model::clean_html_fields($data);
         $saved = $local_model::insertGetId($data);
         
         if(!$saved){

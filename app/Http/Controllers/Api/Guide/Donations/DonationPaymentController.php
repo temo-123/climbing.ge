@@ -169,7 +169,7 @@ class DonationPaymentController extends Controller
             return response()->json(['success' => false, 'message' => 'Donation not found'], 404);
         }
 
-        if ($donation->tbc_pay_id && !$donation->isPaid() && !$donation->isFailed()) {
+        if ($donation->tbc_pay_id && !$donation->isPaid() && !$donation->isFailed() && !$donation->isRefunded()) {
             $gateway = PaymentGateways::forRecord($donation->payment_gateway, self::CHANNEL);
             try {
                 $this->applyStatus($donation, $gateway, $gateway->getStatus($donation->tbc_pay_id));
@@ -188,16 +188,19 @@ class DonationPaymentController extends Controller
         ]);
     }
 
-    // Stores a fresh raw status; paid / expired / declined are final.
+    // Stores a fresh raw status. Paid changes only to refunded (money sent back in the TBC panel).
     private function applyStatus(Donation $donation, PaymentGateway $gateway, ?string $raw): void
     {
         if (!$raw || $raw === $donation->tbc_pay_status) return;
 
         $update = ['tbc_pay_status' => $raw];
 
-        if (!$donation->isPaid()) {
-            $update['status'] = match ($gateway->state($raw)) {
-                PaymentGateway::STATE_PAID    => Donation::STATUS_PAID,
+        $state = $gateway->state($raw);
+        if ($state === PaymentGateway::STATE_REFUNDED) {
+            $update['status'] = Donation::STATUS_REFUNDED;
+        } elseif (!$donation->isPaid() && !$donation->isRefunded()) {
+            $update['status'] = match ($state) {
+                PaymentGateway::STATE_PAID, PaymentGateway::STATE_PARTLY_REFUNDED => Donation::STATUS_PAID,
                 PaymentGateway::STATE_EXPIRED => Donation::STATUS_EXPIRED,
                 PaymentGateway::STATE_FAILED  => Donation::STATUS_DECLINED,
                 default                       => $donation->status,

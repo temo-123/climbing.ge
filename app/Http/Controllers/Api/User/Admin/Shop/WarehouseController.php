@@ -160,7 +160,7 @@ class WarehouseController extends Controller
         return response()->json(WarehouseStockService::product_matrix($product));
     }
 
-    // POST set_warehouse/product_stock/{product_id} {mode: set|add, changes: [{option_id, warehouse_id, quantity}]}
+    // POST set_warehouse/product_stock/{product_id} {mode: set|add, changes: [{option_id, warehouse_id, quantity, was?}]}
     public function save_product_stock(Request $request) {
         if ($auth = PermissionService::authorize('warehouse', 'edit')) return $auth;
         $product = Product::find($request->product_id);
@@ -169,7 +169,7 @@ class WarehouseController extends Controller
         if (!is_array($changes) || !$changes || count($changes) > 500) return response()->json(['error' => 'Nothing to save'], 422);
 
         $res = WarehouseStockService::save_product_stock($product, $changes, $request->input('mode') === 'add' ? 'add' : 'set');
-        if (!$res['ok']) return response()->json(['error' => $res['error']], 422);
+        if (!$res['ok']) return response()->json(['error' => $res['error']], empty($res['conflict']) ? 422 : 409);
 
         return response()->json(['changed' => $res['changed']] + WarehouseStockService::product_matrix($product));
     }
@@ -189,23 +189,23 @@ class WarehouseController extends Controller
             return response()->json(['error' => 'Product option not found'], 400);
         }
 
-        if($warehouse->productOptions()->where('product_option_id', $request->product_option_id)->exists()){
-            $warehouse->productOptions()->where('product_option_id', $request->product_option_id)->first();
-            $existing = $warehouse->productOptions()->where('product_option_id', $request->product_option_id)->first();
-            $quantity = $request->quantity ?? 0;
-            $warehouse->productOptions()->updateExistingPivot($request->product_option_id, [
-                'quantity' => $quantity + $existing->pivot->quantity
-            ]);
+        $quantity = self::whole_number($request->quantity, 1);
+        if ($quantity === null) return self::bad_quantity();
+        WarehouseStockService::add_quantity($warehouse->id, $productOption->id, $quantity);
 
-            return response()->json(['success' => true, 'message' => 'Product option quantity updated in warehouse']);
-        }
-        else{
-            // Attach with quantity (default to 0 if not provided)
-            $quantity = $request->quantity ?? 0;
-            $warehouse->productOptions()->attach($request->product_option_id, ['quantity' => $quantity]);
-            
-            return response()->json(['success' => true, 'message' => 'Product option added to warehouse']);
-        }
+        return response()->json(['success' => true, 'message' => 'Product option added to warehouse']);
+    }
+
+    /** A whole number from $min to MAX_QTY, else null. */
+    private static function whole_number($value, int $min): ?int
+    {
+        $n = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => $min, 'max_range' => WarehouseStockService::MAX_QTY]]);
+        return $n === false ? null : $n;
+    }
+
+    private static function bad_quantity()
+    {
+        return response()->json(['error' => 'Quantity must be a whole number, up to ' . WarehouseStockService::MAX_QTY], 422);
     }
 
     public function remove_product_option_from_warehouse(Request $request) {
@@ -313,18 +313,12 @@ class WarehouseController extends Controller
             return response()->json(['error' => 'Product option not found'], 400);
         }
 
-        $quantity = $request->quantity ?? 0;
-
-        if ($quantity <= 0) {
-            // If quantity is 0 or negative, remove the product option from warehouse
-            $warehouse->productOptions()->detach($request->product_option_id);
-            return response()->json(['success' => true, 'message' => 'Product option removed from warehouse due to zero quantity']);
+        // 0 removes the option from this warehouse
+        $quantity = self::whole_number($request->quantity, 0);
+        if ($quantity === null) return self::bad_quantity();
+        if (!WarehouseStockService::set_quantity($warehouse->id, $productOption->id, $quantity, self::whole_number($request->was, 0))) {
+            return response()->json(['error' => WarehouseStockService::CONFLICT], 409);
         }
-
-        // Update the quantity in the pivot table
-        $warehouse->productOptions()->updateExistingPivot($request->product_option_id, [
-            'quantity' => $quantity
-        ]);
 
         return response()->json(['success' => true, 'message' => 'Quantity updated successfully']);
     }
@@ -386,17 +380,9 @@ class WarehouseController extends Controller
             return response()->json(['error' => 'No product option found with this barcode'], 404);
         }
 
-        $quantity = (int)($request->quantity ?? 1);
-        if ($quantity < 1) $quantity = 1;
-
-        if ($warehouse->productOptions()->where('product_option_id', $productOption->id)->exists()) {
-            $existing = $warehouse->productOptions()->where('product_option_id', $productOption->id)->first();
-            $warehouse->productOptions()->updateExistingPivot($productOption->id, [
-                'quantity' => $existing->pivot->quantity + $quantity
-            ]);
-        } else {
-            $warehouse->productOptions()->attach($productOption->id, ['quantity' => $quantity]);
-        }
+        $quantity = self::whole_number($request->quantity ?? 1, 1);
+        if ($quantity === null) return self::bad_quantity();
+        WarehouseStockService::add_quantity($warehouse->id, $productOption->id, $quantity);
 
         return response()->json([
             'success' => true,
@@ -428,46 +414,12 @@ class WarehouseController extends Controller
             return response()->json(['error' => 'Product option not found'], 400);
         }
 
-        $pivotData = $fromWarehouse->productOptions()->where('product_option_id', $request->product_option_id)->first();
-        if (!$pivotData) {
-            return response()->json(['error' => 'Product option not in from warehouse'], 400);
+        $quantity = self::whole_number($request->quantity, 1);
+        if ($quantity === null) return self::bad_quantity();
+        if (!WarehouseStockService::move($fromWarehouse->id, $toWarehouse->id, $productOption->id, $quantity)) {
+            return response()->json(['error' => 'You cannot move more than there is in stock'], 400);
         }
 
-        $currentQuantity = $pivotData->pivot->quantity;
-        $quantity = $request->quantity ?? 0;
-
-        if($currentQuantity < $quantity){
-            return response()->json(['error' => 'You can not migrate less than you have in stock'], 400);
-        }
-
-        if($currentQuantity > $quantity){
-            $updatedFromWarehouse = $fromWarehouse->productOptions()->updateExistingPivot($request->product_option_id, [
-                'quantity' => $currentQuantity - $quantity
-            ]);
-
-            $existing = $toWarehouse->productOptions()->where('product_option_id', $request->product_option_id)->first();
-
-            if ($existing) {
-                $toWarehouse->productOptions()->updateExistingPivot($request->product_option_id, [
-                    'quantity' => $quantity + $existing->pivot->quantity
-                ]);
-            } else {
-                $toWarehouse->productOptions()->attach($request->product_option_id, ['quantity' => $quantity]);
-            }
-        }
-
-        if($currentQuantity == $quantity){
-            $fromWarehouse->productOptions()->detach($request->product_option_id);
-
-            $existing = $toWarehouse->productOptions()->where('product_option_id', $request->product_option_id)->first();
-
-            if ($existing) {
-                $toWarehouse->productOptions()->updateExistingPivot($request->product_option_id, [
-                    'quantity' => $quantity + $existing->pivot->quantity
-                ]);
-            } else {
-                $toWarehouse->productOptions()->attach($request->product_option_id, ['quantity' => $quantity]);
-            }
-        }
+        return response()->json(['success' => true]);
     }
 }

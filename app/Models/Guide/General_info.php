@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class General_info extends Model
 {
+    // rich text printed with v-html — docs/FUNCTIONS_DOCS/global/rich_text_sanitizer.md
+    use \App\Models\Concerns\SanitizesHtml;
+    const HTML_FIELDS = ['text_us', 'text_ka'];
+
     use HasFactory;
 
     public $table = "general_infos";

@@ -365,7 +365,10 @@ class RouteController extends Controller
         $minReviews = max(1, (int)$minReviews);
         
         $routes = Route::where('category', $category)
-            ->with(['review', 'sector', 'sector.article'])
+            // only reviewed routes can pass the min_reviews filter below
+            ->whereHas('review', fn ($q) => $q->where('published', 1))
+            ->with(['review', 'sector.article.outdoor_region', 'sector.article.global_article_us', 'sector.article.global_article_ka'])
+            ->orderBy('id')
             ->get()
             ->map(function ($route) {
                 $publishedReviews = $route->review->where('published', 1);

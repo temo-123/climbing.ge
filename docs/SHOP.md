@@ -124,7 +124,7 @@ Full endpoint list in [BACKEND/API.md](BACKEND/API.md#shop--public).
 | POST | `/api/set_user_reservation/reservation_status/{id}` · `verify_reservation/{id}` | Email confirmation page (body `{token}`) — see [tour reservation confirmation](FUNCTIONS_DOCS/shop/tour_reservation_verification.md) |
 | GET/POST/PUT/DELETE | `/api/cart` | Cart CRUD |
 | POST | `/api/cart/update_quantity/:item_id` | Update one cart item's quantity (400s with `{error, available}` if it exceeds live stock) |
-| GET | `/api/get_sale_code/get_all_sale_code` | Sale codes |
+| GET | `/api/get_sale_code/get_all_sale_code` | Sale codes (login + `sale_code › show`) |
 | GET | `/api/get_sale_campaign/banners/{lang}` | Big-sale banners: running + starting within 7 days |
 | GET | `/api/get_shiped_region/get_all_shiped_regions` | Shipping regions |
 | GET | `/api/get_shiped_region/get_activ_region/:region_id` | One shipping region's `shiping_price`/`ship_min_price`/`free_shiping_price_after` |

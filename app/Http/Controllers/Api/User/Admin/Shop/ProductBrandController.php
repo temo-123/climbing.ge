@@ -70,7 +70,7 @@ class ProductBrandController extends Controller
     {
         $data['locale']=$locale;
 
-        $saved = Locale_brand::insertGetId($data);
+        $saved = Locale_brand::insertGetId(Locale_brand::clean_html_fields($data));
         
         if(!$saved){
             App::abort(500, 'Error');

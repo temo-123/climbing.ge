@@ -22,11 +22,15 @@ One request: `GET get_warehouse/stock_overview/{id}` (`warehouse › show`) → 
 - Options (photo, name, barcode) × every warehouse (general first, marked *Online shop*), row and column totals. Opened from the **Stock in warehouses** button, or from an option's **Stock** cell (that row highlighted + focused).
 - **Set stock**: type the current counts; changed cells turn green with "was N".
 - **Add a delivery**: type what arrived (minus to take away); each cell shows "N → result". Server adds to the live value, so two people receiving at once don't overwrite each other.
-- *Save N changes* → `POST set_warehouse/product_stock/{product_id}` `{mode: set|add, changes: [{option_id, warehouse_id, quantity}]}` (`warehouse › edit`): only this product's options and existing warehouses, whole numbers, 0…1 000 000 for *set*; one transaction; returns the fresh matrix. Closing with unsaved changes asks first.
+- *Save N changes* → `POST set_warehouse/product_stock/{product_id}` `{mode: set|add, changes: [{option_id, warehouse_id, quantity, was}]}` (`warehouse › edit`): only this product's options and existing warehouses, whole numbers, 0…1 000 000 for *set*; one transaction; returns the fresh matrix. Closing with unsaved changes asks first.
 - Made-to-order / donation / custom-production products show a note: they can be ordered without stock.
 - `GET get_warehouse/product_stock/{product_id}` (`warehouse › show`) reads the matrix.
 - The options table has a **Stock** column (total, per warehouse below; red when 0) — `get_product_options_for_editing` now loads `warehouse:id,name,general` with the pivot quantity.
 - **Add option** modal: optional **starting stock** (quantity + warehouse, general preselected), saved right after the option (`add_option` now returns `{id}`). Shown only with `warehouse › edit`.
+
+## Stock changed meanwhile
+
+Every stock change locks the row (`WarehouseStockService::set_quantity`, `add_quantity`, `move`, `save_product_stock`). "Set" screens also send `was`, the number the user saw. If an order changed it meanwhile the answer is `409`, nothing is saved, and the page loads the new numbers. Adding, scanning and moving take whole numbers from 1 (else `422`).
 
 ## Add product → options & stock
 

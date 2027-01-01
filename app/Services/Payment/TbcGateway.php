@@ -67,8 +67,11 @@ class TbcGateway implements PaymentGateway
         if (TbcPaymentService::isSucceeded($rawStatus)) return self::STATE_PAID;
         if (TbcPaymentService::isExpired($rawStatus))   return self::STATE_EXPIRED;
         if (TbcPaymentService::isFailed($rawStatus))    return self::STATE_FAILED;
-        if (in_array(strtoupper((string) $rawStatus), ['RETURNED', 'PARTIALRETURNED', 'REFUNDED'], true)) return self::STATE_REFUNDED;
-        return self::STATE_PENDING;
+        return match (strtoupper((string) $rawStatus)) {
+            'RETURNED', 'REFUNDED' => self::STATE_REFUNDED,
+            'PARTIALRETURNED'      => self::STATE_PARTLY_REFUNDED,
+            default                => self::STATE_PENDING,
+        };
     }
 
     public function cancel(string $payId): bool

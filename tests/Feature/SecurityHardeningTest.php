@@ -271,4 +271,26 @@ class SecurityHardeningTest extends TestCase
         $dev = $this->get('https://climbing.loc/api/__hsts_probe__');
         $this->assertNull($dev->headers->get('Strict-Transport-Security'));
     }
+
+    // ---- old web auth, follow --------------------------------------------
+
+    public function test_old_web_login_and_sign_up_without_captcha_are_gone(): void
+    {
+        $user = $this->user();
+        $this->post('http://unknown-host.test/login', ['email' => $user->email, 'password' => 'secret123']);
+        $this->assertGuest('web');
+        foreach (['/register', '/password/email', '/password/reset'] as $path) {
+            $status = $this->post('http://unknown-host.test' . $path, ['email' => 'x@example.test'])->status();
+            $this->assertContains($status, [404, 405], $path);
+        }
+    }
+
+    public function test_follow_does_not_tell_who_has_an_account(): void
+    {
+        config(['services.recaptcha_v3.secret_key' => null]);
+        \Illuminate\Support\Facades\Mail::fake();
+        $new = $this->postJson('api/set_follow/guide', ['email' => 'new-' . Str::random(8) . '@example.test'], self::H)->assertOk()->json();
+        $known = $this->postJson('api/set_follow/guide', ['email' => $this->user()->email], self::H)->assertOk()->json();
+        $this->assertSame($new, $known);
+    }
 }

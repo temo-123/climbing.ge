@@ -594,3 +594,7 @@ Email verified, full access granted
 ---
 
 [Go back](../README.md)
+
+## No web (session) auth routes
+
+`Auth::routes()` was removed in January 2027: its `POST /login` and `/register` worked without captcha and the ban message. All auth is in `routes/api/auth.php`. Only the route name `login` remains, as a redirect to the user panel.

@@ -124,11 +124,11 @@ export default {
     computed: {
         can_edit() { return this.$can('edit', 'warehouse') },
         is_made_to_order() { return MADE_TO_ORDER.includes(this.matrix.sale_type) },
-        // [{option_id, warehouse_id, quantity}] — only cells that change something
+        // [{option_id, warehouse_id, quantity, was}] — only cells that change something; `was` = the stock shown here
         changes() {
             const out = []
             this.matrix.options.forEach(o => this.matrix.warehouses.forEach(w => {
-                if (this.is_changed(o.id, w.id)) out.push({ option_id: o.id, warehouse_id: w.id, quantity: this.num(this.draft[this.key(o.id, w.id)]) })
+                if (this.is_changed(o.id, w.id)) out.push({ option_id: o.id, warehouse_id: w.id, quantity: this.num(this.draft[this.key(o.id, w.id)]), was: this.current(o, w.id) })
             }))
             return out
         },
@@ -209,7 +209,12 @@ export default {
                     this.saved_msg = this.$t('admin.shop.stock_saved', { n: r.data.changed })
                     this.$emit('saved', r.data)
                 })
-                .catch(e => { this.error = e.response?.data?.error || this.$t('admin.warehouses.save_failed') })
+                .catch(async e => {
+                    // 409: an order changed the stock meanwhile → show the new numbers
+                    const conflict = e.response?.status === 409
+                    if (conflict) await this.load()
+                    this.error = conflict ? this.$t('admin.warehouses.stock_conflict') : (e.response?.data?.error || this.$t('admin.warehouses.save_failed'))
+                })
                 .finally(() => { this.saving = false })
         },
     },

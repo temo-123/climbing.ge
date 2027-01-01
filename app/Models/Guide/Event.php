@@ -7,6 +7,10 @@ use Illuminate\Database\Eloquent\Model;
 
 class Event extends Model
 {
+    // rich text printed with v-html — docs/FUNCTIONS_DOCS/global/rich_text_sanitizer.md
+    use \App\Models\Concerns\SanitizesHtml;
+    const HTML_FIELDS = ['map'];
+
     // main pin (latitude / longitude) + map_features — docs/FUNCTIONS_DOCS/guide/map_geometry.md
     use \App\Models\Concerns\HasMapFeatures;
 

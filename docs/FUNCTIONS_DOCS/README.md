@@ -12,6 +12,7 @@ One page per function: flows, design concept, states and rules. Update a functio
 | Age restriction: under-13 accounts — registered, but every function closed (API closed by default, no permissions, user panel → age page without menus), age alert modal + bar on public sites | [global/age_restriction.md](global/age_restriction.md) |
 | Welcome email: one mail when the address is confirmed (e-mail verify link, or a new Google / Facebook account), three first steps, queued | [global/welcome_email.md](global/welcome_email.md) |
 | Mail design: site-like theme (full-width header, mountain footer), embedded images, no mail to banned users, friendly tone, every mail and subject | [global/mail_design.md](global/mail_design.md) |
+| Rich-text sanitizer: editor HTML and embeds cleaned on save (scripts, unknown iframes) | [global/rich_text_sanitizer.md](global/rich_text_sanitizer.md) |
 | SEO: crawler HTML, breadcrumbs, search box, page locale | [global/seo_crawler_html.md](global/seo_crawler_html.md) |
 | Holiday animations: New Year / Halloween / Orthodox Easter switched on by date: a lasting New Year garland (all season) + one-off scenes (once per session, thin out slowly, follow the animation switch), testing mode `?cg_season=` | [global/seasonal_animations.md](global/seasonal_animations.md) |
 | Indoor gym opening hours (every day / per weekday / status) | [guide/indoor_gym_hours.md](guide/indoor_gym_hours.md) |

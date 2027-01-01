@@ -24,6 +24,10 @@ use App\Models\Guide\Region;
 
 class Article extends Model
 {
+    // rich text printed with v-html — docs/FUNCTIONS_DOCS/global/rich_text_sanitizer.md
+    use \App\Models\Concerns\SanitizesHtml;
+    const HTML_FIELDS = ['map', 'weather'];
+
     // main pin (latitude / longitude) + map_features — docs/FUNCTIONS_DOCS/guide/map_geometry.md
     use \App\Models\Concerns\HasMapFeatures;
 
@@ -134,11 +138,11 @@ class Article extends Model
 
 	public function mount_masiv()
 	{
-        return $this->belongsToMany(Mount::class, 'article_mount', 'article_id', 'mount_id');
+        return $this->belongsToMany(Mount::class, 'article_mount', 'article_id', 'mount_id')->orderBy('article_mount.id');   // pages show the first one
 	}
 
 	public function outdoor_region()
 	{
-        return $this->belongsToMany(Region::class, 'article_region', 'article_id', 'region_id');
+        return $this->belongsToMany(Region::class, 'article_region', 'article_id', 'region_id')->orderBy('article_region.id');   // pages show the first one
 	}
 }

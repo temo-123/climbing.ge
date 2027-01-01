@@ -159,4 +159,4 @@ The training form's **Planner & access** tab puts a training in a category (`GET
 ## Known limits
 
 - No App Store yet. A Google Play purchase only syncs after the app has verified it once (notifications carry no user).
-- A refund done in a gateway / store dashboard doesn't flip the row automatically — use Payments → Refund.
+- A full refund in the TBC panel sets the row to `refunded` and ends access when TBC's callback arrives; a partial one changes nothing. If the callback never comes, use Payments → Refund.

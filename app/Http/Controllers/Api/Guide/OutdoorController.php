@@ -29,34 +29,35 @@ class OutdoorController extends Controller
         
         $regions_array = [];
 
-        foreach($regions as $region){
-            $global_article = $region->articles->where('category', '=', 'outdoor')->where('published', '=', '1');
-            if($global_article->count() > 0){
-                array_push($regions_array, ['region' => $region, 'spots' => $this->get_outdoor_data($request -> lang, $global_article)]);
-            }
+        $areas_by_region = [];
+        foreach ($regions as $i => $region) {
+            $areas_by_region[$i] = $region->articles->where('category', '=', 'outdoor')->where('published', '=', '1');
         }
 
-        $all_outdoors = json_decode(json_encode(Article::where('category', '=', 'outdoor')->where('published', '=', '1')->get()), true);
-        $reg_array = [];
-        
-        foreach ($regions_array as $region) {
-            foreach ($region['spots'] as $spot) {
-                array_push($reg_array, $spot['area']['global_data']);
+        // texts, regions and route counts of all areas in one batch, then back to their region.
+        // Keyed by object, not id: an area in two regions is two rows with their own pivot.
+        $areas = [];
+        foreach ($this->get_outdoor_data($request -> lang, collect($areas_by_region)->flatten(1)) as $area) {
+            $areas[spl_object_id($area['area']['global_data'])] = $area;
+        }
 
-                $reg_array = json_decode(json_encode($reg_array), true);
+        $shown_ids = [];
+        foreach ($regions as $i => $region) {
+            if ($areas_by_region[$i]->isEmpty()) continue;
+
+            $spots = [];
+            foreach ($areas_by_region[$i] as $article) {
+                $area = $areas[spl_object_id($article)] ?? null;   // no text in this language
+                if (!$area) continue;
+                $spots[] = $area;
+                $shown_ids[] = $article->id;
             }
+            array_push($regions_array, ['region' => $region, 'spots' => $spots]);
         }
-        $results = array_diff(array_column($all_outdoors, 'id'), array_column($reg_array, 'id'));
-        
-        $other_articles = [];
-        $others = $results ? Article::whereIn('id', $results)->where('published', '=', '1')->get() : collect();   // one query
-        if ($others->count()) {
-            // one batch, then back into the original id order
-            $by_id = collect($this->get_outdoor_data($request -> lang, $others))->keyBy(fn ($a) => $a['area']['global_data']['id']);
-            foreach ($results as $result) {
-                if ($by_id->has($result)) array_push($other_articles, $by_id[$result]);
-            }
-        }
+
+        // areas without a region
+        $others = Article::where('category', '=', 'outdoor')->where('published', '=', '1')->whereNotIn('id', $shown_ids)->orderBy('id')->get();
+        $other_articles = $this->get_outdoor_data($request -> lang, $others);
         if(count($other_articles)){
             array_push($regions_array, ['region' => ['name' => 'other'], 'spots' => $other_articles]);
         }
@@ -68,24 +69,18 @@ class OutdoorController extends Controller
         $outdoors = ArticlesService::get_locale_article_use_locale($global_outdoors, $lang);
 
         // regions of every area in one query (was one per area)
-        if ($global_outdoors instanceof \Illuminate\Database\Eloquent\Collection) $global_outdoors->loadMissing('outdoor_region');
-        else foreach ($global_outdoors as $outdoor) { $outdoor -> outdoor_region; }
+        \Illuminate\Database\Eloquent\Collection::make($global_outdoors)->loadMissing('outdoor_region');
 
         // Guest/public-facing — only counts published Sectors (see
         // ArticlesService::get_route_quantity_for_outdoors docblock).
-        $route_quantity = ArticlesService::get_route_quantity_for_outdoors($global_outdoors, true);
+        $route_quantity = array_column(ArticlesService::get_route_quantity_for_outdoors($global_outdoors, true), null, 'article_id');
 
         $area_data = [];
 
         foreach ($outdoors as $outdoor) {
-            foreach ($route_quantity as $quantity) {
-                if ($quantity['article_id'] == $outdoor['global_data']['id']) {
-                    array_push($area_data, ["route_quantyty" => $quantity, "area" => $outdoor]);
-                }
-            }
+            $area_data[] = ["route_quantyty" => $route_quantity[$outdoor['global_data']['id']], "area" => $outdoor];
         }
 
-        // dd($area_data[0]['area']['global_data']['outdoor_region']);
         return $area_data;
     }
 
@@ -260,6 +255,8 @@ class OutdoorController extends Controller
 
     public function get_filtred_outdoor_spots(Request $request)
     {
+        // drafts (0) and everything (any other value) only for staff
+        $published = \App\Services\PermissionService::sees_drafts('article', 'mount_route', 'sector', 'route', 'mtp', 'sector_local_image', 'live_camera') ? $request->published : 1;
         $region_article_count = Region::where('id', '=', $request->filter_id)->count();
         // unknown / stale ?region= id (e.g. an old shared link): empty list, not a 500
         if($region_article_count == 0){
@@ -272,10 +269,10 @@ class OutdoorController extends Controller
             // $global_outdoors = $filtred_articles_by_region->where('category', '=', 'outdoor')->where('published', '=', 1);
             // $article_count = $filtred_articles_by_region->where('category', '=', 'outdoor')->where('published', '=', 1)->count();
 
-            if($request->published == 1){
+            if($published == 1){
                 $outdoors = ArticlesService::get_locale_article_use_locale($global_outdoors->where('published', '=', 1), $request->lang);
             }
-            else if($request->published == 0){
+            else if($published == 0){
                 $outdoors = ArticlesService::get_locale_article_use_locale($global_outdoors->where('published', '=', 0), $request->lang);
             }
             else{

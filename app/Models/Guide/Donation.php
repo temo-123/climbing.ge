@@ -34,6 +34,7 @@ class Donation extends Model
     public const STATUS_FAILED = 'failed';
     public const STATUS_EXPIRED = 'expired';
     public const STATUS_DECLINED = 'declined';
+    public const STATUS_REFUNDED = 'refunded';
 
     /**
      * Check if payment is approved
@@ -41,6 +42,11 @@ class Donation extends Model
     public function isPaid(): bool
     {
         return $this->status === self::STATUS_PAID;
+    }
+
+    public function isRefunded(): bool
+    {
+        return $this->status === self::STATUS_REFUNDED;
     }
 
     /**

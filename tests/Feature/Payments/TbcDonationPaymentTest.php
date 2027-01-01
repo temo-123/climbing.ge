@@ -78,4 +78,14 @@ class TbcDonationPaymentTest extends TestCase
             ->assertJsonPath('donation_gateway', 'tbc')
             ->assertJsonPath('donation_gateway_label', 'TBC');
     }
+
+    public function test_money_sent_back_marks_the_donation_refunded(): void
+    {
+        $d = Donation::find($this->postJson('/api/set_donation/process', ['amount' => 15])->json('donation_id'));
+        foreach (['Succeeded' => 'paid', 'PartialReturned' => 'paid', 'Returned' => 'refunded', 'Succeeded ' => 'refunded'] as $tbc => $status) {
+            $this->tbc_status = trim($tbc);
+            $this->postJson('/api/set_donation/callback', ['PaymentId' => $d->tbc_pay_id])->assertOk();
+            $this->assertSame($status, $d->fresh()->status, $tbc);
+        }
+    }
 }

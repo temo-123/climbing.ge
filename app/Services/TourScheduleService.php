@@ -6,6 +6,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 use App\Models\Shop\Tour;
+use App\Models\Shop\Tour_price;
 use App\Models\Shop\Tour_season;
 
 /**
@@ -32,8 +33,8 @@ class TourScheduleService
             ->get(['id', 'from_month', 'from_day', 'to_month', 'to_day']);
     }
 
-    /** Durations the visitor can choose. */
-    public static function durations(Tour $tour): array
+    /** Durations the visitor can choose. $rules = the tour's price rules when already loaded. */
+    public static function durations(Tour $tour, $rules = null): array
     {
         if ($tour->duration_mode === 'fixed') {
             $list = array_values(array_unique(array_map('intval', (array) ($tour->duration_days ?: []))));
@@ -46,7 +47,7 @@ class TourScheduleService
             $max = min(self::MAX_DAYS, max($min, (int) ($tour->duration_max ?: $min)));
             return range($min, $max);
         }
-        $from_prices = TourPriceService::rules($tour->id)->pluck('days')->unique()->sort()->values()->all();
+        $from_prices = ($rules ?? TourPriceService::rules($tour->id))->pluck('days')->unique()->sort()->values()->all();
         return $from_prices ?: range(1, 7);
     }
 
@@ -72,13 +73,33 @@ class TourScheduleService
      */
     public static function summary(Tour $tour): array
     {
-        $durations_set = in_array($tour->duration_mode, self::MODES, true)
-            || TourPriceService::rules($tour->id)->isNotEmpty();
+        return self::summaries([$tour])[$tour->id];
+    }
+
+    /** summary() of a whole list, [tour id => summary]: two queries however many tours there are. */
+    public static function summaries($tours): array
+    {
+        $ids = collect($tours)->pluck('id')->unique();
+        if ($ids->isEmpty()) return [];
+
+        $rules = Tour_price::whereIn('tour_id', $ids)->orderBy('days')->orderBy('persons_min')->get(['id', 'tour_id', 'days'])->groupBy('tour_id');
+        $seasons = Tour_season::whereIn('tour_id', $ids)->orderBy('from_month')->orderBy('from_day')->get()->groupBy('tour_id');
+
+        $summaries = [];
+        foreach ($tours as $tour) {
+            $summaries[$tour->id] = self::build_summary($tour, $rules->get($tour->id, collect()), $tour->all_year ? collect() : $seasons->get($tour->id, collect()));
+        }
+        return $summaries;
+    }
+
+    private static function build_summary(Tour $tour, $rules, $seasons): array
+    {
+        $durations_set = in_array($tour->duration_mode, self::MODES, true) || $rules->isNotEmpty();
 
         return [
-            'all_year' => (bool) $tour->all_year || self::seasons($tour->id)->isEmpty(),
-            'seasons' => (bool) $tour->all_year ? [] : self::seasons($tour->id)->map->only(['from_month', 'from_day', 'to_month', 'to_day'])->values(),
-            'durations' => $durations_set ? self::durations($tour) : [],
+            'all_year' => $seasons->isEmpty(),
+            'seasons' => $seasons->map->only(['from_month', 'from_day', 'to_month', 'to_day'])->values(),
+            'durations' => $durations_set ? self::durations($tour, $rules) : [],
             'durations_set' => $durations_set,
         ];
     }

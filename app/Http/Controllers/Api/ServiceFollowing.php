@@ -32,12 +32,11 @@ class ServiceFollowing extends Controller
             // the current session — a logged-out guest could otherwise enter a
             // registered user's email and pick up a duplicate guest-follow row
             // for someone who already has their own notification preferences.
-            if (User::where('email', $request->email)->exists()) {
-                return response()->json(['message' => "You're already registered with us, so there's no need to subscribe separately."], 422);
-            }
-
-            if(Following_users::where('email','=',$request->email)->count()){
-                return response()->json(['message' => "You're already subscribed to updates from this site."], 422);
+            // The answer is the same as for a new subscription: a different one would tell
+            // anyone whether an address has an account here.
+            $thanks = response()->json(['message' => 'Thanks for following! You will receive our updates by email.']);
+            if (User::where('email', $request->email)->exists() || Following_users::where('email', $request->email)->exists()) {
+                return $thanks;
             }
 
             $follow = new Following_users();
@@ -55,7 +54,7 @@ class ServiceFollowing extends Controller
 
             Mail::to($request->email)->send(new FollowingNotification($EmailArray));
 
-            return response()->json(['message' => "Thanks for following! Please check your email to confirm."]);
+            return $thanks;
         }
     }
 

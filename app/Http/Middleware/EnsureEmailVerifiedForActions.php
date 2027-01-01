@@ -87,7 +87,6 @@ class EnsureEmailVerifiedForActions
 
         // e-mail links for guest flows (no account needed)
         'api/set_guide_comment/confirm_email/*',
-        'api/set_product_feedback_by_gest/confirm_email/*',
         'api/set_user_reservation/verify_reservation/*',
         'api/set_user_reservation/reservation_status/*',
 

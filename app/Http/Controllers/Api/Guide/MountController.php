@@ -23,7 +23,7 @@ class MountController extends Controller
     // mount massif select, so it is intentionally not filtered.
     public function get_all_mount()
     {
-        return MountSystemService::get_local_mounts_use_locale(Mount::latest('id')->get(), 'us');
+        return MountSystemService::get_local_mounts_use_locale(Mount::latest('id')->when(!\App\Services\PermissionService::sees_drafts('mount_massive', 'article', 'mount_route'), fn ($q) => $q->listed())->get(), 'us');
     }
 
     // Public lists (guide mountaineering filter, summit filter): public only.

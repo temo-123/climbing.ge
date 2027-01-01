@@ -118,7 +118,7 @@ The status endpoint re-checks the stored gateway itself whenever the row has a `
 
 1. Find the donation by `MerchantPaymentId` (`donation_<id>`, TBC), falling back to the gateway pay id → `tbc_pay_id` (TBC `PaymentId`). Not found → `404` + warning log.
 2. Re-fetch the status from the donation's gateway (`getStatus`). Fails → `500` (the gateway retries).
-3. Store `tbc_pay_status` and map it (see below). A `paid` donation is never changed back. Return `{ ok: true }`.
+3. Store `tbc_pay_status` and map it (see below). A `paid` donation changes only to `refunded`. Return `{ ok: true }`.
 
 ---
 
@@ -134,8 +134,9 @@ The status endpoint re-checks the stored gateway itself whenever the row has a `
 | `declined` | TBC `Failed` / `Rejected` / `Cancelled` |
 | `expired` | TBC `Expired` |
 | `failed` | The gateway never gave a payment page (step 3.7) |
+| `refunded` | TBC `Returned` (all money sent back). `PartialReturned` stays `paid` |
 
-Raw statuses go through the gateway's `state()` (`TbcGateway` compares case-insensitively). Any other status (TBC `Created`, `Processing`; refunds) only updates `tbc_pay_status`. `isPaid()` / `isFailed()` on the model are what the status endpoint uses to decide whether to ask the gateway again.
+Raw statuses go through the gateway's `state()` (`TbcGateway` compares case-insensitively). Any other status (TBC `Created`, `Processing`) only updates `tbc_pay_status`. `isPaid()` / `isFailed()` on the model are what the status endpoint uses to decide whether to ask the gateway again.
 
 ---
 
@@ -152,7 +153,7 @@ Table `donations` — `name, surname, country, age, email, phone_number, comment
 | Page | Route / file | API | Permission |
 |---|---|---|---|
 | Admin donations list | `user/pages/donations/DonationListPageComponent.vue` | `GET set_donation_admin/get_all_donations` | `donation` · `show` |
-| Change status (modal, any of the six statuses) | same page | `POST set_donation_admin/update_status/{id}` | `donation` · `edit` |
+| Change status (modal, any status) | same page | `POST set_donation_admin/update_status/{id}` | `donation` · `edit` |
 | Delete / bulk delete | same page | `DELETE set_donation_admin/del_donation/{id}`, `POST set_donation_admin/bulk_delete` | `donation` · `del` |
 | Donations card on the guidebook dashboard | `user/pages/dashboards/guide/assets/DonationListComponent.vue` | — | see [guide_dashboard.md](../guide/guide_dashboard.md) |
 | My donations (own history, "donate again") | `/my_donations` → `user/pages/donations/MyDonationsPageComponent.vue` | `GET get_user_donations/my_donations` | logged in |

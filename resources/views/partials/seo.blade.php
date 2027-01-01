@@ -122,10 +122,10 @@
     <link rel="alternate" hreflang="x-default" href="{{ $hreflangEn }}" data-seo="server">
     @endif
 
-    {{-- JSON-LD Structured Data --}}
+    {{-- JSON-LD Structured Data. JSON_HEX_TAG: a title with a closing script tag must not end the block --}}
     @if($seoSchema && !$seoNoindex)
     <script type="application/ld+json">
-    {!! json_encode($seoSchema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) !!}
+    {!! json_encode($seoSchema, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) !!}
     </script>
     @endif
 
@@ -190,14 +190,14 @@
         }
     @endphp
     <script type="application/ld+json">
-    {!! json_encode($orgSchema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}
+    {!! json_encode($orgSchema, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}
     </script>
     <script type="application/ld+json">
-    {!! json_encode($websiteSchema, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}
+    {!! json_encode($websiteSchema, JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}
     </script>
     @if(!empty($seo['breadcrumbs']['schema']))
     <script type="application/ld+json">
-    {!! json_encode($seo['breadcrumbs']['schema'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}
+    {!! json_encode($seo['breadcrumbs']['schema'], JSON_HEX_TAG | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) !!}
     </script>
     @endif
     @endif

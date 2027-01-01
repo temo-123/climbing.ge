@@ -12,6 +12,10 @@ use App\Models\Guide\SectorLocalImagesJson;
 
 class Sector extends Model
 {
+    // rich text printed with v-html — docs/FUNCTIONS_DOCS/global/rich_text_sanitizer.md
+    use \App\Models\Concerns\SanitizesHtml;
+    const HTML_FIELDS = ['us_description', 'ka_description'];
+
     // Real PHP property (not an Eloquent attribute) so setting it doesn't get
     // picked up by getDirty()/the UPDATE query. Read by SectorObserver::updated()
     // to decide whether/how the admin opted in to a notification for this save:

@@ -20,7 +20,7 @@ class ServicesController extends Controller
 {
     public function get_all_services()
     {
-        return $global_services = Service::get();
+        return Service::when(!\App\Services\PermissionService::sees_drafts('services'), fn ($q) => $q->where('published', 1))->get();
     }
 
     public function get_services_for_index(Request $request)
