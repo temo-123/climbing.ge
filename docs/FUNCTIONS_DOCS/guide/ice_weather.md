@@ -10,12 +10,14 @@ Ice depends on the weeks before, not on today. Every ice climbing page shows the
 | Who | Everyone |
 | Which areas | Category `ice`, `published` 1 or 2, with a map pin (`articles.latitude` / `longitude`). Add the pin in the admin map editor; the weather comes with the next update |
 | Data | [Open-Meteo](https://open-meteo.com), daily values, Tbilisi time. Saved in `article_weather_days` |
-| Update | `php artisan app:ice-weather`, scheduled every 3 hours at :25. Visitors never trigger a call |
+| Update | `php artisan app:ice-weather`, scheduled every 3 hours at :25. As a safety net a page visit updates it too, see *Without cron* |
 | Files | `app/Services/IceWeatherService.php`, `app/Console/Commands/IceWeather.php`, `Api/Guide/IceWeatherController.php`, `guide/items/IceWeatherComponent.vue`, `services/guide/iceWeather.js` |
 | API | `GET /api/get_ice_weather/{article_id}` |
 | Tests | `tests/Feature/IceWeatherTest.php` |
 
-**First time on a server:** `php artisan migrate`, then `php artisan app:ice-weather` (fills the last 92 days at once; later days are kept forever).
+**First time on a server:** only `php artisan migrate`. The first visit to an ice page (or the next scheduled run) reads the last 92 days, then the earlier years back to 2022 (about 10 seconds for 5 areas); later days are kept forever.
+
+**Without cron (`refresh_if_needed()`):** an area without weather is read during the visit (about a second, the rest of the page doesn't wait); weather older than 7 hours is read after the answer was sent. All visits together start at most one update in 10 minutes, also when Open-Meteo is down. Missing earlier years are read by the queue worker (`Artisan::queue`) or the next scheduled run.
 
 **Licence:** the free Open-Meteo API is for non-commercial use. With a paid plan set `OPEN_METEO_API_KEY` in `.env` (and run `config:cache`); the service then uses the customer address. `CragForecastService` still uses the free address.
 
@@ -25,6 +27,16 @@ Ice depends on the weeks before, not on today. Every ice climbing page shows the
 - `is_forecast = 1` for today and later. A day becomes history only when it is read again after it ended. If cron stops, old forecasts are left out, never shown as history.
 - Days read per run: 3 normally (the model corrects the last days), the whole gap after a stop, 92 for a new or moved pin (the most the forecast API gives back). Rows older than that keep the values of the old pin.
 - When Open-Meteo fails, the saved days stay, a warning is logged and the command ends with an error.
+
+## Last year and the average
+
+- **Source:** Open-Meteo's *historical forecast* API, from `HISTORY_FROM` = 2022-01-01. Checked in January 2027 for the 5 areas, 5 Oct – 25 Dec 2026: the same values as our own days. The climate archive (ERA5) was 1–2° colder in the mountains, so **don't mix it in**: every winter would look warmer than normal. Data before 2022 comes from that archive too.
+- `backfill()` reads one year per call, newest first, and goes on where it stopped.
+- **Last year** = the same calendar days one year earlier. **Average** = all earlier years with at least 90 % of the days (2 years or more); the years are in the column title. It is an average of a few years, not a climate normal (30 years), and grows by one year every year.
+- A year is named after its last day: in January, "last year" can hold days of the December before.
+- Chart lines are daily means. The average line uses the day ± 3 days of every year, because one day alone jumps too much. 29 February is left out of other years.
+
+API: `statistics: {"14"|"30"|"90": {now, last_year, average, years: [from, to]}}`, each `{days, frost, thaw, t_mean, t_min, t_max, snow, rain}` or null; `days[].last_year`, `days[].average` = mean temperature or null.
 
 ## Ice trend (an estimate)
 
@@ -54,8 +66,9 @@ The limits are rules of thumb, not yet checked by an ice climbing expert. They a
 ## The block
 
 - **Periods:** last 14, 30 (default) or 90 days; phones start with 14. The forecast is always added on the right, shaded.
-- **Statistics** count finished days only: frost days, thaw days (mean below / above 0 °C; exactly 0 is neither), coldest, warmest, snow, rain.
-- **Chart (own SVG):** one bar per day from min to max, blue below 0 °C and orange above, with snow and rain rows under it. Mouse, touch or ← → shows a day's numbers above the chart. "All days as a table" has the same numbers.
+- **Statistics** (table: this period | last year | average) count finished days only: average temperature, frost days, thaw days (mean below / above 0 °C; exactly 0 is neither), coldest, warmest, snow, rain. Above it one line: "4.4° warmer than average · 5.6° warmer than last year" (less than 0.5° = about the same).
+- **Choose what to show:** statistics, last year, average, chart, forecast, snow, rain, notes, table of days. Saved in the browser with the period (`localStorage.ice_weather_view`). The ice trend and the warning can't be switched off. A place in the code can drop options with `:without="['table', 'rain']"`. New option: add it to `OPTIONS` in `iceWeather.js` and an `option_…` text.
+- **Chart (own SVG):** one bar per day from min to max, blue below 0 °C and orange above, with snow and rain rows under it, a dashed line for last year and a solid line for the average. Mouse, touch or ← → shows a day's numbers above the chart. "All days as a table" has the same numbers.
 - Hidden when there is no data, and when no shown day goes below 0 °C (summer).
 - Month and weekday names are our own texts: Chrome has no Georgian dates.
 

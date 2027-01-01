@@ -11,6 +11,9 @@ class IceWeatherController extends Controller
     public function get_ice_weather($article_id)
     {
         $article = IceWeatherService::articles()->find((int) $article_id);
-        return $article ? IceWeatherService::for_article($article) : ['available' => false];
+        if (!$article) return ['available' => false];
+
+        IceWeatherService::refresh_if_needed($article);
+        return IceWeatherService::for_article($article);
     }
 }

@@ -71,8 +71,8 @@
               <th>{{ $t('common.name') }}</th>
               <th>{{ $t('common.height') }}</th>
               <th>{{ $t('guide.route.bolts') }}</th>
-              <th>{{ $t('guide.route.grade fr') }}</th>
-              <th>{{ $t('guide.route.grade yds') }}</th>
+              <th>{{ any_rock_grade(sectorData.sport_routes) ? $t('guide.route.grade fr') : $t('guide.route.grade') }}</th>
+              <th v-if="any_rock_grade(sectorData.sport_routes)">{{ $t('guide.route.grade yds') }}</th>
               <th class="col-info">{{ $t('guide.sector_view.info') }}</th>
             </tr>
           </thead>
@@ -94,8 +94,9 @@
                 <template v-else>{{ route.bolts || '?' }}</template>
               </td>
               <td>{{ route.grade }}<template v-if="route.or_grade"> / {{ route.or_grade }}</template></td>
-              <td>
-                <template v-if="route.or_grade">{{ lead_grade_chart(route.grade) }} / {{ lead_grade_chart(route.or_grade) }}</template>
+              <td v-if="any_rock_grade(sectorData.sport_routes)">
+                <template v-if="!has_rock_grade(route)">—</template>
+                <template v-else-if="route.or_grade">{{ lead_grade_chart(route.grade) }} / {{ lead_grade_chart(route.or_grade) }}</template>
                 <template v-else>{{ lead_grade_chart(route.grade) }}</template>
               </td>
               <td class="col-info" @click.stop="openRouteModal(route.id)">

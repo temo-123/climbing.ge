@@ -96,9 +96,9 @@
                     <th class="cg-col-name">{{ $t("common.name") }}</th>
                     <th class="cg-col-height">{{ $t("common.height") }}</th>
                     <th class="cg-col-bolts">{{ $t("guide.route.bolts") }}</th>
-                    <th class="cg-col-grade">{{ $t("guide.route.grade fr") }}</th>
-                    <th class="display-none-720px cg-col-grade2" v-if="activ_grade == 'UIAA' || activ_grade == 'uiaa'">{{ $t("guide.route.grade uiaa") }}</th>
-                    <th class="display-none-720px cg-col-grade2" v-if="activ_grade == 'YDS' || activ_grade == 'yds'">{{ $t("guide.route.grade yds") }}</th>
+                    <th class="cg-col-grade">{{ any_rock_grade(sector.sport_routes) ? $t("guide.route.grade fr") : $t("guide.route.grade") }}</th>
+                    <th class="display-none-720px cg-col-grade2" v-if="any_rock_grade(sector.sport_routes) && (activ_grade == 'UIAA' || activ_grade == 'uiaa')">{{ $t("guide.route.grade uiaa") }}</th>
+                    <th class="display-none-720px cg-col-grade2" v-if="any_rock_grade(sector.sport_routes) && (activ_grade == 'YDS' || activ_grade == 'yds')">{{ $t("guide.route.grade yds") }}</th>
                     <th class="col-info cg-col-info">{{ $t('guide.sector_view.info') }}</th>
                 </tr>
             </thead>
@@ -131,10 +131,13 @@
                     <td class="cg-col-grade" v-if="route.or_grade != null">{{ route.grade }} / {{ route.or_grade }}</td>
                     <td class="cg-col-grade" v-else>{{ route.grade }}</td>
 
-                    <td class="display-none-720px cg-col-grade2" v-if="route.or_grade != null">
+                    <template v-if="any_rock_grade(sector.sport_routes)">
+                    <td class="display-none-720px cg-col-grade2" v-if="!has_rock_grade(route)">—</td>
+                    <td class="display-none-720px cg-col-grade2" v-else-if="route.or_grade != null">
                         {{ lead_grade_chart(route.grade) }} / {{ lead_grade_chart(route.or_grade) }}
                     </td>
                     <td class="display-none-720px cg-col-grade2" v-else>{{ lead_grade_chart(route.grade) }}</td>
+                    </template>
 
                     <td class="col-info cg-col-info">
                         <i class="fa fa-arrow-right route-arrow" aria-hidden="true"></i>
@@ -252,9 +255,9 @@
                         <th class="cg-col-name">{{ $t("common.name") }}</th>
                         <th class="cg-col-height">{{ $t("common.height") }}</th>
                         <th class="cg-col-bolts">{{ $t("guide.route.bolts") }}</th>
-                        <th class="cg-col-grade">{{ $t("guide.route.grade fr") }}</th>
-                        <th class="display-none-720px cg-col-grade2" v-if="activ_grade == 'UIAA' || activ_grade == 'uiaa'">{{ $t("guide.route.grade uiaa") }}</th>
-                        <th class="display-none-720px cg-col-grade2" v-if="activ_grade == 'YDS' || activ_grade == 'yds'">{{ $t("guide.route.grade yds") }}</th>
+                        <th class="cg-col-grade">{{ any_rock_grade(mtp.mtp_pitchs) ? $t("guide.route.grade fr") : $t("guide.route.grade") }}</th>
+                        <th class="display-none-720px cg-col-grade2" v-if="any_rock_grade(mtp.mtp_pitchs) && (activ_grade == 'UIAA' || activ_grade == 'uiaa')">{{ $t("guide.route.grade uiaa") }}</th>
+                        <th class="display-none-720px cg-col-grade2" v-if="any_rock_grade(mtp.mtp_pitchs) && (activ_grade == 'YDS' || activ_grade == 'yds')">{{ $t("guide.route.grade yds") }}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -275,10 +278,13 @@
                         <td class="cg-col-grade" v-if="pitch.or_grade != null">{{ pitch.grade }} / {{ pitch.or_grade }}</td>
                         <td class="cg-col-grade" v-else>{{ pitch.grade }}</td>
 
-                        <td class="display-none-720px cg-col-grade2" v-if="pitch.or_grade != null">
+                        <template v-if="any_rock_grade(mtp.mtp_pitchs)">
+                        <td class="display-none-720px cg-col-grade2" v-if="!has_rock_grade(pitch)">—</td>
+                        <td class="display-none-720px cg-col-grade2" v-else-if="pitch.or_grade != null">
                             {{ lead_grade_chart(pitch.grade) }} / {{ lead_grade_chart(pitch.or_grade) }}
                         </td>
                         <td class="display-none-720px cg-col-grade2" v-else>{{ lead_grade_chart(pitch.grade) }}</td>
+                        </template>
                     </tr>
                 </tbody>
             </table>

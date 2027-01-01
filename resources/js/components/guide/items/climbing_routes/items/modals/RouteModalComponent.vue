@@ -51,7 +51,7 @@
 
                             <p class="route-detail" v-if="route.bolts"><strong>{{ $t("guide.route.bolts") }}</strong> - {{ route.bolts }}</p>
 
-                            <p class="route-detail"><strong>{{ $t("guide.route.grade_fr") }}</strong> -
+                            <p class="route-detail"><strong>{{ has_rock_grade(route) ? $t("guide.route.grade_fr") : $t("guide.route.grade") }}</strong> -
                                 <span v-if="route.or_grade != null">
                                     {{ route.grade }} / {{ route.or_grade }}
                                 </span>
@@ -60,7 +60,7 @@
                                 </span>
                             </p>
 
-                            <p class="route-detail">
+                            <p class="route-detail" v-if="has_rock_grade(route)">
                                 <span v-if="activ_grade == 'UIAA' || activ_grade == 'uiaa'"><strong>{{ $t("guide.route.grade_uiaa") }}</strong></span>
                                 <span v-if="activ_grade == 'YDS' || activ_grade == 'yds'"><strong>{{ $t("guide.route.grade_yds") }}</strong></span>
                                     -
@@ -283,14 +283,7 @@ export default {
             modalClass: '',
             _current_route_id: null,
 
-            activ_grade: {
-                get() {
-                    return localStorage.getItem('grade') || 'yds';
-                },
-                set(value) {
-                    localStorage.setItem('grade', value);
-                }
-            },
+            activ_grade: localStorage.getItem('grade') || 'yds',
         };
     },
     methods: {

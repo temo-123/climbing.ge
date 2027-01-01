@@ -57,6 +57,18 @@ A `?sector=` link opens Tabs on that sector; in Full, `OutdoorComponent` scrolls
 
 In `SectorComponent.vue` the **whole row** of a sport / boulder route opens the route modal (click, or Enter on a focused row — `tabindex="0"`); the name and arrow cells no longer have their own click, so it opens once. Multi-pitch pitches: "More information" opens the MTP modal (unchanged).
 
+### Grade columns
+
+YDS / UIAA are rock scales. Ice, dry tooling and mixed routes (category, or a `WI` / `AI` / `M` / `D` grade on old pitches without a category) keep only their own grade:
+
+- A table with no rock route has one "Grade" column and no YDS / UIAA column; the route modal hides that line too.
+- In a table that mixes both, the YDS / UIAA cell of an ice route is "—".
+- Rule: `has_rock_grade()` / `any_rock_grade()` in `mixins/grade_chart_mixin.js`, used by `SectorComponent` and the route, multi-pitch and sector drawing modals.
+
+### Route number (N)
+
+Set by the server when a route, multi-pitch or pitch is added (`SportClimbingRoutesService::next_num()`): 1 in an empty sector (or multi-pitch), otherwise the highest number + 1, so nothing repeats after a delete. The sequence modal renumbers from 1.
+
 ## i18n
 
 `guide.sector_view.*` (label, full, tiles, table, tabs, routes, mtps, sector, grade, all_sectors, shown) in `en.json` and `ka.json`. Georgian "Tiles" is "ბლოკები" so it doesn't read like "Cards" (ბარათები) in the article switch.

@@ -75,8 +75,8 @@
                                             <th>{{ $t("common.name") }}</th>
                                             <th>{{ $t("common.height") }}</th>
                                             <th>{{ $t("guide.route.bolts") }}</th>
-                                            <th>{{ $t("guide.route.grade fr") }}</th>
-                                            <th class="display-none-720px">{{ $t("guide.route.grade yds") }}</th>
+                                            <th>{{ any_rock_grade(mtp_detals.mtp_pitchs) ? $t("guide.route.grade fr") : $t("guide.route.grade") }}</th>
+                                            <th class="display-none-720px" v-if="any_rock_grade(mtp_detals.mtp_pitchs)">{{ $t("guide.route.grade yds") }}</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -99,8 +99,11 @@
                                             <td v-if="pitch.or_grade">{{ pitch.grade || '—' }} / {{ pitch.or_grade }}</td>
                                             <td v-else>{{ pitch.grade || '—' }}</td>
 
-                                            <td class="display-none-720px" v-if="pitch.or_grade">{{ lead_grade_chart(pitch.grade || '') }} / {{ lead_grade_chart(pitch.or_grade) }}</td>
-                                            <td class="display-none-720px" v-else>{{ lead_grade_chart(pitch.grade || '') }}</td>
+                                            <template v-if="any_rock_grade(mtp_detals.mtp_pitchs)">
+                                                <td class="display-none-720px" v-if="!has_rock_grade(pitch)">—</td>
+                                                <td class="display-none-720px" v-else-if="pitch.or_grade">{{ lead_grade_chart(pitch.grade || '') }} / {{ lead_grade_chart(pitch.or_grade) }}</td>
+                                                <td class="display-none-720px" v-else>{{ lead_grade_chart(pitch.grade || '') }}</td>
+                                            </template>
                                         </tr>
                                     </tbody>
                                 </table>

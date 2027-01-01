@@ -107,20 +107,14 @@ class RouteController extends Controller
         }
         else{
 
-            $sector_route_count = Route::where('sector_id',strip_tags($request->data['sector_id']))->count();
-            if($sector_route_count == 0){
-                $new_route_num = 1;
-            }
-            else{
-                $new_route_num = $sector_route_count+1;
-            }
-
             // Save route data (without JSON / drawing metadata)
             $routeData = $request->data;
             unset($routeData['route_json']); // Remove JSON from route data
             unset($routeData['sector_image_id']); // Remove sector_image_id from route data
             unset($routeData['canvas_width'], $routeData['canvas_height'],
                   $routeData['bg_left'], $routeData['bg_top'], $routeData['bg_width'], $routeData['bg_height']);
+
+            $routeData['num'] = SportClimbingRoutesService::next_num(Route::class, 'sector_id', $routeData['sector_id']);
 
             $saved = Route::insertGetId(Route::clean_html_fields($routeData));
 

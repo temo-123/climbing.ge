@@ -6,6 +6,8 @@ use App\Models\Guide\Article;
 use App\Models\Guide\Article_weather_day;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -13,8 +15,8 @@ use Illuminate\Support\Facades\Log;
  * Weather history + forecast of the ice climbing areas. Ice depends on the weeks before,
  * not on today, so every day is kept in article_weather_days.
  *
- * sync() (app:ice-weather, every 3 hours) is the only part that calls Open-Meteo;
- * the page reads our own table.
+ * sync() is the only part that calls Open-Meteo: app:ice-weather every 3 hours, and
+ * refresh_if_needed() when a page finds no weather or an old one. The page reads our own table.
  *
  * The ice trend is an estimate from air temperature only — never a safety statement.
  * docs/FUNCTIONS_DOCS/guide/ice_weather.md
@@ -26,6 +28,14 @@ class IceWeatherService
     const FIRST_DAYS = 92;         // a new or moved pin: the most the forecast API gives back
     const REFRESH_DAYS = 3;        // the last days are read again: the weather model corrects them
     const SHOWN_DAYS = 90;         // history sent to the page
+    const PERIODS = [14, 30, 90];  // statistics periods (finished days)
+    // Comparison with earlier years. Only the "historical forecast" API: the same models as our own
+    // days. The climate archive (ERA5) is 1–2° colder in the mountains and would compare wrong.
+    const HISTORY_FROM = '2022-01-01';
+
+    const OLD_HOURS = 7;           // two scheduled updates missed
+    const RETRY_MINUTES = 10;      // page visits start at most one update in this time
+    const RETRY_KEY = 'ice_weather_refresh';
 
     // ice trend, in frost degrees (daily mean below 0 °C, added up)
     const LITTLE_FROST = 10;
@@ -44,20 +54,79 @@ class IceWeatherService
 
         $groups = self::articles()->get(['id', 'latitude', 'longitude'])->groupBy(fn ($a) => self::days_to_read($a, $today));
         foreach ($groups as $past_days => $articles) {
-            $weather = self::fetch($articles->values(), (int) $past_days);
+            $weather = self::fetch($articles->values(), ['past_days' => (int) $past_days, 'forecast_days' => self::FORECAST_DAYS]);
             if ($weather === null) {
                 $done['failed'] += $articles->count();
                 continue;
             }
             foreach ($weather as $article_id => $rows) {
-                $rows = array_map(fn ($r) => $r + ['article_id' => $article_id, 'is_forecast' => $r['date'] >= $today], $rows);
-                // upsert sets created_at / updated_at itself
-                Article_weather_day::upsert($rows, ['article_id', 'date']);
                 $done['articles']++;
-                $done['days'] += count($rows);
+                $done['days'] += self::save($article_id, $rows, $today);
             }
         }
         return $done;
+    }
+
+    /**
+     * Works without cron too: no weather yet (first deploy, new pin) → read it now, the visitor
+     * sees it at once; old weather → read it after the answer was sent.
+     */
+    public static function refresh_if_needed(Article $article): void
+    {
+        $updated = Article_weather_day::where('article_id', $article->id)->where('is_forecast', 1)->max('updated_at');
+        $fresh = $updated && Carbon::parse($updated)->gt(now()->subHours(self::OLD_HOURS));
+        $complete = self::oldest_day($article) <= self::HISTORY_FROM;
+        if ($fresh && $complete) return;
+        if (!Cache::add(self::RETRY_KEY, 1, now()->addMinutes(self::RETRY_MINUTES))) return;
+
+        if (!$updated) self::sync();
+        elseif (!$fresh) app()->terminating(fn () => self::sync());
+        // earlier years take a minute or two: in the queue
+        if (!$complete) Artisan::queue('app:ice-weather');
+    }
+
+    /** First day read for the area's present pin ('9999…' = none). */
+    private static function oldest_day(Article $article): string
+    {
+        return Article_weather_day::where('article_id', $article->id)
+            ->where('latitude', round($article->latitude, 4))->where('longitude', round($article->longitude, 4))->min('date') ?? '9999-12-31';
+    }
+
+    /**
+     * Read earlier years, newest first, one year of the areas per call, until HISTORY_FROM.
+     * @return array{days: int, failed: int}
+     */
+    public static function backfill(): array
+    {
+        $done = ['days' => 0, 'failed' => 0];
+        $stuck = [];
+        while (true) {
+            $groups = self::articles()->whereNotIn('id', $stuck)->get(['id', 'latitude', 'longitude'])->groupBy(fn ($a) => self::oldest_day($a))
+                ->reject(fn ($g, $oldest) => $oldest <= self::HISTORY_FROM || $oldest === '9999-12-31');
+            if ($groups->isEmpty()) return $done;
+
+            $articles = $groups->first();
+            $end = Carbon::parse($groups->keys()->first())->subDay();
+            $start = max(self::HISTORY_FROM, $end->copy()->subYear()->addDay()->toDateString());
+            $weather = self::fetch($articles->values(), ['start_date' => $start, 'end_date' => $end->toDateString()], 'historical-forecast-api', 90);
+            if ($weather === null) {
+                $done['failed'] += $articles->count();
+                return $done;   // the next run goes on from here
+            }
+            foreach ($articles as $a) {
+                $rows = $weather[$a->id] ?? [];
+                if (!$rows) $stuck[] = $a->id;   // no data that far back: don't ask for ever
+                $done['days'] += self::save($a->id, $rows, false);
+            }
+        }
+    }
+
+    private static function save(int $article_id, array $rows, $is_forecast): int
+    {
+        $rows = array_map(fn ($r) => $r + ['article_id' => $article_id, 'is_forecast' => $is_forecast && $r['date'] >= $is_forecast], $rows);
+        // upsert sets created_at / updated_at itself
+        foreach (array_chunk($rows, 500) as $part) Article_weather_day::upsert($part, ['article_id', 'date']);
+        return count($rows);
     }
 
     /** How many past days this area needs: all for a new / moved pin, else since the last good update. */
@@ -75,17 +144,15 @@ class IceWeatherService
     }
 
     /** [article_id => rows] or null when the API fails */
-    private static function fetch(Collection $articles, int $past_days): ?array
+    private static function fetch(Collection $articles, array $period, string $api = 'api', int $timeout = 15): ?array
     {
         $key = config('services.open_meteo.key');   // paid plan: other host + key
         try {
-            $response = Http::timeout(20)->get($key ? 'https://customer-api.open-meteo.com/v1/forecast' : 'https://api.open-meteo.com/v1/forecast', [
+            $response = Http::connectTimeout(5)->timeout($timeout)->get('https://' . ($key ? 'customer-' : '') . $api . '.open-meteo.com/v1/forecast', $period + [
                 'latitude'  => $articles->map(fn ($a) => round($a->latitude, 4))->implode(','),
                 'longitude' => $articles->map(fn ($a) => round($a->longitude, 4))->implode(','),
                 'daily'     => 'temperature_2m_min,temperature_2m_max,temperature_2m_mean,snowfall_sum,rain_sum,showers_sum',
                 'timezone'  => self::TZ,
-                'past_days' => $past_days,
-                'forecast_days' => self::FORECAST_DAYS,
             ] + ($key ? ['apikey' => $key] : []));
             if (!$response->successful()) {
                 Log::warning('Ice weather: Open-Meteo HTTP ' . $response->status());
@@ -133,19 +200,102 @@ class IceWeatherService
 
         $rows = Article_weather_day::where('article_id', $article->id)
             ->where('date', '>=', $now->copy()->subDays(self::SHOWN_DAYS)->toDateString())
-            ->orderBy('date')->get()
+            ->orderBy('date')->get()->toBase()   // Eloquent's only() picks by id, not by date
             // a past day that is still a forecast was never confirmed: not history
             ->reject(fn ($r) => $r->date < $today && $r->is_forecast)->values();
 
         if ($rows->isEmpty()) return ['available' => false];
 
+        $earlier = self::earlier_years($article, $now);
         return [
             'available'  => true,
             'today'      => $today,
             'updated_at' => $rows->max('updated_at')->toIso8601String(),
-            'days'       => $rows->map(fn ($r) => $r->only(['date', 't_min', 't_max', 't_mean', 'snow_cm', 'rain_mm'])),
+            'days'       => $rows->map(fn ($r) => $r->only(['date', 't_min', 't_max', 't_mean', 'snow_cm', 'rain_mm']) + [
+                'last_year' => $earlier->get(self::period_year($now) - 1)?->get($r->date)?->t_mean,
+                'average'   => self::usual_mean($earlier, $r->date),
+            ]),
+            'statistics' => self::statistics($rows->keyBy('date'), $earlier, $now),
             'trend'      => self::trend($rows, $today),
             'notes'      => self::notes($rows->keyBy('date'), $today),
+        ];
+    }
+
+    /**
+     * The same days of the earlier years: [year => [this year's date => row]]. A winter stays in one
+     * piece: its year is the year of its last finished day.
+     */
+    private static function earlier_years(Article $article, Carbon $now): Collection
+    {
+        $from = $now->copy()->subDays(self::SHOWN_DAYS + 3);   // + 3: usual_mean looks around a day
+        $to = $now->copy()->addDays(self::FORECAST_DAYS + 2);
+        $this_year = self::period_year($now);
+        $years = collect();
+        for ($back = 1; ; $back++) {
+            $then = [$from->copy()->subYearsNoOverflow($back)->toDateString(), $to->copy()->subYearsNoOverflow($back)->toDateString()];
+            if ($then[1] < self::HISTORY_FROM) break;
+            $rows = Article_weather_day::where('article_id', $article->id)->where('is_forecast', 0)->whereBetween('date', $then)->get()->toBase();
+            // 29 February has no day in other years and is left out
+            $by_date = $rows->reject(fn ($r) => str_ends_with($r->date, '-02-29'))
+                ->keyBy(fn ($r) => Carbon::parse($r->date)->addYears($back)->toDateString());
+            if ($by_date->isNotEmpty()) $years[$this_year - $back] = $by_date;
+        }
+        return $years;
+    }
+
+    private static function period_year(Carbon $now): int
+    {
+        return $now->copy()->subDay()->year;
+    }
+
+    /** Usual mean temperature of a day: all earlier years, 3 days before … 3 after (one day alone jumps too much). */
+    private static function usual_mean(Collection $earlier, string $date): ?float
+    {
+        if ($earlier->count() < 2) return null;
+        $day = Carbon::parse($date);
+        $around = array_map(fn ($i) => $day->copy()->addDays($i)->toDateString(), range(-3, 3));
+        $means = $earlier->flatMap(fn ($rows) => $rows->only($around)->pluck('t_mean'));
+        return $means->isEmpty() ? null : round($means->avg(), 1);
+    }
+
+    /**
+     * Totals of the last 14 / 30 / 90 finished days, of the same days last year, and the average
+     * of all earlier years: {"30": {now, last_year, average, years}}. null = not enough days.
+     */
+    private static function statistics(Collection $by_date, Collection $earlier, Carbon $now): array
+    {
+        $statistics = [];
+        foreach (self::PERIODS as $n) {
+            $dates = array_map(fn ($i) => $now->copy()->subDays($i)->toDateString(), range($n, 1));
+            $years = $earlier->map(fn ($rows) => self::totals($rows->only($dates), $n))->filter();
+            $average = null;
+            if ($years->count() >= 2) {
+                $average = ['days' => $n];
+                foreach (['frost', 'thaw', 't_mean', 't_min', 't_max', 'snow', 'rain'] as $k) $average[$k] = round($years->avg($k), 1);
+            }
+            $statistics[$n] = [
+                'now'       => self::totals($by_date->only($dates), $n),
+                'last_year' => $years->get(self::period_year($now) - 1),
+                'average'   => $average,
+                'years'     => $average ? [$years->keys()->min(), $years->keys()->max()] : null,
+            ];
+        }
+        return $statistics;
+    }
+
+    /** Frost / thaw day = daily mean below / above 0 °C. Fewer than 90 % of the days → null. */
+    private static function totals(Collection $rows, int $n): ?array
+    {
+        if ($rows->count() < $n * 0.9) return null;
+        return [
+            'days'   => $rows->count(),
+            'frost'  => $rows->where('t_mean', '<', 0)->count(),
+            'thaw'   => $rows->where('t_mean', '>', 0)->count(),
+            't_mean' => round($rows->avg('t_mean'), 1),
+            't_min'  => $rows->min('t_min'),
+            't_max'  => $rows->max('t_max'),
+            'snow'   => round($rows->sum('snow_cm'), 1),
+            'rain'   => round($rows->sum('rain_mm'), 1),
         ];
     }
 

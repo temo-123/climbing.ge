@@ -7,6 +7,18 @@ use App\Models\Guide\Route;
 
 class SportClimbingRoutesService
 {
+    /**
+     * Number ("N") of a new route / multi-pitch / pitch: 1 in an empty parent, else one after the last.
+     * Goes by the highest number, not the count, so nothing repeats after a delete; rows
+     * without a number still count, so the new one never lands before them.
+     */
+    public static function next_num(string $model, string $parent_key, $parent_id): int
+    {
+        $rows = $model::where($parent_key, strip_tags($parent_id));
+
+        return max((int) $rows->max('num'), $rows->count()) + 1;
+    }
+
     public static function get_routes_quantity($request)
     {
         // Unpublished sectors are hidden from guests, so their routes/mtps/pitches must not be counted either

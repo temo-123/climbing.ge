@@ -159,12 +159,27 @@ export function formatMountGradeSlash(grade) {
     return grade;
 }
 
+// Ice, dry tooling and mixed routes keep their own scale (WI / D / M): YDS and UIAA
+// are rock scales. The grade is checked too, because old pitches have no category.
+const ICE_CATEGORIES = ['ice climbing', 'dry tooling', 'mix climbing'];
+
+export function has_rock_grade(route) {
+    return !ICE_CATEGORIES.includes(route.category) && !/^(WI|AI|M|D)\d/i.test(route.grade || '');
+}
+
 function getGradeSetting() {
     return (localStorage.getItem("grade") || "").toLowerCase();
 }
 
 export default {
     methods: {
+        has_rock_grade,
+
+        // false = the whole table is ice, so it has no YDS / UIAA column
+        any_rock_grade(routes) {
+            return (routes || []).some(has_rock_grade);
+        },
+
         lead(grade_fr) {
             const setting = getGradeSetting();
             if (setting === "yds") return LEAD_FR_TO_YDS[grade_fr] ?? "?";

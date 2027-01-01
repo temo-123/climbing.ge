@@ -12,6 +12,7 @@ use App\Models\Guide\Mtp_pitch;
 
 use Validator;
 use App\Services\PermissionService;
+use App\Services\SportClimbingRoutesService;
 use Illuminate\Support\Facades\DB;
 
 class MTPController extends Controller
@@ -33,8 +34,7 @@ class MTPController extends Controller
                 
                 $new_mtp = new Mtp();
 
-                $sector_mtp_pitch_count = Mtp::where('sector_id',strip_tags($request->data['sector_id']))->count();
-                $new_mtp->num = $sector_mtp_pitch_count+1;
+                $new_mtp->num = SportClimbingRoutesService::next_num(Mtp::class, 'sector_id', $request->data['sector_id']);
 
                 $new_mtp->sector_id = $request->data['sector_id'];
                 $new_mtp->name = $request->data['name'];

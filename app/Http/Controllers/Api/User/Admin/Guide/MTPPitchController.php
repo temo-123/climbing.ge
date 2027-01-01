@@ -15,6 +15,7 @@ use App\Models\Guide\MtpPitchJson;
 use App\Models\Guide\Sector_image;
 
 use App\Services\PermissionService;
+use App\Services\SportClimbingRoutesService;
 
 class MTPPitchController extends Controller
 {
@@ -99,16 +100,8 @@ class MTPPitchController extends Controller
             if ($request -> isMethod('post')) {
                 $new_pitch = new Mtp_pitch();
 
-                $sector_mtp_pitch_count = Mtp_pitch::where('mtp_id',strip_tags($request->data['mtp_id']))->count();
-                if($sector_mtp_pitch_count == 0){
-                    $new_pitch_num = 1;
-                }
-                else{
-                    $new_pitch_num = $sector_mtp_pitch_count+1;
-                }
-
                 $new_pitch['mtp_id']=$request->data['mtp_id'];
-                $new_pitch['num']=$new_pitch_num;
+                $new_pitch['num']=SportClimbingRoutesService::next_num(Mtp_pitch::class, 'mtp_id', $request->data['mtp_id']);
                 $new_pitch['category']=$request->data['category'];
                 $new_pitch['grade']=$request->data['grade'];
                 $new_pitch['or_grade']=$request->data['or_grade'] ;
